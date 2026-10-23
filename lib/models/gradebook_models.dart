@@ -1,0 +1,982 @@
+enum GradingPeriod { prelim, midterm, finalPeriod }
+
+enum AttendanceStatus { present, absent, late, excused }
+
+class Student {
+  final String studentId;
+  final String name;
+  final String email;
+  final String inviteCodeUsed;
+  final String sectionId;
+  final String firstName;
+  final String lastName;
+
+  const Student({
+    required this.studentId,
+    required this.name,
+    this.email = '',
+    this.inviteCodeUsed = '',
+    this.sectionId = '',
+    this.firstName = '',
+    this.lastName = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'studentId': studentId,
+        'name': name,
+        'email': email,
+        'inviteCodeUsed': inviteCodeUsed,
+        'sectionId': sectionId,
+        'firstName': firstName,
+        'lastName': lastName,
+      };
+
+  factory Student.fromJson(Map<String, dynamic> json) => Student(
+        studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
+        name: (json['name'] ?? '') as String,
+        email: (json['email'] ?? '') as String,
+        inviteCodeUsed: (json['invite_code_used'] ?? json['inviteCodeUsed'] ?? '') as String,
+        sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
+        firstName: (json['first_name'] ?? json['firstName'] ?? '') as String,
+        lastName: (json['last_name'] ?? json['lastName'] ?? '') as String,
+      );
+}
+
+class Teacher {
+  final String id;
+  final String name;
+  final String email;
+  final String avatarUrl;
+  final List<String> courseIds;
+
+  const Teacher({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.avatarUrl,
+    required this.courseIds,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'avatarUrl': avatarUrl,
+        'courseIds': courseIds,
+      };
+
+  factory Teacher.fromJson(Map<String, dynamic> json) => Teacher(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        email: json['email'] as String,
+        avatarUrl: (json['avatar_url'] ?? json['avatarUrl'] ?? '') as String,
+        courseIds: List<String>.from(json['course_ids'] ?? json['courseIds'] ?? []),
+      );
+}
+
+class Section {
+  final String id;
+  final String name;
+  final String courseId;
+  final String inviteCode;
+
+  const Section({
+    required this.id,
+    required this.name,
+    required this.courseId,
+    this.inviteCode = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'courseId': courseId,
+        'inviteCode': inviteCode,
+      };
+
+  factory Section.fromJson(Map<String, dynamic> json) => Section(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
+        inviteCode: (json['invite_code'] ?? json['inviteCode'] ?? '') as String,
+      );
+}
+
+class Lesson {
+  final String id;
+  final String title;
+  final String description;
+  final String duration;
+  final List<String> resources;
+  final bool isCompleted;
+  final String learningObjectives;
+  final String discussionPrompt;
+  final String relatedActivityId;
+  final String sectionId;
+  final String courseId;
+
+  const Lesson({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.duration,
+    required this.resources,
+    this.isCompleted = false,
+    this.learningObjectives = '',
+    this.discussionPrompt = '',
+    this.relatedActivityId = '',
+    this.sectionId = '',
+    this.courseId = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'duration': duration,
+        'resources': resources,
+        'isCompleted': isCompleted,
+        'learningObjectives': learningObjectives,
+        'discussionPrompt': discussionPrompt,
+        'relatedActivityId': relatedActivityId,
+        'sectionId': sectionId,
+        'courseId': courseId,
+      };
+
+  factory Lesson.fromJson(Map<String, dynamic> json) => Lesson(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        description: json['description'] as String,
+        duration: json['duration'] as String,
+        resources: List<String>.from(json['resources'] as List? ?? []),
+        isCompleted: json['isCompleted'] as bool? ?? false,
+        learningObjectives: json['learningObjectives'] as String? ?? '',
+        discussionPrompt: json['discussionPrompt'] as String? ?? '',
+        relatedActivityId: json['relatedActivityId'] as String? ?? '',
+        sectionId: json['sectionId'] as String? ?? '',
+        courseId: json['courseId'] as String? ?? '',
+      );
+}
+
+class Module {
+  final String id;
+  final String title;
+  final String description;
+  final List<Lesson> lessons;
+
+  const Module({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.lessons,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'lessons': lessons.map((e) => e.toJson()).toList(),
+      };
+
+  factory Module.fromJson(Map<String, dynamic> json) => Module(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        description: json['description'] as String,
+        lessons: (json['lessons'] as List).map((e) => Lesson.fromJson(e as Map<String, dynamic>)).toList(),
+      );
+}
+
+class AttendanceSession {
+  final String id;
+  final String date;
+  final String title;
+  final Map<String, AttendanceStatus> records;
+  final String sectionId;
+
+  /// Which class-record sheet this session's attendance counts toward.
+  /// The template keeps separate AT columns per term (11 midterm sessions and
+  /// 5 final-term sessions in the sample), so sessions are tagged by period.
+  final GradingPeriod period;
+
+  const AttendanceSession({
+    required this.id,
+    required this.date,
+    required this.title,
+    required this.records,
+    this.sectionId = '',
+    this.period = GradingPeriod.midterm,
+  });
+
+  AttendanceSession copyWith({
+    String? id,
+    String? date,
+    String? title,
+    Map<String, AttendanceStatus>? records,
+    String? sectionId,
+    GradingPeriod? period,
+  }) =>
+      AttendanceSession(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        title: title ?? this.title,
+        records: records ?? this.records,
+        sectionId: sectionId ?? this.sectionId,
+        period: period ?? this.period,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date,
+        'title': title,
+        'records': records.map((key, value) => MapEntry(key, value.name)),
+        'sectionId': sectionId,
+        'period': period.name,
+      };
+
+  factory AttendanceSession.fromJson(Map<String, dynamic> json) => AttendanceSession(
+        id: json['id'] as String,
+        date: json['date'] as String,
+        title: json['title'] as String,
+        records: (json['records'] as Map<String, dynamic>).map((key, value) => MapEntry(key, AttendanceStatus.values.byName(value as String))),
+        sectionId: json['sectionId'] != null ? json['sectionId'] as String : (json['section_id'] as String? ?? ''),
+        period: GradingPeriod.values.byName(
+            (json['period'] ?? 'midterm') as String),
+      );
+}
+class QuizQuestion {
+  final String id;
+  final String type; // 'multiple_choice', 'true_false', 'identification', 'essay'
+  final String questionText;
+  final double points;
+  final List<String> options; // for multiple_choice
+  final String correctAnswer; // for objective types (multiple_choice, true_false, identification)
+
+  const QuizQuestion({
+    required this.id,
+    required this.type,
+    required this.questionText,
+    required this.points,
+    this.options = const [],
+    this.correctAnswer = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'questionText': questionText,
+        'points': points,
+        'options': options,
+        'correctAnswer': correctAnswer,
+      };
+
+  factory QuizQuestion.fromJson(Map<String, dynamic> json) => QuizQuestion(
+        id: json['id'] as String? ?? '',
+        type: json['type'] as String? ?? 'multiple_choice',
+        questionText: json['questionText'] as String? ?? '',
+        points: (json['points'] as num? ?? 1.0).toDouble(),
+        options: List<String>.from(json['options'] ?? []),
+        correctAnswer: json['correctAnswer'] as String? ?? '',
+      );
+}
+
+class QuizSubmissionAnswer {
+  final String questionId;
+  final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)
+  final double? score; // assigned score (e.g. for essay, or auto-assigned for objective)
+  final bool isGraded; // true if objective (auto-graded) or if essay is manually graded by teacher
+
+  const QuizSubmissionAnswer({
+    required this.questionId,
+    required this.answerText,
+    this.score,
+    this.isGraded = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'questionId': questionId,
+        'answerText': answerText,
+        'score': score,
+        'isGraded': isGraded,
+      };
+
+  factory QuizSubmissionAnswer.fromJson(Map<String, dynamic> json) => QuizSubmissionAnswer(
+        questionId: json['questionId'] as String? ?? '',
+        answerText: json['answerText'] as String? ?? '',
+        score: json['score'] != null ? (json['score'] as num).toDouble() : null,
+        isGraded: json['isGraded'] as bool? ?? false,
+      );
+}
+
+/// Category names that represent term examinations rather than class-standing work.
+/// Everything else (Quizzes, Assignments, Recitations, Attendance, Projects and any
+/// teacher-defined custom category) is treated as a class-standing component.
+const List<String> kExamCategoryNames = ['Prelim Exam', 'Midterm Exam', 'Final Exam'];
+
+bool isExamCategory(String name) =>
+    kExamCategoryNames.any((e) => e.toLowerCase() == name.toLowerCase());
+
+/// Weights the institution fixes on the GF sheet — the blue cells of
+/// GRADESHEET TEMPLATE.xlsx. Attendance holds 5% of class standing and the term
+/// examinations hold the whole 35% MTG/FTG share, leaving 60 points for the
+/// teacher to distribute among Quizzes, Recitations, Assignments and any custom
+/// class-standing category so that TOTAL CS lands on 65%.
+const Map<String, double> kFixedCategoryWeights = {
+  'Attendance': 0.05,
+  'Prelim Exam': 0.10,
+  'Midterm Exam': 0.25,
+  'Final Exam': 0.35,
+};
+
+bool isFixedWeightCategory(String name) => kFixedCategoryWeights.keys
+    .any((e) => e.toLowerCase() == name.toLowerCase());
+
+class Activity {
+  final String id;
+  final String title;
+  final String categoryName;
+  final double hps;
+  final String date;
+  final GradingPeriod period;
+  final String sectionId;
+  final bool isLinkedToGradebook;
+  final List<QuizQuestion> questions;
+  final String? availableFrom;
+  final String? until;
+
+  /// Teacher-authored instructions / requirements shown to students.
+  final String instructions;
+
+  /// Whether students may submit their work through the app.
+  final bool allowOnlineSubmission;
+
+  /// Draft activities are hidden from students and excluded from grade computation.
+  final bool isPublished;
+
+  /// The activity kind chosen on the create screen (Quiz, Assignment, Project, ...).
+  /// Kept separate from [categoryName] so a Project can map to any grading category.
+  final String activityType;
+
+  const Activity({
+    required this.id,
+    required this.title,
+    required this.categoryName,
+    required this.hps,
+    required this.date,
+    required this.period,
+    required this.sectionId,
+    this.isLinkedToGradebook = true,
+    this.questions = const [],
+    this.availableFrom,
+    this.until,
+    this.instructions = '',
+    this.allowOnlineSubmission = false,
+    this.isPublished = true,
+    this.activityType = '',
+  });
+
+  Activity copyWith({
+    String? id,
+    String? title,
+    String? categoryName,
+    double? hps,
+    String? date,
+    GradingPeriod? period,
+    String? sectionId,
+    bool? isLinkedToGradebook,
+    List<QuizQuestion>? questions,
+    String? availableFrom,
+    String? until,
+    String? instructions,
+    bool? allowOnlineSubmission,
+    bool? isPublished,
+    String? activityType,
+  }) {
+    return Activity(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      categoryName: categoryName ?? this.categoryName,
+      hps: hps ?? this.hps,
+      date: date ?? this.date,
+      period: period ?? this.period,
+      sectionId: sectionId ?? this.sectionId,
+      isLinkedToGradebook: isLinkedToGradebook ?? this.isLinkedToGradebook,
+      questions: questions ?? this.questions,
+      availableFrom: availableFrom ?? this.availableFrom,
+      until: until ?? this.until,
+      instructions: instructions ?? this.instructions,
+      allowOnlineSubmission: allowOnlineSubmission ?? this.allowOnlineSubmission,
+      isPublished: isPublished ?? this.isPublished,
+      activityType: activityType ?? this.activityType,
+    );
+  }
+
+  /// True when this activity should contribute to computed gradebook figures.
+  bool get countsTowardGrade => isLinkedToGradebook && isPublished;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'categoryName': categoryName,
+        'hps': hps,
+        'date': date,
+        'period': period.name,
+        'sectionId': sectionId,
+        'isLinkedToGradebook': isLinkedToGradebook,
+        'instructions': instructions,
+        'allowOnlineSubmission': allowOnlineSubmission,
+        'isPublished': isPublished,
+        'activityType': activityType,
+        'questions': {
+          'quizQuestions': questions.map((q) => q.toJson()).toList(),
+          'availableFrom': availableFrom,
+          'until': until,
+        },
+      };
+
+  factory Activity.fromJson(Map<String, dynamic> json) {
+    List<QuizQuestion> qs = [];
+    String? avFrom;
+    String? unt;
+
+    final rawQuestions = json['questions'];
+    if (rawQuestions is List) {
+      qs = rawQuestions.map((q) => QuizQuestion.fromJson(q as Map<String, dynamic>)).toList();
+    } else if (rawQuestions is Map) {
+      final qList = rawQuestions['quizQuestions'] as List?;
+      if (qList != null) {
+        qs = qList.map((q) => QuizQuestion.fromJson(q as Map<String, dynamic>)).toList();
+      }
+      avFrom = rawQuestions['availableFrom'] as String?;
+      unt = rawQuestions['until'] as String?;
+    }
+
+    return Activity(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      categoryName: (json['categoryName'] ?? json['category_name'] ?? '') as String,
+      hps: (json['hps'] as num).toDouble(),
+      date: json['date'] as String,
+      period: GradingPeriod.values.byName(json['period'] as String),
+      sectionId: (json['sectionId'] ?? json['section_id'] ?? '') as String,
+      isLinkedToGradebook:
+          (json['isLinkedToGradebook'] ?? json['is_linked_to_gradebook']) as bool? ?? true,
+      questions: qs,
+      availableFrom: avFrom,
+      until: unt,
+      instructions: (json['instructions'] ?? '') as String,
+      allowOnlineSubmission:
+          (json['allowOnlineSubmission'] ?? json['allow_online_submission']) as bool? ?? false,
+      isPublished: (json['isPublished'] ?? json['is_published']) as bool? ?? true,
+      activityType: (json['activityType'] ?? json['activity_type'] ?? '') as String,
+    );
+  }
+}
+
+typedef GradedActivity = Activity;
+
+class GradeItem {
+  final String id;
+  final String activityId;
+  final String categoryName;
+  final double weight;
+  final double hps;
+
+  const GradeItem({
+    required this.id,
+    required this.activityId,
+    required this.categoryName,
+    required this.weight,
+    required this.hps,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'activityId': activityId,
+        'categoryName': categoryName,
+        'weight': weight,
+        'hps': hps,
+      };
+
+  factory GradeItem.fromJson(Map<String, dynamic> json) => GradeItem(
+        id: json['id'] as String,
+        activityId: json['activityId'] as String,
+        categoryName: json['categoryName'] as String,
+        weight: (json['weight'] as num).toDouble(),
+        hps: (json['hps'] as num).toDouble(),
+      );
+}
+
+class GradeRecord {
+  final String studentId;
+  final String activityId;
+  final double rawScore;
+  final String remarks;
+  final List<QuizSubmissionAnswer> answers;
+
+  const GradeRecord({
+    required this.studentId,
+    required this.activityId,
+    required this.rawScore,
+    this.remarks = '',
+    this.answers = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+        'studentId': studentId,
+        'activityId': activityId,
+        'rawScore': rawScore,
+        'remarks': remarks,
+        'answers': answers.map((a) => a.toJson()).toList(),
+      };
+
+  factory GradeRecord.fromJson(Map<String, dynamic> json) => GradeRecord(
+        studentId: json['studentId'] as String,
+        activityId: json['activityId'] as String,
+        rawScore: (json['rawScore'] as num).toDouble(),
+        remarks: json['remarks'] != null ? json['remarks'] as String : '',
+        answers: (json['answers'] as List? ?? [])
+            .map((a) => QuizSubmissionAnswer.fromJson(a as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+typedef StudentScore = GradeRecord;
+
+class EquivalentGradeRule {
+  final double minPercentage;
+  final double maxPercentage;
+  final double numericGrade;
+  final String remarks;
+
+  const EquivalentGradeRule({
+    required this.minPercentage,
+    required this.maxPercentage,
+    required this.numericGrade,
+    required this.remarks,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'minPercentage': minPercentage,
+        'maxPercentage': maxPercentage,
+        'numericGrade': numericGrade,
+        'remarks': remarks,
+      };
+
+  factory EquivalentGradeRule.fromJson(Map<String, dynamic> json) => EquivalentGradeRule(
+        minPercentage: (json['minPercentage'] as num).toDouble(),
+        maxPercentage: (json['maxPercentage'] as num).toDouble(),
+        numericGrade: (json['numericGrade'] as num).toDouble(),
+        remarks: json['remarks'] as String,
+      );
+}
+
+class GradingCategory {
+  final String name;
+  final double weight; // e.g. 0.20 for 20%
+  final GradingPeriod period;
+
+  const GradingCategory({
+    required this.name,
+    required this.weight,
+    required this.period,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'weight': weight,
+        'period': period.name,
+      };
+
+  factory GradingCategory.fromJson(Map<String, dynamic> json) => GradingCategory(
+        name: json['name'] as String,
+        weight: (json['weight'] as num).toDouble(),
+        period: GradingPeriod.values.byName(json['period'] as String),
+      );
+}
+
+class GradeTemplate {
+  final String id;
+  final String name;
+  final List<GradingCategory> categories;
+  final List<EquivalentGradeRule> rules;
+  final double prelimWeight;
+  final double midtermWeight;
+  final double finalWeight;
+  final bool isCumulative;
+
+  const GradeTemplate({
+    required this.id,
+    required this.name,
+    required this.categories,
+    required this.rules,
+    this.prelimWeight = 0.30,
+    this.midtermWeight = 0.30,
+    this.finalWeight = 0.40,
+    this.isCumulative = true,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'categories': categories.map((e) => e.toJson()).toList(),
+        'rules': rules.map((e) => e.toJson()).toList(),
+        'prelimWeight': prelimWeight,
+        'midtermWeight': midtermWeight,
+        'finalWeight': finalWeight,
+        'isCumulative': isCumulative,
+      };
+
+  factory GradeTemplate.fromJson(Map<String, dynamic> json) => GradeTemplate(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        categories: (json['categories'] as List).map((e) => GradingCategory.fromJson(e as Map<String, dynamic>)).toList(),
+        rules: (json['rules'] as List).map((e) => EquivalentGradeRule.fromJson(e as Map<String, dynamic>)).toList(),
+        prelimWeight: json['prelimWeight'] != null ? (json['prelimWeight'] as num).toDouble() : 0.30,
+        midtermWeight: json['midtermWeight'] != null ? (json['midtermWeight'] as num).toDouble() : 0.30,
+        finalWeight: json['finalWeight'] != null ? (json['finalWeight'] as num).toDouble() : 0.40,
+        isCumulative: json['isCumulative'] as bool? ?? true,
+      );
+}
+
+class Course {
+  final String id;
+  final String subject;
+  final String section;
+  final String semester;
+  final String schoolYear;
+  final String schedule;
+  final String inviteCode;
+  final List<String> enrolledStudentIds;
+  final List<Module> modules;
+  final List<Lesson> lessons;
+  final List<AttendanceSession> attendanceSessions;
+  final List<Activity> activities;
+  final GradeTemplate gradeTemplate;
+  final bool isArchived;
+
+  /// When false, students see their coursework but not their computed standing.
+  final bool showGradesToStudents;
+
+  const Course({
+    required this.id,
+    required this.subject,
+    required this.section,
+    required this.semester,
+    required this.schoolYear,
+    required this.schedule,
+    required this.inviteCode,
+    required this.enrolledStudentIds,
+    required this.modules,
+    required this.lessons,
+    required this.attendanceSessions,
+    required this.activities,
+    required this.gradeTemplate,
+    this.isArchived = false,
+    this.showGradesToStudents = true,
+  });
+
+  Course copyWith({
+    String? id,
+    String? subject,
+    String? section,
+    String? semester,
+    String? schoolYear,
+    String? schedule,
+    String? inviteCode,
+    List<String>? enrolledStudentIds,
+    List<Module>? modules,
+    List<Lesson>? lessons,
+    List<AttendanceSession>? attendanceSessions,
+    List<Activity>? activities,
+    GradeTemplate? gradeTemplate,
+    bool? isArchived,
+    bool? showGradesToStudents,
+  }) {
+    return Course(
+      id: id ?? this.id,
+      subject: subject ?? this.subject,
+      section: section ?? this.section,
+      semester: semester ?? this.semester,
+      schoolYear: schoolYear ?? this.schoolYear,
+      schedule: schedule ?? this.schedule,
+      inviteCode: inviteCode ?? this.inviteCode,
+      enrolledStudentIds: enrolledStudentIds ?? this.enrolledStudentIds,
+      modules: modules ?? this.modules,
+      lessons: lessons ?? this.lessons,
+      attendanceSessions: attendanceSessions ?? this.attendanceSessions,
+      activities: activities ?? this.activities,
+      gradeTemplate: gradeTemplate ?? this.gradeTemplate,
+      isArchived: isArchived ?? this.isArchived,
+      showGradesToStudents: showGradesToStudents ?? this.showGradesToStudents,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'subject': subject,
+        'section': section,
+        'semester': semester,
+        'schoolYear': schoolYear,
+        'schedule': schedule,
+        'inviteCode': inviteCode,
+        'enrolledStudentIds': enrolledStudentIds,
+        'modules': modules.map((e) => e.toJson()).toList(),
+        'lessons': lessons.map((e) => e.toJson()).toList(),
+        'attendanceSessions': attendanceSessions.map((e) => e.toJson()).toList(),
+        'activities': activities.map((e) => e.toJson()).toList(),
+        'gradeTemplate': gradeTemplate.toJson(),
+        'isArchived': isArchived,
+        'showGradesToStudents': showGradesToStudents,
+      };
+
+  factory Course.fromJson(Map<String, dynamic> json) => Course(
+        id: json['id'] as String,
+        subject: json['subject'] as String,
+        section: json['section'] as String,
+        semester: json['semester'] as String,
+        schoolYear: json['schoolYear'] as String,
+        schedule: json['schedule'] as String,
+        inviteCode: json['inviteCode'] as String,
+        enrolledStudentIds: List<String>.from(json['enrolledStudentIds'] as List),
+        modules: (json['modules'] as List).map((e) => Module.fromJson(e as Map<String, dynamic>)).toList(),
+        lessons: (json['lessons'] as List).map((e) => Lesson.fromJson(e as Map<String, dynamic>)).toList(),
+        attendanceSessions: (json['attendanceSessions'] as List).map((e) => AttendanceSession.fromJson(e as Map<String, dynamic>)).toList(),
+        activities: (json['activities'] as List).map((e) => Activity.fromJson(e as Map<String, dynamic>)).toList(),
+        gradeTemplate: GradeTemplate.fromJson(json['gradeTemplate'] as Map<String, dynamic>),
+        isArchived: (json['isArchived'] ?? json['is_archived']) as bool? ?? false,
+        showGradesToStudents:
+            (json['showGradesToStudents'] ?? json['show_grades_to_students']) as bool? ?? true,
+      );
+}
+
+class AuditLogEntry {
+  final String timestamp;
+  final String category;
+  final String description;
+  final String actor;
+  final String status;
+
+  /// Value before the change ('' when the change has no measurable prior value).
+  final String previousValue;
+
+  /// Value after the change.
+  final String newValue;
+
+  /// Id of the activity / attendance session that drove the gradebook change.
+  final String sourceId;
+
+  /// Human-readable label of that source (e.g. "Quiz 2: Boolean Algebra").
+  final String sourceLabel;
+
+  /// Student the change applied to, when the entry is a per-student grade change.
+  final String targetStudent;
+
+  const AuditLogEntry({
+    required this.timestamp,
+    required this.category,
+    required this.description,
+    required this.actor,
+    required this.status,
+    this.previousValue = '',
+    this.newValue = '',
+    this.sourceId = '',
+    this.sourceLabel = '',
+    this.targetStudent = '',
+  });
+
+  /// True when this entry records a measurable before/after transition.
+  bool get hasValueChange => previousValue.isNotEmpty || newValue.isNotEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'timestamp': timestamp,
+        'category': category,
+        'description': description,
+        'actor': actor,
+        'status': status,
+        'previousValue': previousValue,
+        'newValue': newValue,
+        'sourceId': sourceId,
+        'sourceLabel': sourceLabel,
+        'targetStudent': targetStudent,
+      };
+
+  factory AuditLogEntry.fromJson(Map<String, dynamic> json) => AuditLogEntry(
+        timestamp: json['timestamp'] as String,
+        category: json['category'] as String,
+        description: json['description'] as String,
+        actor: json['actor'] as String,
+        status: json['status'] as String,
+        previousValue: (json['previousValue'] ?? json['previous_value'] ?? '') as String,
+        newValue: (json['newValue'] ?? json['new_value'] ?? '') as String,
+        sourceId: (json['sourceId'] ?? json['source_id'] ?? '') as String,
+        sourceLabel: (json['sourceLabel'] ?? json['source_label'] ?? '') as String,
+        targetStudent: (json['targetStudent'] ?? json['target_student'] ?? '') as String,
+      );
+}
+
+typedef AuditLogItem = AuditLogEntry;
+
+class EquivalentGradeRecord {
+  final double numeric;
+  final String remarks;
+
+  const EquivalentGradeRecord(this.numeric, this.remarks);
+}
+
+/// Institutional transmutation table, taken from the `GF` sheet of
+/// GRADESHEET TEMPLATE.xlsx (columns I/J/K, the `remarks` named range).
+///
+/// The sheet looks these up with VLOOKUP(..., TRUE), i.e. a banded match on the
+/// lower bound. Passing starts at 75. Editable from Grading Template Setup.
+const List<EquivalentGradeRule> kDefaultEquivalentGradeRules = [
+  EquivalentGradeRule(minPercentage: 99.0, maxPercentage: 100.0, numericGrade: 1.00, remarks: 'EXCELLENT'),
+  EquivalentGradeRule(minPercentage: 96.0, maxPercentage: 98.99, numericGrade: 1.25, remarks: 'H. DISTINCTION'),
+  EquivalentGradeRule(minPercentage: 93.0, maxPercentage: 95.99, numericGrade: 1.50, remarks: 'W. DISTINCTION'),
+  EquivalentGradeRule(minPercentage: 90.0, maxPercentage: 92.99, numericGrade: 1.75, remarks: 'V. GOOD'),
+  EquivalentGradeRule(minPercentage: 87.0, maxPercentage: 89.99, numericGrade: 2.00, remarks: 'GOOD'),
+  EquivalentGradeRule(minPercentage: 84.0, maxPercentage: 86.99, numericGrade: 2.25, remarks: 'V. SATISFACTORY'),
+  EquivalentGradeRule(minPercentage: 81.0, maxPercentage: 83.99, numericGrade: 2.50, remarks: 'SATISFACTORY'),
+  EquivalentGradeRule(minPercentage: 78.0, maxPercentage: 80.99, numericGrade: 2.75, remarks: 'FAIR'),
+  EquivalentGradeRule(minPercentage: 75.0, maxPercentage: 77.99, numericGrade: 3.00, remarks: 'PASSED'),
+  EquivalentGradeRule(minPercentage: 0.0, maxPercentage: 74.99, numericGrade: 5.00, remarks: 'FAILED'),
+];
+
+/// Class-standing and examination weights seeded on first run, taken from the
+/// `GF` sheet of GRADESHEET TEMPLATE.xlsx:
+///   Midterm  — Quiz .30 + Recitation .10 + Assignment .20 + Attendance .05
+///              + Project .00  = Total CS .65, plus Prelim .10 + Midterm .25
+///   Final    — same class standing .65, plus Final Exam .35
+const List<GradingCategory> kDefaultGradingCategories = [
+  GradingCategory(name: 'Quizzes', weight: 0.30, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Recitations', weight: 0.10, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Assignments', weight: 0.20, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Projects', weight: 0.00, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Attendance', weight: 0.05, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Prelim Exam', weight: 0.10, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Midterm Exam', weight: 0.25, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Quizzes', weight: 0.30, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Recitations', weight: 0.10, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Assignments', weight: 0.20, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Projects', weight: 0.00, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Attendance', weight: 0.05, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Final Exam', weight: 0.35, period: GradingPeriod.finalPeriod),
+];
+
+/// Order the column groups appear in on the class record, matching the layout
+/// of the MIDTERM_Genrec / FINAL_Genrec sheets: class standing first, then the
+/// term examinations, with Attendance sitting immediately before the totals.
+const List<String> kCategoryDisplayOrder = [
+  'Quizzes',
+  'Recitations',
+  'Assignments',
+  'Projects',
+  'Prelim Exam',
+  'Midterm Exam',
+  'Final Exam',
+  'Attendance',
+];
+
+/// Institution-wide computation settings, mirroring the constants baked into
+/// the spreadsheet's formulas.
+class GradingSettings {
+  /// The "+50" in `SUM(raw)/HPS*50+50`. A zero raw score transmutes to this
+  /// figure and a perfect score to 100. Set to 0 for straight percentages.
+  final double transmutationBase;
+
+  /// MTG's share of the final grade — `AA*0.5 + AB*0.5` on the FINAL_Genrec
+  /// sheet. The Final Term grade takes the remainder.
+  final double midtermShare;
+
+  const GradingSettings({
+    this.transmutationBase = 50.0,
+    this.midtermShare = 0.5,
+  });
+
+  double get finalShare => 1.0 - midtermShare;
+
+  GradingSettings copyWith({double? transmutationBase, double? midtermShare}) =>
+      GradingSettings(
+        transmutationBase: transmutationBase ?? this.transmutationBase,
+        midtermShare: midtermShare ?? this.midtermShare,
+      );
+}
+
+const GradingSettings kDefaultGradingSettings = GradingSettings();
+
+
+class Announcement {
+  final String id;
+  final String title;
+  final String content;
+  final String createdAt;
+  final String category;
+  final String sectionId;
+  final String courseId;
+
+  const Announcement({
+    required this.id,
+    required this.title,
+    required this.content,
+    required this.createdAt,
+    this.category = 'General',
+    required this.sectionId,
+    required this.courseId,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'content': content,
+        'createdAt': createdAt,
+        'category': category,
+        'sectionId': sectionId,
+        'courseId': courseId,
+      };
+
+  factory Announcement.fromJson(Map<String, dynamic> json) => Announcement(
+        id: json['id'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        content: json['content'] as String? ?? '',
+        createdAt: (json['created_at'] ?? json['createdAt'] ?? '') as String,
+        category: json['category'] as String? ?? 'General',
+        sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
+        courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
+      );
+}
+
+class DiscussionReply {
+  final String id;
+  final String lessonId;
+  final String studentId;
+  final String studentName;
+  final String content;
+  final String createdAt;
+
+  const DiscussionReply({
+    required this.id,
+    required this.lessonId,
+    required this.studentId,
+    required this.studentName,
+    required this.content,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'lessonId': lessonId,
+        'studentId': studentId,
+        'studentName': studentName,
+        'content': content,
+        'createdAt': createdAt,
+      };
+
+  factory DiscussionReply.fromJson(Map<String, dynamic> json) => DiscussionReply(
+        id: json['id'] as String? ?? '',
+        lessonId: (json['lesson_id'] ?? json['lessonId'] ?? '') as String,
+        studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
+        studentName: (json['student_name'] ?? json['studentName'] ?? '') as String,
+        content: json['content'] as String? ?? '',
+        createdAt: (json['created_at'] ?? json['createdAt'] ?? '') as String,
+      );
+}
+

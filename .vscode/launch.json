@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "GradeCraft (Chrome)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "toolArgs": [
+        "--dart-define=SUPABASE_URL=https://unsmzmmmbebymloianbh.supabase.co",
+        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_ecDwyGiumZuz-bAzaT48wQ_m3rS0rLr"
+      ]
+    },
+    {
+      "name": "GradeCraft (Windows)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "toolArgs": [
+        "--dart-define=SUPABASE_URL=https://unsmzmmmbebymloianbh.supabase.co",
+        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_ecDwyGiumZuz-bAzaT48wQ_m3rS0rLr"
+      ]
+    }
+  ]
+}

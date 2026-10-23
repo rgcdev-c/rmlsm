@@ -1,0 +1,404 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../state/app_state.dart';
+import '../models/gradebook_models.dart';
+import '../services/grade_calculation_service.dart';
+import '../services/export_service.dart';
+
+/// Formal, printable report of grades for the active course section.
+///
+/// Every field on the sheet comes from the course record — nothing here is
+/// hardcoded, so the printed document matches whichever course is open.
+class PrintableReportView extends StatelessWidget {
+  final AppStateController state;
+
+  const PrintableReportView({Key? key, required this.state}) : super(key: key);
+
+  static const _headers = [
+    'NO',
+    'STUDENT ID',
+    'STUDENT NAME',
+    'MIDTERM GRADE',
+    'FINAL TERM',
+    'FINAL GRADE',
+    'EQUIV',
+    'REMARKS',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final course = state.activeCourse;
+        final section = state.activeSection;
+        final rows = _buildRows();
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Export-ready formal academic sheet, formatted for A4 printing.',
+                          style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF475569)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Printable Report of Grades',
+                          style: GoogleFonts.outfit(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _exportCsv(context, rows),
+                    icon: const Icon(Icons.download, size: 16),
+                    label: const Text('Export CSV'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    onPressed: () => _print(context, rows),
+                    icon: const Icon(Icons.print, size: 16),
+                    label: const Text('Print A4 Sheet'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      backgroundColor: const Color(0xFF0D9488),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Center(
+                child: Container(
+                  width: 820,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 15,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(48.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Column(
+                            children: [
+                              Text(
+                                course.subject.toUpperCase(),
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF0D9488),
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'OFFICIAL REPORT OF GRADES',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF1E293B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        const Divider(thickness: 1.5, color: Color(0xFF0F172A)),
+                        const SizedBox(height: 24),
+                        Table(
+                          columnWidths: const {
+                            0: FlexColumnWidth(1),
+                            1: FlexColumnWidth(2),
+                            2: FlexColumnWidth(1),
+                            3: FlexColumnWidth(2),
+                          },
+                          children: [
+                            TableRow(children: [
+                              _label('Subject:'),
+                              _value(course.subject),
+                              _label('Semester:'),
+                              _value(course.semester),
+                            ]),
+                            TableRow(children: [
+                              _label('Section:'),
+                              _value(section.name),
+                              _label('School Year:'),
+                              _value(course.schoolYear),
+                            ]),
+                            TableRow(children: [
+                              _label('Schedule:'),
+                              _value(course.schedule),
+                              _label('Instructor:'),
+                              _value(state.currentTeacher.name),
+                            ]),
+                          ],
+                        ),
+                        const SizedBox(height: 32),
+                        if (rows.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Center(
+                              child: Text(
+                                'No students are enrolled in this section yet.',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, color: const Color(0xFF64748B)),
+                              ),
+                            ),
+                          )
+                        else
+                          Table(
+                            border: TableBorder.all(color: const Color(0xFF0F172A), width: 0.8),
+                            columnWidths: const {
+                              0: FlexColumnWidth(0.7),
+                              1: FlexColumnWidth(1.6),
+                              2: FlexColumnWidth(2.6),
+                              3: FlexColumnWidth(1.6),
+                              4: FlexColumnWidth(1.4),
+                              5: FlexColumnWidth(1.4),
+                              6: FlexColumnWidth(1.0),
+                              7: FlexColumnWidth(1.3),
+                            },
+                            children: [
+                              TableRow(
+                                decoration: const BoxDecoration(color: Color(0xFFF1F5F9)),
+                                children: _headers.map(_header).toList(),
+                              ),
+                              ...rows.map((r) => TableRow(
+                                    children: [
+                                      for (var i = 0; i < r.length; i++)
+                                        _cell(r[i], center: i != 2),
+                                    ],
+                                  )),
+                            ],
+                          ),
+                        const SizedBox(height: 48),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _signature(state.currentTeacher.name, 'Subject Instructor'),
+                            _signature('', 'Department Head'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ------------------------------------------------------------------ DATA ---
+
+  List<List<String>> _buildRows() {
+    final rows = <List<String>>[];
+    var index = 1;
+
+    for (final stud in state.students) {
+      final midterm = GradeCalculationService.calculateTerm(
+        studentId: stud.studentId,
+        sectionId: state.activeSectionId,
+        period: GradingPeriod.midterm,
+        categories: state.categories,
+        activities: state.activities,
+        scores: state.scores,
+      );
+      final finalTerm = GradeCalculationService.calculateTerm(
+        studentId: stud.studentId,
+        sectionId: state.activeSectionId,
+        period: GradingPeriod.finalPeriod,
+        categories: state.categories,
+        activities: state.activities,
+        scores: state.scores,
+      );
+      final grandFinal = GradeCalculationService.calculateGrandFinalGrade(
+        midtermTotal: midterm.percentage,
+        finalTotal: finalTerm.percentage,
+      );
+      final equiv =
+          GradeCalculationService.getEquivalentGrade(grandFinal, state.equivalentRules);
+
+      final complete = midterm.isComplete && finalTerm.isComplete;
+
+      rows.add([
+        index.toString(),
+        stud.studentId,
+        stud.name,
+        '${midterm.percentage.toStringAsFixed(2)}%',
+        '${finalTerm.percentage.toStringAsFixed(2)}%',
+        '${grandFinal.toStringAsFixed(2)}%${complete ? '' : '*'}',
+        equiv.numeric.toStringAsFixed(2),
+        equiv.remarks,
+      ]);
+      index++;
+    }
+    return rows;
+  }
+
+  // --------------------------------------------------------------- ACTIONS ---
+
+  void _exportCsv(BuildContext context, List<List<String>> rows) {
+    if (rows.isEmpty) {
+      _toast(context, 'Nothing to export — this section has no students yet.', error: true);
+      return;
+    }
+    final name = ExportService.stampedName(
+        'report-of-grades-${state.activeSubjectCode}-${state.activeSection.name}'
+            .replaceAll(RegExp(r'\s+'), ''));
+    final ok = ExportService.exportCsv(fileName: name, rows: [_headers, ...rows]);
+    if (ok) {
+      state.addAuditItem(
+        'REPORT EXPORTED',
+        'Exported the report of grades for ${rows.length} students as CSV.',
+        state.currentTeacher.name,
+        newValue: '$name.csv',
+        sourceLabel: 'Report of Grades',
+      );
+      _toast(context, 'Exported $name.csv');
+    } else {
+      _toast(context, 'Export is only available when running in a browser.', error: true);
+    }
+  }
+
+  void _print(BuildContext context, List<List<String>> rows) {
+    if (rows.isEmpty) {
+      _toast(context, 'Nothing to print — this section has no students yet.', error: true);
+      return;
+    }
+    final course = state.activeCourse;
+    final e = ExportService.escapeHtml;
+
+    final body = StringBuffer()
+      ..write('<div class="letterhead">'
+          '<div class="inst">${e(course.subject.toUpperCase())}</div>'
+          '<div class="doc">OFFICIAL REPORT OF GRADES</div>'
+          '</div><hr>')
+      ..write('<table class="meta">'
+          '<tr><td class="label">Subject:</td><td class="value">${e(course.subject)}</td>'
+          '<td class="label">Semester:</td><td class="value">${e(course.semester)}</td></tr>'
+          '<tr><td class="label">Section:</td><td class="value">${e(state.activeSection.name)}</td>'
+          '<td class="label">School Year:</td><td class="value">${e(course.schoolYear)}</td></tr>'
+          '<tr><td class="label">Schedule:</td><td class="value">${e(course.schedule)}</td>'
+          '<td class="label">Instructor:</td><td class="value">${e(state.currentTeacher.name)}</td></tr>'
+          '</table>')
+      ..write(ExportService.buildHtmlTable(headers: _headers, rows: rows, centerFrom: 3))
+      ..write('<div class="sigs">'
+          '<div class="sig"><div class="rule"></div>'
+          '<div class="name">${e(state.currentTeacher.name)}</div>'
+          '<div class="role">Subject Instructor</div></div>'
+          '<div class="sig"><div class="rule"></div>'
+          '<div class="name">&nbsp;</div>'
+          '<div class="role">Department Head</div></div>'
+          '</div>')
+      ..write('<p class="footnote">Grades marked * are computed from the work graded so far.</p>');
+
+    final ok = ExportService.printDocument(
+      title: 'Report of Grades — ${course.subject}',
+      bodyHtml: body.toString(),
+      fallbackFileName: '${ExportService.stampedName('report-of-grades')}.html',
+    );
+
+    if (ok) {
+      state.addAuditItem(
+        'REPORT PRINTED',
+        'Generated the printable report of grades for ${rows.length} students.',
+        state.currentTeacher.name,
+        sourceLabel: 'Report of Grades',
+      );
+      _toast(context, 'Print document opened.');
+    } else {
+      _toast(context, 'Printing is only available when running in a browser.', error: true);
+    }
+  }
+
+  void _toast(BuildContext context, String msg, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0D9488),
+    ));
+  }
+
+  // ---------------------------------------------------------------- WIDGETS ---
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Text(text,
+            style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF475569))),
+      );
+
+  Widget _value(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Text(text.isEmpty ? '—' : text,
+            style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A))),
+      );
+
+  Widget _header(String text) => Padding(
+        padding: const EdgeInsets.all(6.0),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+                fontSize: 9, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A))),
+      );
+
+  Widget _cell(String text, {bool center = false}) => Padding(
+        padding: const EdgeInsets.all(6.0),
+        child: Text(text,
+            textAlign: center ? TextAlign.center : TextAlign.start,
+            style: GoogleFonts.inter(
+                fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+      );
+
+  Widget _signature(String name, String role) => SizedBox(
+        width: 240,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 32),
+            Text(name.isEmpty ? ' ' : name,
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A))),
+            Container(width: 200, height: 1, color: const Color(0xFF0F172A)),
+            const SizedBox(height: 4),
+            Text(role,
+                style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF64748B))),
+          ],
+        ),
+      );
+}

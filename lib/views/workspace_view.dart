@@ -1,0 +1,2440 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:file_picker/file_picker.dart';
+import '../state/app_state.dart';
+import '../models/gradebook_models.dart';
+import '../services/grade_calculation_service.dart';
+import '../services/supabase_service.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+
+class WorkspaceView extends StatefulWidget {
+  final Function(String) onNavigate;
+  final AppStateController state;
+
+  const WorkspaceView({
+    Key? key,
+    required this.onNavigate,
+    required this.state,
+  }) : super(key: key);
+
+  @override
+  State<WorkspaceView> createState() => _WorkspaceViewState();
+}
+
+class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  // Discussions and Reply Input variables removed
+
+  Section get _activeSection {
+    final sections = widget.state.activeCourseSections;
+    return sections.firstWhere(
+      (s) => s.id == widget.state.activeSectionId,
+      orElse: () => sections.isNotEmpty ? sections.first : const Section(id: '', name: '301', courseId: 'math201', inviteCode: 'MATH-201-301'),
+    );
+  }
+
+  Course get _activeCourse => widget.state.activeCourse;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 7, vsync: this);
+    widget.state.addListener(_onStateChange);
+    // Trigger an initial refresh to ensure section-specific data is fresh
+    widget.state.refreshAllData();
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChange);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _onStateChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _showAddSectionDialog() {
+    final TextEditingController controller = TextEditingController();
+    
+    // Find active course ID
+    final activeSecIdx = widget.state.sections.indexWhere((s) => s.id == widget.state.activeSectionId);
+    final courseId = activeSecIdx != -1 ? widget.state.sections[activeSecIdx].courseId : 'math201';
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(
+            'Create New Course Section',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Partition rosters, attendance, activities, and grades. Students can join directly using the generated section code.',
+                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: controller,
+                autofocus: true,
+                style: GoogleFonts.inter(fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: 'Section Name (e.g. 308, 309)',
+                  hintText: 'Enter section name',
+                  labelStyle: GoogleFonts.inter(fontSize: 13),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Cancel', style: GoogleFonts.inter(color: const Color(0xFF64748B))),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = controller.text.trim();
+                if (name.isNotEmpty) {
+                  final sectionId = '$courseId-${name.toLowerCase()}';
+                  final inviteCode = '${courseId.toUpperCase()}-$name';
+                  
+                  await widget.state.addSection(
+                    id: sectionId,
+                    name: name,
+                    courseId: courseId,
+                    inviteCode: inviteCode,
+                  );
+                  
+                  setState(() {});
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Section $name created! Share invite code $inviteCode to self-enroll students.'),
+                      backgroundColor: const Color(0xFF0D9488),
+                    ),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Add Section'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddAnnouncementDialog() {
+    final TextEditingController titleController = TextEditingController();
+    final TextEditingController contentController = TextEditingController();
+    String category = 'General';
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                'Publish Class Announcement',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: category,
+                    decoration: InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    items: ['General', 'Midterm Milestone', 'Final Project', 'Assignment', 'Exam Reminder'].map((c) {
+                      return DropdownMenuItem<String>(
+                        value: c,
+                        child: Text(c),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() {
+                          category = val;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: titleController,
+                    style: GoogleFonts.inter(fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: 'Announcement Title',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: contentController,
+                    maxLines: 4,
+                    style: GoogleFonts.inter(fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: 'Announcement Message',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: GoogleFonts.inter(color: const Color(0xFF64748B))),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final title = titleController.text.trim();
+                    final content = contentController.text.trim();
+                    if (title.isNotEmpty && content.isNotEmpty) {
+                      final activeSecIdx = widget.state.sections.indexWhere((s) => s.id == widget.state.activeSectionId);
+                      final courseId = activeSecIdx != -1 ? widget.state.sections[activeSecIdx].courseId : 'math201';
+
+                      final ann = Announcement(
+                        id: 'ann-${DateTime.now().millisecondsSinceEpoch}',
+                        title: title,
+                        content: content,
+                        createdAt: DateTime.now().toIso8601String(),
+                        category: category,
+                        sectionId: widget.state.activeSectionId,
+                        courseId: courseId,
+                      );
+
+                      await widget.state.addAnnouncement(ann);
+                      setState(() {});
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Announcement "${ann.title}" published!'),
+                          backgroundColor: const Color(0xFF0D9488),
+                        ),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D9488),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Publish'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildHeaderSectionSelector() {
+    final isStudent = widget.state.currentRole == 'student';
+    final sections = widget.state.activeCourseSections;
+    final String activeId = isStudent
+        ? (widget.state.currentStudent?.sectionId ?? '')
+        : (sections.any((s) => s.id == widget.state.activeSectionId)
+            ? widget.state.activeSectionId
+            : (sections.isNotEmpty ? sections.first.id : ''));
+
+    final activeSection = sections.firstWhere(
+      (s) => s.id == activeId,
+      orElse: () => sections.isNotEmpty ? sections.first : const Section(id: '', name: '301', courseId: 'math201', inviteCode: 'MATH-201-301'),
+    );
+
+    // Compute a safe activeId that's guaranteed to be in the items list
+    final safeActiveId = sections.any((s) => s.id == activeId)
+        ? activeId
+        : (sections.isNotEmpty ? sections.first.id : '');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Section: ',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
+          ),
+          if (isStudent)
+            Text(
+              'Section ${activeSection.name}',
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            )
+          else if (sections.isNotEmpty)
+            DropdownButton<String>(
+              value: safeActiveId,
+              underline: const SizedBox(),
+              icon: const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFF475569)),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+              items: sections.map((sec) {
+                return DropdownMenuItem<String>(
+                  value: sec.id,
+                  child: Text('Section ${sec.name}'),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    widget.state.setActiveSection(val);
+                  });
+                }
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderCourseSelector() {
+    final isStudent = widget.state.currentRole == 'student';
+    final courses = widget.state.courses;
+
+    if (courses.isEmpty) return const SizedBox.shrink();
+
+    // Students see a read-only label for their enrolled course
+    if (isStudent) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+            const SizedBox(width: 6),
+            Text(
+              _activeCourse.subject,
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Teachers get a full course switcher dropdown if multiple courses exist
+    if (courses.length <= 1) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+            const SizedBox(width: 6),
+            Text(
+              _activeCourse.subject,
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Compute a safe activeId that's guaranteed to be in the items list
+    final safeActiveCourseId = courses.any((c) => c.id == widget.state.activeCourseId)
+        ? widget.state.activeCourseId
+        : courses.first.id;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+          const SizedBox(width: 6),
+          Text(
+            'Course: ',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFCCFBF1)),
+          ),
+          DropdownButton<String>(
+            value: safeActiveCourseId,
+            underline: const SizedBox(),
+            icon: const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFFCCFBF1)),
+            dropdownColor: const Color(0xFF0F172A),
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+            items: courses.map((course) {
+              return DropdownMenuItem<String>(
+                value: course.id,
+                child: Text(
+                  course.subject,
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) {
+                widget.state.setActiveCourse(val);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isStudent = widget.state.currentRole == 'student';
+
+    // Safely lock student's active section in state if mismatched
+    if (isStudent && widget.state.currentStudent != null) {
+      final studentSecId = widget.state.currentStudent!.sectionId;
+      if (widget.state.activeSectionId != studentSecId) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.state.setActiveSection(studentSecId);
+        });
+      }
+    }
+
+    final activeSection = _activeSection;
+    final activeCourse = _activeCourse;
+
+    return Padding(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Subject Hub • ${activeCourse.semester}, ${activeCourse.schoolYear}',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: const Color(0xFF475569),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    // Course selector row
+                    _buildHeaderCourseSelector(),
+                    const SizedBox(height: 8),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        bool isWide = constraints.maxWidth > 580;
+                        final titleWidget = Text(
+                          '${activeCourse.subject} (Section ${activeSection.name})',
+                          style: GoogleFonts.outfit(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        );
+                        
+                        final selectorWidget = _buildHeaderSectionSelector();
+
+                        if (isWide) {
+                          return Row(
+                            children: [
+                              Flexible(child: titleWidget),
+                              const SizedBox(width: 16),
+                              selectorWidget,
+                            ],
+                          );
+                        } else {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              titleWidget,
+                              const SizedBox(height: 8),
+                              selectorWidget,
+                            ],
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => widget.onNavigate(isStudent ? 'student-grade-summary' : 'gradebook'),
+                icon: const Icon(Icons.assessment, size: 16),
+                label: Text(isStudent ? 'My Grade Book' : 'Active Gradebook'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Invite code banner (Hidden for students)
+          if (!isStudent)
+            Row(
+              children: [
+                Icon(Icons.vpn_key_outlined, size: 14, color: const Color(0xFF64748B)),
+                const SizedBox(width: 6),
+                Text(
+                  'Student Roster Invite Code: ',
+                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.bold),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      SelectableText(
+                        activeSection.inviteCode,
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: activeSection.inviteCode));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Copied section invite code "${activeSection.inviteCode}" to clipboard!'),
+                              backgroundColor: const Color(0xFF0D9488),
+                            ),
+                          );
+                        },
+                        child: const Icon(Icons.copy, size: 10, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 24),
+
+          // Custom Workspace Tabs
+          Container(
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              labelColor: const Color(0xFF0D9488),
+              unselectedLabelColor: const Color(0xFF64748B),
+              labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+              unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
+              indicatorColor: const Color(0xFF0D9488),
+              indicatorWeight: 2,
+              tabs: const [
+                Tab(text: 'Overview'),
+                Tab(text: 'Lessons'),
+                Tab(text: 'Discussions'),
+                Tab(text: 'Activities'),
+                Tab(text: 'Attendance'),
+                Tab(text: 'Students'),
+                Tab(text: 'Grades'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Tab views
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildOverviewTab(),
+                _buildLessonsTab(),
+                _buildDiscussionsTab(),
+                _buildActivitiesTab(),
+                _buildAttendanceTab(),
+                _buildStudentsTab(),
+                _buildGradesTab(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------- DISCUSSIONS TAB ---
+
+  /// Lessons carrying a discussion prompt form the course's discussion boards.
+  /// Boards linked to a graded activity are marked as such; the rest are open
+  /// forums that carry no score.
+  Widget _buildDiscussionsTab() {
+    final boards = widget.state.lessons
+        .where((l) => l.discussionPrompt.trim().isNotEmpty)
+        .toList();
+
+    if (boards.isEmpty) {
+      return _tabEmptyState(
+        icon: Icons.forum_outlined,
+        title: 'No discussion boards yet',
+        message: 'Add a discussion prompt to a lesson to open a board for this section.',
+        actionLabel: 'Go to Lessons',
+        onAction: () => widget.onNavigate('lessons'),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: boards.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final lesson = boards[index];
+        final replies =
+            widget.state.discussionReplies.where((r) => r.lessonId == lesson.id).toList();
+
+        Activity? linked;
+        if (lesson.relatedActivityId.isNotEmpty) {
+          for (final a in widget.state.activities) {
+            if (a.id == lesson.relatedActivityId) linked = a;
+          }
+        }
+        final graded = linked != null;
+
+        return Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: graded ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      graded ? 'GRADED · ${linked.categoryName.toUpperCase()}' : 'OPEN FORUM',
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: graded ? const Color(0xFF0369A1) : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${replies.length} ${replies.length == 1 ? 'reply' : 'replies'}',
+                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                lesson.discussionPrompt,
+                style: GoogleFonts.outfit(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'From lesson: ${lesson.title}',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => widget.onNavigate('discussions'),
+                  icon: const Icon(Icons.open_in_new, size: 15),
+                  label: const Text('Open board'),
+                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // -------------------------------------------------------- ACTIVITIES TAB ---
+
+  Widget _buildActivitiesTab() {
+    final activities = [...widget.state.activities]
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    if (activities.isEmpty) {
+      return _tabEmptyState(
+        icon: Icons.assignment_outlined,
+        title: 'No activities for this section',
+        message: 'Create a quiz, assignment, project or exam to start collecting scores.',
+        actionLabel: 'Create Activity',
+        onAction: () => widget.onNavigate('activities'),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: activities.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final act = activities[index];
+        final due = DateTime.tryParse(act.date);
+        final overdue = due != null && DateTime.now().isAfter(due);
+        final scored = widget.state.scores
+            .where((s) => s.activityId == act.id && (s.rawScore > 0 || s.answers.isNotEmpty))
+            .length;
+        final roster = widget.state.students.length;
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            act.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                        if (!act.isPublished) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'DRAFT',
+                              style: GoogleFonts.inter(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${act.categoryName} · HPS ${act.hps.toInt()} · '
+                      '${act.period == GradingPeriod.finalPeriod ? 'Final Term' : 'Midterm'}'
+                      '${due == null ? '' : ' · due ${due.month}/${due.day}/${due.year}'}',
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '$scored / $roster graded',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: scored >= roster && roster > 0
+                          ? const Color(0xFF047857)
+                          : const Color(0xFF334155),
+                    ),
+                  ),
+                  if (overdue && scored < roster)
+                    Text(
+                      'Past due',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: const Color(0xFFDC2626)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------- STUDENTS TAB ---
+
+  Widget _buildStudentsTab() {
+    final students = widget.state.students;
+
+    if (students.isEmpty) {
+      return _tabEmptyState(
+        icon: Icons.people_outline,
+        title: 'No students enrolled',
+        message: 'Share the section join code "${_activeSection.inviteCode}" '
+            'so students can enrol themselves.',
+        actionLabel: 'Copy join code',
+        onAction: () {
+          Clipboard.setData(ClipboardData(text: _activeSection.inviteCode));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Join code copied to clipboard.'),
+            backgroundColor: Color(0xFF0D9488),
+          ));
+        },
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF0D9488)),
+              const SizedBox(width: 8),
+              Text(
+                'Section ${_activeSection.name} · join code ',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+              ),
+              SelectableText(
+                _activeSection.inviteCode,
+                style: GoogleFonts.robotoMono(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${students.length} enrolled',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0D9488),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.only(bottom: 24),
+            itemCount: students.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final s = students[index];
+              final term = GradeCalculationService.calculateTerm(
+                studentId: s.studentId,
+                sectionId: widget.state.activeSectionId,
+                period: GradingPeriod.midterm,
+                categories: widget.state.categories,
+                activities: widget.state.activities,
+                scores: widget.state.scores,
+              );
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      child: Text(
+                        s.name.isNotEmpty ? s.name.substring(0, 1).toUpperCase() : '?',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF0D9488),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.name,
+                            style: GoogleFonts.outfit(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${s.studentId}${s.email.isEmpty ? '' : ' · ${s.email}'}',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 11.5, color: const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        term.effectiveWeight <= 0
+                            ? 'Not yet graded'
+                            : 'Midterm ${term.percentage.toStringAsFixed(1)}%'
+                                '${term.isComplete ? '' : '*'}',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabEmptyState({
+    required IconData icon,
+    required String title,
+    required String message,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 44, color: const Color(0xFFCBD5E1)),
+            const SizedBox(height: 14),
+            Text(title,
+                style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF334155))),
+            const SizedBox(height: 6),
+            Text(message,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                ),
+                child: Text(actionLabel),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverviewTab() {
+    final isStudent = widget.state.currentRole == 'student';
+    final isTeacher = widget.state.currentRole == 'teacher';
+    final announcements = widget.state.announcements;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        bool isWide = constraints.maxWidth > 850;
+
+        final leftAnnouncements = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Class Announcement Feed',
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0F172A),
+                  ),
+                ),
+                if (isTeacher)
+                  IconButton(
+                    onPressed: _showAddAnnouncementDialog,
+                    icon: const Icon(Icons.add_comment_outlined, size: 20, color: Color(0xFF0D9488)),
+                    tooltip: 'Publish Announcement',
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (announcements.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(32),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.campaign_outlined, size: 48, color: Color(0xFF94A3B8)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No announcements yet',
+                      style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isTeacher ? 'Click the icon to publish a new announcement.' : 'Stay tuned for updates from your professor.',
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...announcements.map((ann) {
+                Color catColor = const Color(0xFF0D9488);
+                if (ann.category == 'Midterm Milestone' || ann.category == 'Exam Reminder') {
+                  catColor = const Color(0xFF4F46E5);
+                } else if (ann.category == 'Final Project') {
+                  catColor = const Color(0xFFD97706);
+                }
+                
+                final diff = DateTime.now().difference(DateTime.tryParse(ann.createdAt) ?? DateTime.now());
+                String timeStr = 'Just now';
+                if (diff.inDays > 0) {
+                  timeStr = '${diff.inDays}d ago';
+                } else if (diff.inHours > 0) {
+                  timeStr = '${diff.inHours}h ago';
+                } else if (diff.inMinutes > 0) {
+                  timeStr = '${diff.inMinutes}m ago';
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+                  child: _buildAnnouncementItem(
+                    ann.category,
+                    timeStr,
+                    ann.title,
+                    ann.content,
+                    catColor,
+                    onDelete: isTeacher ? () async {
+                      await widget.state.deleteAnnouncement(ann.id);
+                      setState(() {});
+                    } : null,
+                  ),
+                );
+              }).toList(),
+          ],
+        );
+
+        final rightStats = Column(
+          children: [
+            _buildWorkspaceStatsCard(),
+            const SizedBox(height: 16),
+            if (!isStudent) ...[
+              _buildSectionsRosterLedgerCard(),
+              const SizedBox(height: 16),
+            ],
+            _buildWorkspaceFormulaCard(),
+          ],
+        );
+
+        Widget content;
+        if (isWide) {
+          content = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: leftAnnouncements,
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                flex: 1,
+                child: rightStats,
+              ),
+            ],
+          );
+        } else {
+          content = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leftAnnouncements,
+              const SizedBox(height: 24),
+              rightStats,
+            ],
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: content,
+        );
+      },
+    );
+  }
+
+  Widget _buildAnnouncementItem(String badge, String time, String title, String body, Color badgeColor, {VoidCallback? onDelete}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badgeColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  badge,
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Text(time, style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8))),
+                  if (onDelete != null) ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: onDelete,
+                      child: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: GoogleFonts.outfit(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              color: const Color(0xFF475569),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkspaceStatsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Course Stats',
+            style: GoogleFonts.outfit(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildStatRow('Syllabus Modules', '${_activeCourse.modules.length} modules'),
+          const Divider(height: 20, color: Color(0xFFF1F5F9)),
+          _buildStatRow('Active Section Roster', '${widget.state.students.length} students enrolled'),
+          const Divider(height: 20, color: Color(0xFFF1F5F9)),
+          _buildStatRow('Graded Section Items', '${widget.state.activities.length} items total'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionsRosterLedgerCard() {
+    final isStudent = widget.state.currentRole == 'student';
+    final sections = widget.state.activeCourseSections;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Course Sections & Codes',
+                style: GoogleFonts.outfit(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              if (!isStudent)
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: _showAddSectionDialog,
+                  icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF0D9488)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...sections.map((sec) {
+            final int count = widget.state.allStudents.where((s) => s.sectionId == sec.id).length;
+            final bool isActive = widget.state.activeSectionId == sec.id;
+
+            return InkWell(
+              onTap: isStudent
+                  ? null // Disable section switching for students
+                  : () {
+                      setState(() {
+                        widget.state.setActiveSection(sec.id);
+                      });
+                    },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isActive ? const Color(0xFFF0FDFA) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isActive ? const Color(0xFF99F6E4) : const Color(0xFFE2E8F0),
+                    width: isActive ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Section ${sec.name}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isActive ? const Color(0xFF0F172A) : const Color(0xFF475569),
+                                ),
+                              ),
+                              if (isActive) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0D9488),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'ACTIVE',
+                                    style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Code: ${sec.inviteCode}',
+                            style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B), fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '$count Students',
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatRow(String label, String value, {bool isHighlighted = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: isHighlighted ? const Color(0xFF10B981) : const Color(0xFF0F172A),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWorkspaceFormulaCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2F6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Grading Formula',
+            style: GoogleFonts.outfit(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF4F46E5),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Gradebook is mapped using the Standard Institutional Template (Excel Aligned).',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF475569),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => widget.onNavigate('template'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('View Formula Specs'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLessonDialog({Lesson? existingLesson}) {
+    final isEdit = existingLesson != null;
+    final TextEditingController titleController = TextEditingController(text: existingLesson?.title ?? '');
+    final TextEditingController descController = TextEditingController(text: existingLesson?.description ?? '');
+    final TextEditingController durationController = TextEditingController(text: existingLesson?.duration ?? 'Week 1');
+    
+    List<String> attachedFiles = List.from(existingLesson?.resources ?? []);
+    // Default related activity selection
+    String? selectedActivityId = existingLesson?.relatedActivityId;
+    if (selectedActivityId != null && !widget.state.activities.any((a) => a.id == selectedActivityId)) {
+      selectedActivityId = null;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                isEdit ? 'Edit Lesson Outline' : 'Add Lesson Outline',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+              ),
+              content: SizedBox(
+                width: 600,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: titleController,
+                        style: GoogleFonts.inter(fontSize: 14),
+                        decoration: InputDecoration(
+                          labelText: 'Lesson Title',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: descController,
+                        maxLines: 2,
+                        style: GoogleFonts.inter(fontSize: 14),
+                        decoration: InputDecoration(
+                          labelText: 'Description',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: durationController,
+                              style: GoogleFonts.inter(fontSize: 14),
+                              decoration: InputDecoration(
+                                labelText: 'Duration / Week (e.g. Week 1)',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              value: selectedActivityId,
+                              style: GoogleFonts.inter(fontSize: 14, color: Colors.black),
+                              decoration: InputDecoration(
+                                labelText: 'Related Activity',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              items: [
+                                const DropdownMenuItem<String>(
+                                  value: null,
+                                  child: Text('None'),
+                                ),
+                                ...widget.state.activities.map((a) {
+                                  return DropdownMenuItem<String>(
+                                    value: a.id,
+                                    child: Text(a.title),
+                                  );
+                                }),
+                              ],
+                              onChanged: (val) {
+                                setDialogState(() {
+                                  selectedActivityId = val;
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'File Attachments',
+                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                      ),
+                      const SizedBox(height: 8),
+                      if (attachedFiles.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12.0),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: attachedFiles.map((file) {
+                              return Chip(
+                                label: Text(file, style: GoogleFonts.inter(fontSize: 12)),
+                                onDeleted: () {
+                                  setDialogState(() {
+                                    attachedFiles.remove(file);
+                                  });
+                                },
+                                backgroundColor: const Color(0xFFF1F5F9),
+                                deleteIconColor: const Color(0xFF64748B),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final result = await FilePicker.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['pdf', 'doc', 'docx'],
+                            withData: true,
+                          );
+
+                          if (result != null && result.files.single.bytes != null) {
+                            final file = result.files.single;
+                            
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Uploading ${file.name}...'), duration: const Duration(seconds: 1)),
+                            );
+
+                            final publicUrl = await SupabaseService.instance.uploadLessonAttachment(file.name, file.bytes!);
+                            
+                            if (publicUrl != null) {
+                              setDialogState(() {
+                                attachedFiles.add(publicUrl);
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('File uploaded successfully!'), backgroundColor: Color(0xFF0D9488)),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Failed to upload file.'), backgroundColor: Colors.red),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.upload_file, size: 18),
+                        label: const Text('Attach File (DOC, PDF)'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0D9488),
+                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: GoogleFonts.inter(color: const Color(0xFF64748B))),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final title = titleController.text.trim();
+                    if (title.isEmpty) return;
+
+                    final activeSecIdx = widget.state.sections.indexWhere((s) => s.id == widget.state.activeSectionId);
+                    final courseId = activeSecIdx != -1 ? widget.state.sections[activeSecIdx].courseId : 'math201';
+
+                    final links = attachedFiles;
+
+                    final newLesson = Lesson(
+                      id: isEdit ? existingLesson.id : 'l-${DateTime.now().millisecondsSinceEpoch}',
+                      title: title,
+                      description: descController.text.trim(),
+                      duration: durationController.text.trim(),
+                      resources: links,
+                      isCompleted: existingLesson?.isCompleted ?? false,
+                      learningObjectives: '',
+                      discussionPrompt: '',
+                      relatedActivityId: selectedActivityId ?? '',
+                      sectionId: widget.state.activeSectionId,
+                      courseId: courseId,
+                    );
+
+                    if (isEdit) {
+                      await widget.state.updateLesson(newLesson);
+                    } else {
+                      await widget.state.addLesson(newLesson);
+                    }
+
+                    setState(() {});
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Lesson "${newLesson.title}" saved successfully!'),
+                        backgroundColor: const Color(0xFF0D9488),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D9488),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isEdit ? 'Save Changes' : 'Create Lesson'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLessonCard(Lesson lesson, bool isTeacher) {
+    // Find related activity if any
+    final activity = lesson.relatedActivityId.isNotEmpty
+        ? widget.state.activities.firstWhere((a) => a.id == lesson.relatedActivityId, orElse: () => const Activity(id: '', title: '', categoryName: '', hps: 0, date: '', period: GradingPeriod.midterm, sectionId: ''))
+        : null;
+
+    // Check if current student has scores for related activity
+    String activityScoreText = '';
+    if (!isTeacher && widget.state.currentStudent != null && activity != null && activity.id.isNotEmpty) {
+      final scoreMatch = widget.state.scores.firstWhere(
+        (sc) => sc.studentId == widget.state.currentStudent!.studentId && sc.activityId == activity.id,
+        orElse: () => const GradeRecord(studentId: '', activityId: '', rawScore: -1),
+      );
+      if (scoreMatch.rawScore != -1) {
+        activityScoreText = ' | Score: ${scoreMatch.rawScore.toInt()}/${activity.hps.toInt()}';
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: ExpansionTile(
+        key: PageStorageKey<String>(lesson.id),
+        leading: isTeacher
+            ? Icon(Icons.school, color: lesson.isCompleted ? const Color(0xFF10B981) : const Color(0xFF0F766E))
+            : Checkbox(
+                value: lesson.isCompleted,
+                activeColor: const Color(0xFF0D9488),
+                onChanged: (val) async {
+                  if (val != null) {
+                    final updated = Lesson(
+                      id: lesson.id,
+                      title: lesson.title,
+                      description: lesson.description,
+                      duration: lesson.duration,
+                      resources: lesson.resources,
+                      isCompleted: val,
+                      learningObjectives: lesson.learningObjectives,
+                      discussionPrompt: lesson.discussionPrompt,
+                      relatedActivityId: lesson.relatedActivityId,
+                      sectionId: lesson.sectionId,
+                      courseId: lesson.courseId,
+                    );
+                    await widget.state.updateLesson(updated);
+                    setState(() {});
+                  }
+                },
+              ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0F2FE),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                lesson.duration,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0369A1),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                lesson.title,
+                style: GoogleFonts.outfit(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4.0),
+          child: Text(
+            lesson.description.isNotEmpty ? lesson.description : 'Click to view learning materials and resource files.',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+          ),
+        ),
+        trailing: isTeacher
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 18, color: Color(0xFF0D9488)),
+                    onPressed: () => _showLessonDialog(existingLesson: lesson),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                    onPressed: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Delete Lesson Outline'),
+                          content: const Text('Are you sure you want to delete this lesson topic permanently?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                              child: const Text('Delete'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await widget.state.deleteLesson(lesson.id);
+                        setState(() {});
+                      }
+                    },
+                  ),
+                ],
+              )
+            : null,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 24.0, top: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Divider(),
+                const SizedBox(height: 12),
+
+                // Description
+                if (lesson.description.isNotEmpty) ...[
+                  Text(
+                    'Topic Description',
+                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    lesson.description,
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569), height: 1.4),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Learning Objectives
+                if (lesson.learningObjectives.isNotEmpty) ...[
+                  Text(
+                    'Learning Objectives',
+                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: lesson.learningObjectives
+                          .split('\n')
+                          .map((objective) => Padding(
+                                padding: const EdgeInsets.only(bottom: 4.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    Expanded(
+                                      child: Text(
+                                        objective.trim(),
+                                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Related Assessment Quiz/Assignment badge
+                if (activity != null && activity.id.isNotEmpty) ...[
+                  Text(
+                    'Course Assessment Connection',
+                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: () {
+                      _tabController.animateTo(2); // Swaps to Grades & Activities tab
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.assignment, size: 18, color: const Color(0xFF4F46E5)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${activity.title} (HPS: ${activity.hps.toInt()})'
+                              '${activityScoreText}',
+                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_ios, size: 12, color: Color(0xFF94A3B8)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Attachments or slide resources
+                if (lesson.resources.isNotEmpty) ...[
+                  Text(
+                    'Learning Materials & Resources',
+                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: lesson.resources.map((url) {
+                      final name = url.split('/').last;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        child: InkWell(
+                          onTap: () async {
+                            final String urlString = url.trim();
+                            if (urlString.isEmpty) return;
+                            
+                            Uri? uri;
+                            if (urlString.startsWith('http://') || urlString.startsWith('https://')) {
+                              uri = Uri.tryParse(urlString);
+                            } else {
+                              uri = Uri.tryParse(urlString);
+                            }
+
+                            if (uri != null && uri.hasScheme) {
+                              try {
+                                if (await canLaunchUrl(uri)) {
+                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                } else {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Could not open resource: $url')),
+                                    );
+                                  }
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Error opening resource: $e')),
+                                  );
+                                }
+                              }
+                            } else {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Opening mock/local resource: $url'),
+                                    backgroundColor: const Color(0xFF0D9488),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.attach_file, size: 14, color: Color(0xFF475569)),
+                              const SizedBox(width: 4),
+                              Text(
+                                name,
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ],
+            ),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLessonsTab() {
+    final isTeacher = widget.state.currentRole == 'teacher';
+    final lessons = widget.state.lessons;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Syllabus & Lesson Outline',
+                    style: GoogleFonts.outfit(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Organized modules and weekly lessons linked to assessments and discussions.',
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+              if (isTeacher)
+                ElevatedButton.icon(
+                  onPressed: () => _showLessonDialog(),
+                  icon: const Icon(Icons.add_task, size: 16),
+                  label: const Text('Add Lesson Outline'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D9488),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          if (lessons.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(40),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.menu_book, size: 64, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No Lesson Outlines Posted',
+                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isTeacher
+                        ? 'Click the button above to seed your first interactive lesson topic.'
+                        : 'Your teacher has not uploaded any lesson outline schedules yet.',
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          else
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: lessons.length,
+              itemBuilder: (context, index) {
+                final lesson = lessons[index];
+                return _buildLessonCard(lesson, isTeacher);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGradesTab() {
+    final isTeacher = widget.state.currentRole == 'teacher';
+    final studentId = widget.state.currentStudent?.studentId ?? '2026-0001';
+    final activities = widget.state.activities;
+
+    if (isTeacher) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Assessment Matrix for ${_activeCourse.subject}',
+            style: GoogleFonts.outfit(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Manage assessments, highest possible scores (HPS) and student submissions checking.',
+            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              ElevatedButton.icon(
+                onPressed: () => widget.onNavigate('activities'),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('+ Create Activity'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton.icon(
+                onPressed: () => widget.onNavigate('submission-checking'),
+                icon: const Icon(Icons.checklist, size: 16),
+                label: const Text('Evaluate Submissions'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF475569),
+                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // Student View of Grades and Activities Tab
+    final midtermPercent = GradeCalculationService.calculateTermTotal(
+      studentId: studentId,
+      sectionId: widget.state.activeSectionId,
+      period: GradingPeriod.midterm,
+      categories: widget.state.categories,
+      activities: widget.state.activities,
+      scores: widget.state.scores,
+    );
+
+    final finalPercent = GradeCalculationService.calculateTermTotal(
+      studentId: studentId,
+      sectionId: widget.state.activeSectionId,
+      period: GradingPeriod.finalPeriod,
+      categories: widget.state.categories,
+      activities: widget.state.activities,
+      scores: widget.state.scores,
+    );
+
+    final grandFinalPercent = GradeCalculationService.calculateGrandFinalGrade(
+      midtermTotal: midtermPercent,
+      finalTotal: finalPercent,
+    );
+
+    final equivRecord = GradeCalculationService.getEquivalentGrade(
+      grandFinalPercent,
+      widget.state.equivalentRules,
+    );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Standing Card
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F766E), Color(0xFF0F172A)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MY SEMESTER STANDING',
+                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFCCFBF1)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${grandFinalPercent.toStringAsFixed(1)}%',
+                      style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    Text(
+                      'Equivalent Grade: ${equivRecord.numeric.toStringAsFixed(2)} (${equivRecord.remarks})',
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFFCCFBF1)),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Midterm standing: ${midtermPercent.toStringAsFixed(1)}%',
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFCCFBF1)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Final standing: ${finalPercent.toStringAsFixed(1)}%',
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFCCFBF1)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          Text(
+            'Section Gradebook Ledger',
+            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 12),
+
+          // Activities Roster
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: activities.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final activity = activities[index];
+                final scoreMatch = widget.state.scores.firstWhere(
+                  (sc) => sc.studentId == studentId && sc.activityId == activity.id,
+                  orElse: () => const GradeRecord(studentId: '', activityId: '', rawScore: -1),
+                );
+
+                final hasScore = scoreMatch.rawScore != -1;
+                final double scorePercent = hasScore ? (scoreMatch.rawScore / activity.hps) * 100.0 : 0.0;
+
+                return Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activity.title,
+                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Category: ${activity.categoryName} | Grading Period: ${activity.period == GradingPeriod.midterm ? 'Midterm' : 'Finals'}',
+                            style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            hasScore ? '${scoreMatch.rawScore.toInt()} / ${activity.hps.toInt()}' : 'Pending / Not Submitted',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: hasScore ? const Color(0xFF0D9488) : const Color(0xFF94A3B8),
+                            ),
+                          ),
+                          if (hasScore) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${scorePercent.toStringAsFixed(1)}%',
+                              style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttendanceTab() {
+    final isTeacher = widget.state.currentRole == 'teacher';
+    final studentId = widget.state.currentStudent?.studentId ?? '2026-0001';
+    final sessions = widget.state.attendanceSessions;
+
+    if (isTeacher) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Attendance Sessions Logs',
+            style: GoogleFonts.outfit(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Create daily attendance sheets that map into active grading categories.',
+            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: () => widget.onNavigate('attendance'),
+            icon: const Icon(Icons.border_color, size: 16),
+            label: const Text('Update Attendance Grid'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Student Attendance Ledger View!
+    int presentCount = 0;
+    int lateCount = 0;
+    int absentCount = 0;
+    int excusedCount = 0;
+
+    for (var s in sessions) {
+      final status = s.records[studentId];
+      if (status == AttendanceStatus.present) presentCount++;
+      if (status == AttendanceStatus.late) lateCount++;
+      if (status == AttendanceStatus.absent) absentCount++;
+      if (status == AttendanceStatus.excused) excusedCount++;
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Stats Row
+          Row(
+            children: [
+              Expanded(child: _buildAttendanceStatPill('Present', presentCount, Colors.green)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildAttendanceStatPill('Late', lateCount, Colors.orange)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildAttendanceStatPill('Absent', absentCount, Colors.red)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildAttendanceStatPill('Excused', excusedCount, Colors.blue)),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          Text(
+            'Attendance Sessions History',
+            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 12),
+
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: sessions.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final session = sessions[index];
+                final status = session.records[studentId];
+
+                String statusText = 'Not Logged';
+                Color pillColor = Colors.grey;
+                if (status == AttendanceStatus.present) {
+                  statusText = 'PRESENT';
+                  pillColor = Colors.green;
+                } else if (status == AttendanceStatus.late) {
+                  statusText = 'LATE';
+                  pillColor = Colors.orange;
+                } else if (status == AttendanceStatus.absent) {
+                  statusText = 'ABSENT';
+                  pillColor = Colors.red;
+                } else if (status == AttendanceStatus.excused) {
+                  statusText = 'EXCUSED';
+                  pillColor = Colors.blue;
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            session.title,
+                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Session Date: ${session.date}',
+                            style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: pillColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: pillColor.withOpacity(0.3)),
+                        ),
+                        child: Text(
+                          statusText,
+                          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: pillColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttendanceStatPill(String title, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            count.toString(),
+            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+}
