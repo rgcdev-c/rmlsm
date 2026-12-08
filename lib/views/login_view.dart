@@ -17,20 +17,16 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   bool _isLoading = false;
   bool _showProfileForm = false;
-  bool _isTeacherSignUp = false;
   String _userEmail = '';
+  String _googleName = '';
 
-  // Teacher Email/Password Controllers
-  final _teacherNameController = TextEditingController();
+  // Admin Email/Password Controllers
   final _teacherEmailController = TextEditingController();
   final _teacherPasswordController = TextEditingController();
 
-  // Profile Form Controllers
+  // Student Number Onboarding Controller
   final _formKey = GlobalKey<FormState>();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
   final _studentIdController = TextEditingController();
-  final _sectionController = TextEditingController();
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
@@ -76,9 +72,19 @@ class _LoginViewState extends State<LoginView> {
       final profileExists = await widget.state.handleGoogleSignIn(email);
       if (!mounted) return;
       if (!profileExists) {
+        final meta = user.userMetadata ?? const <String, dynamic>{};
+        final fullName = (meta['full_name'] ?? meta['name'] ?? '').toString().trim();
+        final given = (meta['given_name'] ?? '').toString().trim();
+        final family = (meta['family_name'] ?? '').toString().trim();
+        final resolvedName = fullName.isNotEmpty
+            ? fullName
+            : ('$given $family').trim().isNotEmpty
+                ? ('$given $family').trim()
+                : email.split('@').first;
         setState(() {
           _showProfileForm = true;
           _userEmail = email;
+          _googleName = resolvedName;
           _isLoading = false;
         });
       } else {
@@ -101,7 +107,6 @@ class _LoginViewState extends State<LoginView> {
   Future<void> _submitTeacherAuth() async {
     final email = _teacherEmailController.text.trim();
     final password = _teacherPasswordController.text;
-    final name = _teacherNameController.text.trim();
 
     if (email.isEmpty || password.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,27 +130,10 @@ class _LoginViewState extends State<LoginView> {
 
     setState(() => _isLoading = true);
     try {
-      if (_isTeacherSignUp) {
-        final res = await Supabase.instance.client.auth.signUp(
-          email: email,
-          password: password,
-          data: name.isNotEmpty ? {'name': name} : null,
-        );
-        if (res.session == null && mounted) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Account created! Check your email to confirm before signing in (or disable Confirm Email in Supabase Auth).'),
-              backgroundColor: Color(0xFF0D9488),
-            ),
-          );
-        }
-      } else {
-        await Supabase.instance.client.auth.signInWithPassword(
-          email: email,
-          password: password,
-        );
-      }
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
     } on AuthException catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -316,76 +304,52 @@ class _LoginViewState extends State<LoginView> {
   }
 
   Future<void> _submitProfile() async {
-    if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill all required fields correctly.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
     try {
-      final enteredSection = _sectionController.text.trim().toLowerCase();
-      dynamic matchedSection;
-      try {
-        matchedSection = widget.state.sections.firstWhere(
-          (s) => s.name.toLowerCase() == enteredSection || 
-                 s.inviteCode.toLowerCase() == enteredSection || 
-                 s.id.toLowerCase() == enteredSection
-        );
-      } catch (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Section or Invite Code not found. Please enter a valid section (e.g., 301) or invite code.'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        setState(() => _isLoading = false);
-        return;
-      }
-      final sectionId = matchedSection.id;
+      final parts = _googleName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+      final firstName = parts.isNotEmpty ? parts.first : _userEmail.split('@').first;
+      final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
 
       await widget.state.registerStudentProfile(
         studentId: _studentIdController.text.trim(),
-        firstName: _firstNameController.text.trim(),
-        lastName: _lastNameController.text.trim(),
-        sectionId: sectionId,
+        firstName: firstName,
+        lastName: lastName,
+        sectionId: '',
         email: _userEmail,
       );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile created successfully! Linking to section gradebook...'),
-          backgroundColor: Color(0xFF0D9488),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Welcome! Enter your Subject Sched ID to enroll in your classes.'),
+            backgroundColor: Color(0xFF0D9488),
+          ),
+        );
+      }
     } catch (e) {
       debugPrint('Profile registration error: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Registration failed: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Registration failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   void dispose() {
     _authSubscription?.cancel();
-    _teacherNameController.dispose();
     _teacherEmailController.dispose();
     _teacherPasswordController.dispose();
-    _firstNameController.dispose();
-    _lastNameController.dispose();
     _studentIdController.dispose();
-    _sectionController.dispose();
     super.dispose();
   }
 
@@ -510,24 +474,29 @@ class _LoginViewState extends State<LoginView> {
             ),
           ),
           label: Text(
-            'Sign In with Google (Real)',
+            'Continue with Google',
             style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF0F172A),
-            elevation: 1,
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
+            backgroundColor: const Color(0xFF0D9488),
+            foregroundColor: Colors.white,
+            elevation: 0,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
+        Text(
+          'For students, teachers, and program heads — no account sign-up needed.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+        ),
+        const SizedBox(height: 24),
 
         // Divider
         Row(
@@ -536,7 +505,7 @@ class _LoginViewState extends State<LoginView> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'OR ADMIN ACCESS',
+                'OR ADMIN EMAIL SIGN IN',
                 style: GoogleFonts.inter(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -550,25 +519,12 @@ class _LoginViewState extends State<LoginView> {
         ),
         const SizedBox(height: 20),
 
-        // Teacher Email / Password Sign In & Sign Up
-        if (_isTeacherSignUp) ...[
-          TextField(
-            controller: _teacherNameController,
-            decoration: InputDecoration(
-              labelText: 'Teacher Full Name',
-              hintText: 'e.g. Prof. Jane Doe',
-              prefixIcon: const Icon(Icons.person_outline, size: 20),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         TextField(
           controller: _teacherEmailController,
           keyboardType: TextInputType.emailAddress,
           decoration: InputDecoration(
-            labelText: 'Teacher Email',
-            hintText: 'teacher@school.edu',
+            labelText: 'Admin / Staff Email',
+            hintText: 'admin@grc.edu.ph',
             prefixIcon: const Icon(Icons.email_outlined, size: 20),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
@@ -584,40 +540,29 @@ class _LoginViewState extends State<LoginView> {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
-        if (!_isTeacherSignUp)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _sendPasswordReset,
-              child: Text(
-                'Forgot password?',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0D9488)),
-              ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _sendPasswordReset,
+            child: Text(
+              'Forgot password?',
+              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0D9488)),
             ),
-          ),
-        const SizedBox(height: 14),
-        ElevatedButton.icon(
-          onPressed: _submitTeacherAuth,
-          icon: Icon(_isTeacherSignUp ? Icons.person_add_outlined : Icons.login, size: 20),
-          label: Text(
-            _isTeacherSignUp ? 'Create Teacher Account' : 'Teacher Sign In',
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0D9488),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
         const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => setState(() => _isTeacherSignUp = !_isTeacherSignUp),
-          child: Text(
-            _isTeacherSignUp
-                ? 'Already have a teacher account? Sign In'
-                : 'New teacher? Create an account',
-            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0D9488)),
+        OutlinedButton.icon(
+          onPressed: _submitTeacherAuth,
+          icon: const Icon(Icons.login, size: 18),
+          label: Text(
+            'Sign In with Email',
+            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF0F172A),
+            side: const BorderSide(color: Color(0xFFCBD5E1)),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ],
@@ -632,98 +577,67 @@ class _LoginViewState extends State<LoginView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Complete Your Profile',
+            'Enter Your Student Number',
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
-              fontSize: 26,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'We registered your Google account ($_userEmail). Please enter your student details to link with your class roster.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
-              height: 1.4,
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDFA),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF99F6E4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.verified_user_outlined, color: Color(0xFF0D9488), size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _googleName,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        _userEmail,
+                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
-          // First Name Input
-          TextFormField(
-            controller: _firstNameController,
-            style: GoogleFonts.inter(fontSize: 14),
-            decoration: InputDecoration(
-              labelText: 'First Name',
-              labelStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              prefixIcon: const Icon(Icons.person_outline, size: 20),
-            ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-          ),
-          const SizedBox(height: 16),
-
-          // Last Name Input
-          TextFormField(
-            controller: _lastNameController,
-            style: GoogleFonts.inter(fontSize: 14),
-            decoration: InputDecoration(
-              labelText: 'Last Name',
-              labelStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              prefixIcon: const Icon(Icons.person_outline, size: 20),
-            ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-          ),
-          const SizedBox(height: 16),
-
-          // Student ID Input
+          // Student Number Input
           TextFormField(
             controller: _studentIdController,
+            autofocus: true,
             style: GoogleFonts.inter(fontSize: 14),
+            onFieldSubmitted: (_) => _submitProfile(),
             decoration: InputDecoration(
-              labelText: 'Student ID Number',
+              labelText: 'Student Number',
               labelStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               prefixIcon: const Icon(Icons.badge_outlined, size: 20),
               hintText: 'e.g. 2026-0001',
+              helperText: 'You will enroll in your subjects using your Subject Sched ID next.',
             ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+            validator: (v) => v == null || v.trim().isEmpty ? 'Student number is required' : null,
           ),
-          const SizedBox(height: 16),
-
-          // Manual Class Section Input
-          TextFormField(
-            controller: _sectionController,
-            style: GoogleFonts.inter(fontSize: 14),
-            decoration: InputDecoration(
-              labelText: 'Assigned Class Section',
-              labelStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              prefixIcon: const Icon(Icons.class_outlined, size: 20),
-              hintText: 'e.g., 301, 302, or MATH-201-301',
-              helperText: 'Enter your Section Name (e.g., 301) or Invite Code.',
-            ),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) {
-                return 'Required';
-              }
-              final entered = v.trim().toLowerCase();
-              final matches = widget.state.sections.any((s) => 
-                s.name.toLowerCase() == entered || 
-                s.inviteCode.toLowerCase() == entered || 
-                s.id.toLowerCase() == entered
-              );
-              if (!matches) {
-                return 'Invalid Section. Try "301" or "302".';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
 
           // Submit button
           ElevatedButton(
@@ -737,14 +651,14 @@ class _LoginViewState extends State<LoginView> {
               ),
             ),
             child: Text(
-              'Save & Load Student Gradebook',
+              'Continue to Student Homepage',
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // Cancel/Sign out
           TextButton(
@@ -753,10 +667,12 @@ class _LoginViewState extends State<LoginView> {
               try {
                 await Supabase.instance.client.auth.signOut();
               } catch (_) {}
-              setState(() {
-                _showProfileForm = false;
-                _isLoading = false;
-              });
+              if (mounted) {
+                setState(() {
+                  _showProfileForm = false;
+                  _isLoading = false;
+                });
+              }
             },
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFE11D48)),
             child: const Text('Cancel & Sign Out'),

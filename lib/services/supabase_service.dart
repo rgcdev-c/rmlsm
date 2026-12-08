@@ -222,7 +222,11 @@ class SupabaseService {
   Future<Student?> getStudentByEmail(String email) async {
     if (!_initialized) return null;
     try {
-      final res = await _client.from('students').select().eq('email', email).maybeSingle();
+      final res = await _client
+          .from('students')
+          .select()
+          .ilike('email', email.trim())
+          .maybeSingle();
       if (res == null) return null;
       return Student(
         studentId: res['student_id'] as String,
@@ -471,7 +475,7 @@ class SupabaseService {
         'name': student.name,
         'email': student.email,
         'invite_code_used': student.inviteCodeUsed,
-        'section_id': student.sectionId,
+        'section_id': student.sectionId.isEmpty ? null : student.sectionId,
         'first_name': student.firstName,
         'last_name': student.lastName,
       });

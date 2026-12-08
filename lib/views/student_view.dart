@@ -245,6 +245,9 @@ class _StudentViewState extends State<StudentView> {
           ],
           const SizedBox(height: 20),
 
+          if (widget.state.currentStudent != null && widget.state.courses.isEmpty) ...[
+            _buildJoinSectionCard(context, isFirstEnroll: true),
+          ] else ...[
           // Course context standing card
           Container(
             width: double.infinity,
@@ -411,6 +414,7 @@ class _StudentViewState extends State<StudentView> {
               }
             },
           ),
+          ],
         ],
       ),
     );
@@ -463,7 +467,7 @@ class _StudentViewState extends State<StudentView> {
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Text(
-            'Join Another Subject',
+            'Enroll in a Subject',
             style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           content: ConstrainedBox(
@@ -473,7 +477,7 @@ class _StudentViewState extends State<StudentView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Enter the section invite code provided by your professor.',
+                  'Enter the Subject Sched ID provided by your professor.',
                   style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
                 ),
                 const SizedBox(height: 12),
@@ -481,8 +485,8 @@ class _StudentViewState extends State<StudentView> {
                   controller: codeCtrl,
                   textCapitalization: TextCapitalization.characters,
                   decoration: InputDecoration(
-                    labelText: 'Section Invite Code',
-                    hintText: 'e.g. MATH-201-301',
+                    labelText: 'Subject Sched ID',
+                    hintText: 'e.g. IT101-301',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
@@ -1792,32 +1796,34 @@ class _StudentViewState extends State<StudentView> {
     );
   }
 
-  Widget _buildJoinSectionCard(BuildContext context) {
+  Widget _buildJoinSectionCard(BuildContext context, {bool isFirstEnroll = false}) {
     final TextEditingController codeController = TextEditingController();
 
     return Container(
-      margin: const EdgeInsets.only(top: 24),
+      margin: EdgeInsets.only(top: isFirstEnroll ? 0 : 24),
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: isFirstEnroll ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Enroll in a Section',
+            isFirstEnroll ? 'Enroll in Your First Subject' : 'Enroll in a Subject',
             style: GoogleFonts.outfit(
-              fontSize: 16,
+              fontSize: isFirstEnroll ? 20 : 16,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Enter the invite code shared by your teacher (e.g. MATH-201-302) to join a specific class section roster.',
-            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B), height: 1.4),
+            'Enter the Subject Sched ID shared by your professor to join your class.',
+            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B), height: 1.4),
           ),
           const SizedBox(height: 16),
           Row(
@@ -1825,34 +1831,37 @@ class _StudentViewState extends State<StudentView> {
               Expanded(
                 child: TextField(
                   controller: codeController,
+                  textCapitalization: TextCapitalization.characters,
                   style: GoogleFonts.inter(fontSize: 13),
                   decoration: InputDecoration(
-                    hintText: 'e.g. MATH-201-302',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    labelText: 'Subject Sched ID',
+                    hintText: 'e.g. IT101-301',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   final code = codeController.text.trim();
                   if (code.isEmpty) return;
 
-                  final success = widget.state.joinCourseWithInviteCode('2026-0001', code);
-                  if (success) {
+                  final err = await widget.state.joinSectionByCode(code);
+                  if (!context.mounted) return;
+                  if (err == null) {
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Successfully joined section roster with code "$code"!'),
+                        content: Text('Enrolled in ${widget.state.activeCourse.subject}!'),
                         backgroundColor: const Color(0xFF0D9488),
                       ),
                     );
                     codeController.clear();
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Error: Invalid section code or student already enrolled.'),
+                      SnackBar(
+                        content: Text(err),
                         backgroundColor: Colors.red,
                       ),
                     );
@@ -1861,10 +1870,10 @@ class _StudentViewState extends State<StudentView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0D9488),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                child: const Text('Join'),
+                child: const Text('Enroll'),
               ),
             ],
           ),
