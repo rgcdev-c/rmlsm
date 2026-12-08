@@ -115,7 +115,7 @@ class SidebarWidget extends StatelessWidget {
                   _buildMenuItem('nav-student-grade-summary', 'My Grades', Icons.receipt_long_outlined, 'student-grade-summary'),
                   _buildMenuItem('nav-student-lessons', 'Lessons', Icons.auto_stories_outlined, 'lessons'),
                 ],
-                if (activePersona != 'super_admin' && activePersona != 'program_head') ...[
+                if (isTeacher && activePersona != 'super_admin' && activePersona != 'program_head') ...[
                   const SizedBox(height: 16),
                   _buildMenuSection('More'),
                   _buildMenuItem('nav-report', 'Print Reports', Icons.print_outlined, 'report'),

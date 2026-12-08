@@ -22,10 +22,12 @@ class AppStateController extends ChangeNotifier {
   String get currentRole => _currentRole;
   String get activePersona => _activePersona;
   bool get isSuperAdmin =>
-      _authenticatedEmail.toLowerCase() == kSuperAdminEmail ||
-      _currentTeacher.role == 'super_admin';
+      _currentStudent == null &&
+      (_authenticatedEmail.toLowerCase() == kSuperAdminEmail ||
+          _currentTeacher.role == 'super_admin');
   bool get isProgramHead => _activePersona == 'program_head';
-  bool get hasProgramHeadRole => _currentTeacher.role == 'program_head';
+  bool get hasProgramHeadRole =>
+      _currentStudent == null && _currentTeacher.role == 'program_head';
   bool get isReadOnlyMonitor => _activePersona == 'program_head';
   bool get isAuthenticated => _isAuthenticated;
   bool get isRefreshing => _isRefreshing;
@@ -1323,8 +1325,16 @@ class AppStateController extends ChangeNotifier {
       _teachers
         ..clear()
         ..addAll(dbTeachers);
-      if (dbTeachers.isNotEmpty) {
-        _currentTeacher = authTeacher ?? dbTeachers.first;
+      if (authTeacher != null) {
+        _currentTeacher = authTeacher;
+      } else if (authStudent != null || _currentStudent != null) {
+        _currentTeacher = const Teacher(
+          id: '',
+          name: '',
+          email: '',
+          avatarUrl: '',
+          courseIds: [],
+        );
       }
       _courses
         ..clear()
