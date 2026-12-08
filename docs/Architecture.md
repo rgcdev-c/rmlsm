@@ -18,3 +18,4 @@ Part of [[Home]].
 - `quiz_grading_test.dart`
 - `assignment_conflict_test.dart`
 - `template_view_test.dart`
+- `sched_id_test.dart` — Sched ID must be exactly 5 numbers

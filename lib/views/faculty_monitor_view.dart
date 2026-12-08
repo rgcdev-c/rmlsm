@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
@@ -843,11 +844,12 @@ void showDeployToTeachersDialog(
   final teachers = state.teachers;
   final selectedIds = <String>{};
   var nextSectionNum = 301;
-  ({TextEditingController section, SchedulePickerValue schedule}) newSlot() => (
+  ({TextEditingController section, TextEditingController schedId, SchedulePickerValue schedule}) newSlot() => (
         section: TextEditingController(text: '${nextSectionNum++}'),
+        schedId: TextEditingController(),
         schedule: SchedulePickerValue(hasLab: defaultHasLab),
       );
-    final slotsByTeacher = <String, List<({TextEditingController section, SchedulePickerValue schedule})>>{
+    final slotsByTeacher = <String, List<({TextEditingController section, TextEditingController schedId, SchedulePickerValue schedule})>>{
       for (final t in teachers) t.id: [newSlot()],
     };
     String? deployError;
@@ -871,7 +873,7 @@ void showDeployToTeachersDialog(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pick 1 or more teachers, add as many sections as they handle, and set each section\'s LEC / LAB schedule. Every section gets the same lessons, classwork, and quizzes for ${state.currentTermLabel}.',
+                      'Pick 1 or more teachers, add as many sections as they handle, and set each section\'s 5-digit Sched ID (students enroll with it) and LEC / LAB schedule. Every section gets the same lessons, classwork, and quizzes for ${state.currentTermLabel}.',
                       style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
                     ),
                     const SizedBox(height: 14),
@@ -943,6 +945,22 @@ void showDeployToTeachersDialog(
                                                 ),
                                               ),
                                             ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: TextField(
+                                                controller: slots[i].schedId,
+                                                enabled: !isDeploying,
+                                                keyboardType: TextInputType.number,
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter.digitsOnly,
+                                                  LengthLimitingTextInputFormatter(5),
+                                                ],
+                                                decoration: const InputDecoration(
+                                                  labelText: 'Sched ID (5 numbers)',
+                                                  hintText: 'e.g. 12345',
+                                                ),
+                                              ),
+                                            ),
                                             if (slots.length > 1) ...[
                                               const SizedBox(width: 6),
                                               IconButton(
@@ -951,7 +969,9 @@ void showDeployToTeachersDialog(
                                                 onPressed: isDeploying
                                                     ? null
                                                     : () => setDialogState(() {
-                                                          slots.removeAt(i).section.dispose();
+                                                          final removed = slots.removeAt(i);
+                                                          removed.section.dispose();
+                                                          removed.schedId.dispose();
                                                           deployError = null;
                                                         }),
                                               ),
@@ -1010,13 +1030,20 @@ void showDeployToTeachersDialog(
                 onPressed: (totalSections == 0 || isDeploying)
                     ? null
                     : () async {
-                        final assignments = <({String teacherId, String sectionName, String schedule})>[];
+                        final assignments = <({String teacherId, String sectionName, String schedule, String schedId})>[];
+                        final usedIds = <String>{};
                         for (final tid in selectedIds) {
                           final teacher = teachers.firstWhere((t) => t.id == tid);
                           for (final slot in slotsByTeacher[tid]!) {
                             final sec = slot.section.text.trim();
                             if (sec.isEmpty) {
                               setDialogState(() => deployError = 'Enter a section name for ${teacher.name}.');
+                              return;
+                            }
+                            final idErr = state.validateSchedId(slot.schedId.text);
+                            if (idErr != null || !usedIds.add(slot.schedId.text.trim())) {
+                              setDialogState(() => deployError =
+                                  '${teacher.name} (Sec $sec): ${idErr ?? 'Sched ID ${slot.schedId.text.trim()} is entered twice.'}');
                               return;
                             }
                             final err = slot.schedule.validate();
@@ -1028,6 +1055,7 @@ void showDeployToTeachersDialog(
                               teacherId: tid,
                               sectionName: sec,
                               schedule: slot.schedule.format(),
+                              schedId: slot.schedId.text.trim(),
                             ));
                           }
                         }
@@ -1072,6 +1100,7 @@ void showDeployToTeachersDialog(
         for (final slots in slotsByTeacher.values) {
           for (final s in slots) {
             s.section.dispose();
+            s.schedId.dispose();
           }
         }
       });

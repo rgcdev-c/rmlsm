@@ -753,6 +753,42 @@ class AppStateController extends ChangeNotifier {
     return owners.isEmpty ? 'Unassigned' : owners.join(', ');
   }
 
+  /// A Sched ID is exactly 5 digits and must be unused by every other section.
+  String? validateSchedId(String raw, {String? exceptSectionId}) {
+    final id = raw.trim();
+    if (!RegExp(r'^\d{5}$').hasMatch(id)) return 'Sched ID must be exactly 5 numbers.';
+    final taken = _sections.any((s) =>
+        s.id != exceptSectionId && s.inviteCode.trim().toUpperCase() == id);
+    return taken ? 'Sched ID $id is already used by another section.' : null;
+  }
+
+  /// Program Head / Super Admin: change the 5-digit Sched ID students use to enroll.
+  Future<String?> updateSectionSchedId(String sectionId, String raw) async {
+    if (!isSuperAdmin && !isProgramHead) return 'Not authorized.';
+    final idx = _sections.indexWhere((s) => s.id == sectionId);
+    if (idx == -1) return 'Section not found.';
+    final err = validateSchedId(raw, exceptSectionId: sectionId);
+    if (err != null) return err;
+    final old = _sections[idx];
+    final updated = Section(
+      id: old.id,
+      name: old.name,
+      courseId: old.courseId,
+      inviteCode: raw.trim(),
+    );
+    await SupabaseService.instance.upsertSection(updated);
+    _sections[idx] = updated;
+    addAuditItem(
+      'SCHED ID SET',
+      'Section ${old.name} (${old.courseId}) Sched ID set to ${raw.trim()}.',
+      _currentTeacher.name,
+      previousValue: old.inviteCode,
+      newValue: raw.trim(),
+    );
+    notifyListeners();
+    return null;
+  }
+
   /// Program Head / Super Admin: post a chosen course version for the current
   /// school term (cloning its lessons, activities, and quizzes into a fresh active
   /// course without copying old students' grades) and assign it to the professor.
@@ -761,6 +797,7 @@ class AppStateController extends ChangeNotifier {
     required String sourceCourseId,
     String? scheduleOverride,
     String? sectionNameOverride,
+    String? schedIdOverride,
     bool forceClone = false,
     bool allowSameSchedule = false,
   }) async {
@@ -853,7 +890,9 @@ class AppStateController extends ChangeNotifier {
         id: '$newCourseId-$cleanSec',
         name: secName,
         courseId: newCourseId,
-        inviteCode: '${baseId.toUpperCase()}-$cleanSec-$ts',
+        inviteCode: (schedIdOverride?.trim().isNotEmpty ?? false)
+            ? schedIdOverride!.trim()
+            : '${baseId.toUpperCase()}-$cleanSec-$ts',
       );
       await db.upsertSection(newSec);
       _sections.add(newSec);
@@ -934,7 +973,7 @@ class AppStateController extends ChangeNotifier {
   /// quizzes) to 1 or more teachers at once, creating a separate copy per teacher.
   Future<({int deployed, List<String> errors})> deployCourseTemplateToTeachers({
     required String sourceCourseId,
-    required List<({String teacherId, String sectionName, String schedule})> assignments,
+    required List<({String teacherId, String sectionName, String schedule, String schedId})> assignments,
   }) async {
     var deployed = 0;
     final errors = <String>[];
@@ -944,6 +983,7 @@ class AppStateController extends ChangeNotifier {
         sourceCourseId: sourceCourseId,
         scheduleOverride: a.schedule,
         sectionNameOverride: a.sectionName,
+        schedIdOverride: a.schedId,
         forceClone: true,
         allowSameSchedule: true,
       );

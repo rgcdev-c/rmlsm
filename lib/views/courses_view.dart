@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
@@ -859,6 +860,49 @@ class _CoursesViewState extends State<CoursesView> {
     );
   }
 
+  void _showSchedIdDialog(Section section) {
+    final ctrl = TextEditingController(
+      text: RegExp(r'^\d{5}$').hasMatch(section.inviteCode) ? section.inviteCode : '',
+    );
+    String? error;
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Text('Sched ID — Section ${section.name}'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(5),
+            ],
+            decoration: InputDecoration(
+              labelText: 'Sched ID (5 numbers)',
+              helperText: 'Students type this to enroll in this section.',
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                final err = await widget.state.updateSectionSchedId(section.id, ctrl.text);
+                if (err != null) {
+                  setDialogState(() => error = err);
+                } else if (dialogCtx.mounted) {
+                  Navigator.pop(dialogCtx);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) => Future.delayed(const Duration(milliseconds: 300), ctrl.dispose));
+  }
+
   List<Widget> _buildProgramHeadAssignedTeachers(Course masterCourse) {
     final deployedCourses = widget.state.allCourses
         .where((c) => c.sourceCourseId == masterCourse.id && !c.isArchived)
@@ -979,6 +1023,30 @@ class _CoursesViewState extends State<CoursesView> {
                                     color: const Color(0xFF64748B),
                                   ),
                                 ),
+                                Builder(builder: (_) {
+                                  final secs = widget.state.sections
+                                      .where((s) => s.courseId == item.course.id)
+                                      .toList();
+                                  if (secs.isEmpty) return const SizedBox.shrink();
+                                  final sec = secs.first;
+                                  final isSched = RegExp(r'^\d{5}$').hasMatch(sec.inviteCode);
+                                  return InkWell(
+                                    onTap: () => _showSchedIdDialog(sec),
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(
+                                        isSched
+                                            ? 'Sched ID: ${sec.inviteCode}  ·  Edit'
+                                            : 'Set Sched ID (5 numbers)',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: isSched ? const Color(0xFF0F766E) : const Color(0xFFD97706),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
                               ],
                             ),
                           ),
