@@ -20,10 +20,6 @@ class _LoginViewState extends State<LoginView> {
   String _userEmail = '';
   String _googleName = '';
 
-  // Admin Email/Password Controllers
-  final _teacherEmailController = TextEditingController();
-  final _teacherPasswordController = TextEditingController();
-
   // Student Number Onboarding Controller
   final _formKey = GlobalKey<FormState>();
   final _studentIdController = TextEditingController();
@@ -42,10 +38,6 @@ class _LoginViewState extends State<LoginView> {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
         final user = data.session?.user;
         debugPrint('[GC_AUTH] onAuthStateChange event received: ${data.event}');
-        if (data.event == AuthChangeEvent.passwordRecovery && user != null) {
-          await _showSetNewPasswordDialog(user);
-          return;
-        }
         if (user != null) {
           await _handleAuthenticatedUser(user);
         }
@@ -58,12 +50,12 @@ class _LoginViewState extends State<LoginView> {
     if (email == null || email.isEmpty) return;
     if (mounted) setState(() => _isLoading = true);
     try {
-      if (user.appMetadata['provider'] == 'email' ||
-          email.toLowerCase() == kSuperAdminEmail) {
+      if (email.toLowerCase() == kSuperAdminEmail) {
+        final meta = user.userMetadata ?? const <String, dynamic>{};
         await widget.state.handleTeacherSignIn(
           userId: user.id,
           email: email,
-          displayName: user.userMetadata?['name'] as String?,
+          displayName: (meta['full_name'] ?? meta['name']) as String?,
         );
         if (mounted) setState(() => _isLoading = false);
         return;
@@ -101,171 +93,6 @@ class _LoginViewState extends State<LoginView> {
     debugPrint('[GC_AUTH] _checkInitialAuth called. db.currentUser = ${db.currentUser?.email}');
     if (db.currentUser != null) {
       await _handleAuthenticatedUser(db.currentUser!);
-    }
-  }
-
-  Future<void> _submitTeacherAuth() async {
-    final email = _teacherEmailController.text.trim();
-    final password = _teacherPasswordController.text;
-
-    if (email.isEmpty || password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a valid email and a password of at least 6 characters.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    if (!SupabaseService.instance.isConfigured) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Supabase is not configured yet.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
-    } on AuthException catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sign-in failed: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
-
-  Future<void> _sendPasswordReset() async {
-    final email = _teacherEmailController.text.trim();
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter your teacher email first.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-    if (!SupabaseService.instance.isConfigured) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Supabase is not configured yet.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      final redirectTo = '${Uri.base.origin}/';
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        email,
-        redirectTo: redirectTo,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Password reset link sent to $email. Check your inbox.'),
-            backgroundColor: const Color(0xFF0D9488),
-          ),
-        );
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reset failed: $e'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _showSetNewPasswordDialog(User user) async {
-    if (!mounted) return;
-    final controller = TextEditingController();
-    String? errorText;
-    final updated = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Set New Password'),
-          content: TextField(
-            controller: controller,
-            obscureText: true,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'New Password (min 6 characters)',
-              errorText: errorText,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final pw = controller.text;
-                if (pw.length < 6) {
-                  setDialogState(() => errorText = 'At least 6 characters required.');
-                  return;
-                }
-                try {
-                  await Supabase.instance.client.auth.updateUser(
-                    UserAttributes(password: pw),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } on AuthException catch (e) {
-                  setDialogState(() => errorText = e.message);
-                } catch (e) {
-                  setDialogState(() => errorText = 'Update failed: $e');
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D9488),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Save Password'),
-            ),
-          ],
-        ),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 300), controller.dispose);
-    if (updated == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password updated! Signing you in...'),
-          backgroundColor: Color(0xFF0D9488),
-        ),
-      );
-      await _handleAuthenticatedUser(user);
     }
   }
 
@@ -347,8 +174,6 @@ class _LoginViewState extends State<LoginView> {
   @override
   void dispose() {
     _authSubscription?.cancel();
-    _teacherEmailController.dispose();
-    _teacherPasswordController.dispose();
     _studentIdController.dispose();
     super.dispose();
   }
@@ -490,80 +315,11 @@ class _LoginViewState extends State<LoginView> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Text(
-          'For students, teachers, and program heads — no account sign-up needed.',
+          'Sign in with your Google account — students, teachers, and program heads are matched automatically.',
           textAlign: TextAlign.center,
           style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-        ),
-        const SizedBox(height: 24),
-
-        // Divider
-        Row(
-          children: [
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'OR ADMIN EMAIL SIGN IN',
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF94A3B8),
-                  letterSpacing: 1.0,
-                ),
-              ),
-            ),
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-          ],
-        ),
-        const SizedBox(height: 20),
-
-        TextField(
-          controller: _teacherEmailController,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(
-            labelText: 'Admin / Staff Email',
-            hintText: 'admin@grc.edu.ph',
-            prefixIcon: const Icon(Icons.email_outlined, size: 20),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _teacherPasswordController,
-          obscureText: true,
-          onSubmitted: (_) => _submitTeacherAuth(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline, size: 20),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _sendPasswordReset,
-            child: Text(
-              'Forgot password?',
-              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0D9488)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _submitTeacherAuth,
-          icon: const Icon(Icons.login, size: 18),
-          label: Text(
-            'Sign In with Email',
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF0F172A),
-            side: const BorderSide(color: Color(0xFFCBD5E1)),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
         ),
       ],
     );
