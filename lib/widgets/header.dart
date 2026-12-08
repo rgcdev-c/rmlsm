@@ -1,28 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../models/gradebook_models.dart';
 
 class HeaderWidget extends StatelessWidget {
   final String title;
   final String breadcrumb;
   final String currentRole;
+  final String activePersona;
   final String subjectCode;
+  final bool showMenuButton;
+  final List<Course> availableCourses;
+  final String activeCourseId;
+  final Function(String)? onCourseChanged;
+  final String Function(Course)? courseLabelBuilder;
+  final String? userName;
+  final String? userEmail;
+  final VoidCallback? onLogout;
 
   const HeaderWidget({
     Key? key,
     required this.title,
     required this.breadcrumb,
     required this.currentRole,
+    this.activePersona = 'teacher',
     required this.subjectCode,
+    this.showMenuButton = false,
+    this.availableCourses = const [],
+    this.activeCourseId = '',
+    this.onCourseChanged,
+    this.courseLabelBuilder,
+    this.userName,
+    this.userEmail,
+    this.onLogout,
   }) : super(key: key);
+
+  String _initials() {
+    final raw = (userName ?? '').trim();
+    if (raw.isEmpty) return currentRole == 'teacher' ? 'TC' : 'ST';
+    final parts = raw.split(RegExp(r'\s+'));
+    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    return raw.substring(0, raw.length >= 2 ? 2 : 1).toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
-    bool isTeacher = currentRole == 'teacher';
+    final isTeacher = currentRole == 'teacher';
+    final width = MediaQuery.sizeOf(context).width;
+    final showSearch = width >= 820;
+    final showRolePill = width >= 540;
 
     return Container(
       height: 70,
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(horizontal: width < 600 ? 12 : 24),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -30,6 +60,14 @@ class HeaderWidget extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          if (showMenuButton) ...[
+            IconButton(
+              icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
+              tooltip: 'Open navigation',
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+            const SizedBox(width: 4),
+          ],
           // Left breadcrumb and Title
           Expanded(
             child: Column(
@@ -38,6 +76,8 @@ class HeaderWidget extends StatelessWidget {
               children: [
                 Text(
                   breadcrumb.toUpperCase(),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                   style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -51,7 +91,7 @@ class HeaderWidget extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: GoogleFonts.outfit(
-                    fontSize: 18,
+                    fontSize: width < 600 ? 16 : 18,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
                   ),
@@ -59,36 +99,79 @@ class HeaderWidget extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
 
-          // Right Search, Notifs and Profile Avatar
+          // Right Subject Switcher, Search, Notifs and Profile Avatar
           Row(
             children: [
-              // Search input field
-              Container(
-                width: 240,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: TextField(
-                  style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF64748B)),
-                    hintText: 'Search ledger subjects...',
-                    hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    border: InputBorder.none,
+              if (activePersona != 'super_admin' &&
+                  (availableCourses.length > 1 ||
+                      (activePersona == 'program_head' && availableCourses.isNotEmpty)) &&
+                  onCourseChanged != null &&
+                  width >= 640) ...[
+                Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
                   ),
-                  onSubmitted: (value) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Searching ledger for: "$value"')),
-                    );
-                  },
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: availableCourses.any((c) => c.id == activeCourseId)
+                          ? activeCourseId
+                          : availableCourses.first.id,
+                      isDense: true,
+                      icon: const Icon(Icons.expand_more, size: 16, color: Color(0xFF475569)),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF0F172A),
+                      ),
+                      items: availableCourses
+                          .map((c) => DropdownMenuItem(
+                                value: c.id,
+                                child: Text(
+                                  courseLabelBuilder?.call(c) ?? '${c.subject} (Sec ${c.section})',
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (id) {
+                        if (id != null) onCourseChanged!(id);
+                      },
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 20),
+                const SizedBox(width: 10),
+              ],
+              if (showSearch) ...[
+                // Search input field
+                Container(
+                  width: width >= 1150 ? 240 : 180,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: TextField(
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF64748B)),
+                      hintText: 'Search classes...',
+                      hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      border: InputBorder.none,
+                    ),
+                    onSubmitted: (value) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Searching for: "$value"')),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
 
               // Notification bell trigger with unread badge count
               Stack(
@@ -113,25 +196,36 @@ class HeaderWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(width: 8),
-
-              // Active Role visual indicator pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isTeacher ? const Color(0xFFCCFBF1) : const Color(0xFFE0E7FF),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  isTeacher ? 'Teacher Mode' : 'Student Mode',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isTeacher ? const Color(0xFF115E59) : const Color(0xFF3730A3),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
+              if (showRolePill) ...[
+                const SizedBox(width: 6),
+                // Active Role / Persona visual indicator pill
+                Builder(builder: (_) {
+                  final (label, bg, fg) = switch (activePersona) {
+                    'super_admin' => ('Super Admin', const Color(0xFFF3E8FF), const Color(0xFF6B21A8)),
+                    'program_head' => ('Program Head', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
+                    'student' => ('Student Mode', const Color(0xFFE0E7FF), const Color(0xFF3730A3)),
+                    _ => isTeacher
+                        ? ('Teacher Mode', const Color(0xFFCCFBF1), const Color(0xFF115E59))
+                        : ('Student Mode', const Color(0xFFE0E7FF), const Color(0xFF3730A3)),
+                  };
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      label,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: fg,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              const SizedBox(width: 10),
 
               // Initials avatar trigger
               InkWell(
@@ -143,7 +237,7 @@ class HeaderWidget extends StatelessWidget {
                   backgroundColor: const Color(0xFF0D9488),
                   radius: 18,
                   child: Text(
-                    isTeacher ? 'MC' : 'AA',
+                    _initials(),
                     style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ),
@@ -160,19 +254,19 @@ class HeaderWidget extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text('Alert Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          title: Text('Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildNotificationAlert('Quiz 2 submission uploaded', 'Aldrin L. Alcantara uploaded Math Assignment 2 pdf.', '10m ago'),
               const Divider(height: 16),
-              _buildNotificationAlert('Gradebook Sync complete', 'Spreadsheet formulas recalculated for $subjectCode.', '1h ago'),
+              _buildNotificationAlert('Grades updated', 'Grade sheet recalculated for $subjectCode.', '1h ago'),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Dismiss All Alerts', style: TextStyle(color: Color(0xFF0D9488))),
+              child: const Text('Close', style: TextStyle(color: Color(0xFF0D9488))),
             ),
           ],
         );
@@ -207,35 +301,39 @@ class HeaderWidget extends StatelessWidget {
   }
 
   void _showProfileOptionsDialog(BuildContext context) {
+    final displayName = (userName != null && userName!.trim().isNotEmpty)
+        ? userName!.trim()
+        : (currentRole == 'teacher' ? 'Teacher' : 'Student');
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogCtx) {
         return AlertDialog(
-          title: Text('My Credentials', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          title: Text('Account', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                currentRole == 'teacher' ? 'Margaret Christensen' : 'Aldrin L. Alcantara',
+                displayName,
                 style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
               ),
-              Text(
-                currentRole == 'teacher' ? 'Lead Subject Instructor' : '$subjectCode Student',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 16),
+              if (userEmail != null && userEmail!.isNotEmpty)
+                Text(
+                  userEmail!,
+                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                ),
+              const SizedBox(height: 12),
               const Divider(),
-              ListTile(
-                leading: const Icon(Icons.settings),
-                title: const Text('Account Preferences'),
-                onTap: () => Navigator.of(context).pop(),
-              ),
-              ListTile(
-                leading: const Icon(Icons.logout, color: Colors.red),
-                title: const Text('Log out Session', style: TextStyle(color: Colors.red)),
-                onTap: () => Navigator.of(context).pop(),
-              ),
+              if (onLogout != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text('Sign Out', style: TextStyle(color: Colors.red)),
+                  onTap: () {
+                    Navigator.of(dialogCtx).pop();
+                    onLogout!();
+                  },
+                ),
             ],
           ),
         );

@@ -309,49 +309,57 @@ class _LessonsViewState extends State<LessonsView> {
     // Sort group keys
     final sortedKeys = groupedLessons.keys.toList()..sort();
 
+    final isMobile = MediaQuery.sizeOf(context).width < 640;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(isMobile ? 14.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Publish structured modules, study sheets, and syllabus details.',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: const Color(0xFF475569),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Publish structured modules, study sheets, and syllabus details.',
+                      style: GoogleFonts.inter(
+                        fontSize: isMobile ? 12.5 : 14,
+                        color: const Color(0xFF475569),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Lessons & Course Material',
-                    style: GoogleFonts.outfit(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Lessons & Course Material',
+                      style: GoogleFonts.outfit(
+                        fontSize: isMobile ? 22 : 28,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              if (isTeacher)
-                ElevatedButton.icon(
-                  onPressed: () => _showLessonDialog(),
-                  icon: const Icon(Icons.upload_file, size: 16),
-                  label: const Text('Post Lesson Resource'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    backgroundColor: const Color(0xFF0D9488),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
+                  ],
                 ),
-            ],
+                if (isTeacher)
+                  ElevatedButton.icon(
+                    onPressed: () => _showLessonDialog(),
+                    icon: const Icon(Icons.upload_file, size: 16),
+                    label: const Text('Post Lesson Resource'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      backgroundColor: const Color(0xFF0D9488),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -734,12 +742,16 @@ class _LessonsViewState extends State<LessonsView> {
                               children: [
                                 const Icon(Icons.attach_file, size: 14, color: Color(0xFF0D9488)),
                                 const SizedBox(width: 4),
-                                Text(
-                                  res,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF0D9488),
+                                Flexible(
+                                  child: Text(
+                                    res,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF0D9488),
+                                    ),
                                   ),
                                 ),
                               ],

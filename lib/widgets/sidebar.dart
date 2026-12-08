@@ -8,6 +8,11 @@ class SidebarWidget extends StatelessWidget {
   final Function(String) onRoleChanged;
   final String? studentName;
   final String? teacherName;
+  final bool canSwitchRole;
+  final bool isSuperAdmin;
+  final bool hasProgramHeadRole;
+  final String activePersona;
+  final Function(String)? onPersonaChanged;
   final VoidCallback? onLogout;
 
   const SidebarWidget({
@@ -18,6 +23,11 @@ class SidebarWidget extends StatelessWidget {
     required this.onRoleChanged,
     this.studentName,
     this.teacherName,
+    this.canSwitchRole = false,
+    this.isSuperAdmin = false,
+    this.hasProgramHeadRole = false,
+    this.activePersona = 'teacher',
+    this.onPersonaChanged,
     this.onLogout,
   }) : super(key: key);
 
@@ -49,7 +59,7 @@ class SidebarWidget extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  'GradeCraft',
+                  'CCS LMS',
                   style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -66,30 +76,51 @@ class SidebarWidget extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 16),
               children: [
-                if (isTeacher) ...[
-                  _buildMenuSection('Academics'),
-                  _buildMenuItem('nav-dashboard', 'Dashboard', Icons.dashboard_outlined, 'dashboard'),
-                  _buildMenuItem('nav-courses', 'Courses Overview', Icons.school_outlined, 'courses'),
-                  _buildMenuItem('nav-workspace', 'Classroom Hub', Icons.class_outlined, 'workspace'),
+                if (activePersona == 'super_admin') ...[
+                  _buildMenuSection('Admin'),
+                  _buildMenuItem('nav-admin-accounts', 'Accounts & School Year', Icons.admin_panel_settings_outlined, 'admin-accounts'),
+                  _buildMenuItem('nav-template', 'Grading Setup', Icons.settings_applications_outlined, 'template'),
                   const SizedBox(height: 16),
-                  _buildMenuSection('Course Modules'),
-                  _buildMenuItem('nav-lessons', 'Lessons Outline', Icons.auto_stories_outlined, 'lessons'),
-                  _buildMenuItem('nav-attendance', 'Attendance Sheet', Icons.event_available_outlined, 'attendance'),
-                  _buildMenuItem('nav-activities', 'New Graded Work', Icons.assignment_outlined, 'activities'),
+                  _buildMenuSection('Reports & History'),
+                  _buildMenuItem('nav-report', 'Print Reports', Icons.print_outlined, 'report'),
+                  _buildMenuItem('nav-audit-log', 'Activity History', Icons.history_outlined, 'audit-log'),
+                ] else if (activePersona == 'program_head') ...[
+                  _buildMenuSection('Department'),
+                  _buildMenuItem('nav-faculty-monitor', 'Teachers', Icons.supervisor_account_outlined, 'faculty-monitor'),
+                  _buildMenuItem('nav-curriculum', 'Subjects', Icons.menu_book_outlined, 'curriculum'),
+                  _buildMenuItem('nav-courses', 'Courses', Icons.school_outlined, 'courses'),
+                  _buildMenuItem('nav-gradebook', 'Grade Sheets', Icons.table_chart_outlined, 'gradebook'),
+                  _buildMenuItem('nav-activities', 'Classwork & Quizzes', Icons.quiz_outlined, 'activities'),
                   const SizedBox(height: 16),
-                  _buildMenuSection('Gradebook Tools'),
-                  _buildMenuItem('nav-gradebook', 'Ledger Sheet Matrix', Icons.table_chart_outlined, 'gradebook'),
-                  _buildMenuItem('nav-template', 'Grading Template Setup', Icons.settings_applications_outlined, 'template'),
+                  _buildMenuSection('Reports & History'),
+                  _buildMenuItem('nav-report', 'Print Reports', Icons.print_outlined, 'report'),
+                  _buildMenuItem('nav-audit-log', 'Activity History', Icons.history_outlined, 'audit-log'),
+                ] else if (isTeacher) ...[
+                  _buildMenuSection('Main'),
+                  _buildMenuItem('nav-dashboard', 'Home', Icons.dashboard_outlined, 'dashboard'),
+                  _buildMenuItem('nav-courses', 'Courses', Icons.school_outlined, 'courses'),
+                  _buildMenuItem('nav-workspace', 'Class Page', Icons.class_outlined, 'workspace'),
+                  const SizedBox(height: 16),
+                  _buildMenuSection('Class Tools'),
+                  _buildMenuItem('nav-lessons', 'Lessons', Icons.auto_stories_outlined, 'lessons'),
+                  _buildMenuItem('nav-attendance', 'Attendance', Icons.event_available_outlined, 'attendance'),
+                  _buildMenuItem('nav-activities', 'Classwork & Quizzes', Icons.assignment_outlined, 'activities'),
+                  const SizedBox(height: 16),
+                  _buildMenuSection('Grading'),
+                  _buildMenuItem('nav-gradebook', 'Grade Sheet', Icons.table_chart_outlined, 'gradebook'),
+                  _buildMenuItem('nav-template', 'Grading Setup', Icons.settings_applications_outlined, 'template'),
                 ] else ...[
-                  _buildMenuSection('Student Workspace'),
-                  _buildMenuItem('nav-student-view', 'Dashboard Hub', Icons.dashboard_outlined, 'student-view'),
-                  _buildMenuItem('nav-student-grade-summary', 'Grade breakdown', Icons.receipt_long_outlined, 'student-grade-summary'),
-                  _buildMenuItem('nav-student-lessons', 'Course Lessons', Icons.auto_stories_outlined, 'lessons'),
+                  _buildMenuSection('Student'),
+                  _buildMenuItem('nav-student-view', 'Home', Icons.dashboard_outlined, 'student-view'),
+                  _buildMenuItem('nav-student-grade-summary', 'My Grades', Icons.receipt_long_outlined, 'student-grade-summary'),
+                  _buildMenuItem('nav-student-lessons', 'Lessons', Icons.auto_stories_outlined, 'lessons'),
                 ],
-                const SizedBox(height: 16),
-                _buildMenuSection('Utilities'),
-                _buildMenuItem('nav-report', 'Printable Reports', Icons.print_outlined, 'report'),
-                _buildMenuItem('nav-audit-log', 'Audit History Log', Icons.history_toggle_off_outlined, 'audit-log'),
+                if (activePersona != 'super_admin' && activePersona != 'program_head') ...[
+                  const SizedBox(height: 16),
+                  _buildMenuSection('More'),
+                  _buildMenuItem('nav-report', 'Print Reports', Icons.print_outlined, 'report'),
+                  _buildMenuItem('nav-audit-log', 'Activity History', Icons.history_toggle_off_outlined, 'audit-log'),
+                ],
               ],
             ),
           ),
@@ -109,19 +140,15 @@ class SidebarWidget extends StatelessWidget {
                       backgroundColor: const Color(0xFF0D9488),
                       radius: 18,
                       child: Text(
-                        isTeacher
-                            ? 'MC'
-                            : (studentName != null && studentName!.trim().isNotEmpty
-                                ? (() {
-                                    final parts = studentName!.trim().split(' ');
-                                    if (parts.length >= 2) {
-                                      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-                                    } else if (parts.isNotEmpty) {
-                                      return parts[0][0].toUpperCase();
-                                    }
-                                    return 'ST';
-                                  })()
-                                : 'AA'),
+                        () {
+                          final raw = (isTeacher ? teacherName : studentName)?.trim() ?? '';
+                          if (raw.isEmpty) return isTeacher ? 'TC' : 'ST';
+                          final parts = raw.split(RegExp(r'\s+'));
+                          if (parts.length >= 2) {
+                            return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+                          }
+                          return raw.substring(0, raw.length >= 2 ? 2 : 1).toUpperCase();
+                        }(),
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ),
@@ -132,13 +159,14 @@ class SidebarWidget extends StatelessWidget {
                         children: [
                           Text(
                             isTeacher
-                                ? (teacherName ?? 'Prof. Margaret C.')
-                                : (studentName ?? 'Aldrin L. Alcantara'),
+                                ? (teacherName ?? 'Teacher')
+                                : (studentName ??
+                                    (teacherName != null ? '$teacherName (Test)' : 'Student')),
                             style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            isTeacher ? 'Role: Lead Teacher' : 'Role: Course Student',
+                            _personaLabel(),
                             style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8)),
                           ),
                         ],
@@ -146,7 +174,45 @@ class SidebarWidget extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (isTeacher) ...[
+                if ((isSuperAdmin || hasProgramHeadRole) && onPersonaChanged != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF334155)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: activePersona,
+                        isExpanded: true,
+                        dropdownColor: const Color(0xFF1E293B),
+                        iconEnabledColor: const Color(0xFF94A3B8),
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        items: isSuperAdmin
+                            ? const [
+                                DropdownMenuItem(value: 'super_admin', child: Text('Super Admin View')),
+                                DropdownMenuItem(value: 'program_head', child: Text('Program Head View')),
+                                DropdownMenuItem(value: 'teacher', child: Text('Teacher View')),
+                                DropdownMenuItem(value: 'student', child: Text('Student View (Test)')),
+                              ]
+                            : const [
+                                DropdownMenuItem(value: 'program_head', child: Text('Program Head View')),
+                                DropdownMenuItem(value: 'teacher', child: Text('Teacher View')),
+                              ],
+                        onChanged: (value) {
+                          if (value != null) onPersonaChanged!(value);
+                        },
+                      ),
+                    ),
+                  ),
+                ] else if (canSwitchRole) ...[
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -193,6 +259,19 @@ class SidebarWidget extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _personaLabel() {
+    switch (activePersona) {
+      case 'super_admin':
+        return 'Super Admin';
+      case 'program_head':
+        return 'Program Head';
+      case 'student':
+        return 'Student';
+      default:
+        return currentRole == 'teacher' ? 'Teacher' : 'Student';
+    }
   }
 
   Widget _buildMenuSection(String title) {

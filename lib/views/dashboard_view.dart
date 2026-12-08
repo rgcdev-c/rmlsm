@@ -67,23 +67,29 @@ class DashboardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final courses = state.courses;
 
+    final isMobile = MediaQuery.sizeOf(context).width < 640;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(isMobile ? 14.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header block
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '${_teacherGreeting} Here is your academic snapshot.',
                       style: GoogleFonts.inter(
-                        fontSize: 14,
+                        fontSize: isMobile ? 12.5 : 14,
                         color: const Color(0xFF475569),
                       ),
                     ),
@@ -91,43 +97,44 @@ class DashboardView extends StatelessWidget {
                     Text(
                       'Teacher Command Center',
                       style: GoogleFonts.outfit(
-                        fontSize: 28,
+                        fontSize: isMobile ? 22 : 28,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
                       ),
                     ),
                   ],
                 ),
-              ),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => onNavigate('courses'),
-                    icon: const Icon(Icons.class_outlined, size: 16),
-                    label: const Text('Manage Courses'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      foregroundColor: const Color(0xFF475569),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => onNavigate('courses'),
+                      icon: const Icon(Icons.class_outlined, size: 16),
+                      label: const Text('Manage Courses'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        foregroundColor: const Color(0xFF475569),
+                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: () => onNavigate('gradebook'),
-                    icon: const Icon(Icons.table_chart, size: 16),
-                    label: const Text('Open Gradebook'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      backgroundColor: const Color(0xFF0D9488),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ElevatedButton.icon(
+                      onPressed: () => onNavigate('gradebook'),
+                      icon: const Icon(Icons.table_chart, size: 16),
+                      label: const Text('Open Gradebook'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        backgroundColor: const Color(0xFF0D9488),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
 

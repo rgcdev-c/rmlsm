@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/gradebook_models.dart';
@@ -105,6 +106,8 @@ class SupabaseService {
           gradeTemplate: const GradeTemplate(id: 'default', name: 'Standard Weighting', categories: [], rules: []),
           isArchived: json['is_archived'] as bool? ?? false,
           showGradesToStudents: json['show_grades_to_students'] as bool? ?? true,
+          versionLabel: (json['version_label'] ?? 'v1') as String,
+          sourceCourseId: (json['source_course_id'] ?? '') as String,
         );
       }).toList();
     } catch (e) {
@@ -124,11 +127,68 @@ class SupabaseService {
     }
   }
 
-  Future<List<Student>> getStudents() async {
+  Future<List<({String studentId, String sectionId})>> getEnrollments({
+    String? studentId,
+    String? sectionId,
+  }) async {
     if (!_initialized) return [];
     try {
-      final res = await _client.from('students').select();
-      return (res as List).map((json) => Student(
+      var query = _client.from('student_enrollments').select('student_id, section_id');
+      if (studentId != null && studentId.isNotEmpty) {
+        query = query.eq('student_id', studentId);
+      } else if (sectionId != null && sectionId.isNotEmpty) {
+        query = query.eq('section_id', sectionId);
+      }
+      final res = await query as List;
+      return res
+          .map((row) => (
+                studentId: row['student_id'] as String,
+                sectionId: row['section_id'] as String,
+              ))
+          .toList();
+    } catch (e) {
+      debugPrint('Error fetching student enrollments: $e');
+      return [];
+    }
+  }
+
+  Future<void> upsertEnrollment(String studentId, String sectionId) async {
+    if (!_initialized || studentId.isEmpty || sectionId.isEmpty) return;
+    try {
+      await _client.from('student_enrollments').upsert({
+        'student_id': studentId,
+        'section_id': sectionId,
+      });
+    } catch (e) {
+      debugPrint('Error upserting student enrollment: $e');
+    }
+  }
+
+  Future<List<Student>> getStudents({String? sectionId}) async {
+    if (!_initialized) return [];
+    try {
+      List<dynamic> res;
+      if (sectionId != null && sectionId.isNotEmpty) {
+        // Include both primary-section students and multi-subject enrollments for this section.
+        final enrollments = await getEnrollments(sectionId: sectionId);
+        final enrolledIds = enrollments.map((e) => e.studentId).toSet().toList();
+        final primaryRes = await _client.from('students').select().eq('section_id', sectionId) as List;
+        final byId = <String, dynamic>{
+          for (final row in primaryRes) row['student_id'] as String: row,
+        };
+        final missingIds = enrolledIds.where((id) => !byId.containsKey(id)).toList();
+        if (missingIds.isNotEmpty) {
+          final extraRes =
+              await _client.from('students').select().inFilter('student_id', missingIds) as List;
+          for (final row in extraRes) {
+            byId[row['student_id'] as String] = row;
+          }
+        }
+        res = byId.values.toList();
+      } else {
+        res = await _client.from('students').select() as List;
+      }
+      return res.map((json) => Student(
         studentId: json['student_id'] as String,
         name: json['name'] as String,
         email: json['email'] as String? ?? '',
@@ -140,6 +200,22 @@ class SupabaseService {
     } catch (e) {
       debugPrint('Error fetching students: $e');
       return [];
+    }
+  }
+
+  Future<Teacher?> getTeacherByEmail(String email) async {
+    if (!_initialized) return null;
+    try {
+      final res = await _client
+          .from('teachers')
+          .select()
+          .ilike('email', email.trim())
+          .maybeSingle();
+      if (res == null) return null;
+      return Teacher.fromJson(res);
+    } catch (e) {
+      debugPrint('Error fetching teacher by email: $e');
+      return null;
     }
   }
 
@@ -176,10 +252,15 @@ class SupabaseService {
       debugPrint('Error fetching grading categories: $e');
       return [];
     }
-  }  Future<List<Activity>> getActivities() async {
+  }
+
+  Future<List<Activity>> getActivities({String? sectionId}) async {
     if (!_initialized) return [];
     try {
-      final res = await _client.from('activities').select();
+      final query = _client.from('activities').select();
+      final res = (sectionId != null && sectionId.isNotEmpty)
+          ? await query.eq('section_id', sectionId)
+          : await query;
       return (res as List).map((json) => Activity.fromJson(json)).toList();
     } catch (e) {
       debugPrint('Error fetching activities: $e');
@@ -187,11 +268,28 @@ class SupabaseService {
     }
   }
 
-  Future<List<GradeRecord>> getGradeRecords() async {
+  Future<List<GradeRecord>> getGradeRecords({
+    String? studentId,
+    List<String>? activityIds,
+  }) async {
     if (!_initialized) return [];
+    if (activityIds != null && activityIds.isEmpty) return [];
     try {
-      final res = await _client.from('grade_records').select();
-      return (res as List).map((json) => GradeRecord(
+      // Paginate in 1,000-row pages so PostgREST's default cap never truncates grades.
+      const pageSize = 1000;
+      final List<dynamic> allRows = [];
+      for (var offset = 0;; offset += pageSize) {
+        var query = _client.from('grade_records').select();
+        if (studentId != null && studentId.isNotEmpty) {
+          query = query.eq('student_id', studentId);
+        } else if (activityIds != null) {
+          query = query.inFilter('activity_id', activityIds);
+        }
+        final page = await query.range(offset, offset + pageSize - 1) as List;
+        allRows.addAll(page);
+        if (page.length < pageSize) break;
+      }
+      return allRows.map((json) => GradeRecord(
         studentId: json['student_id'] as String,
         activityId: json['activity_id'] as String,
         rawScore: (json['raw_score'] as num).toDouble(),
@@ -205,46 +303,57 @@ class SupabaseService {
       return [];
     }
   }
-  Future<List<AttendanceSession>> getAttendanceSessions() async {
+
+  Future<List<AttendanceSession>> getAttendanceSessions({
+    String? sectionId,
+    String? studentId,
+  }) async {
     if (!_initialized) return [];
     try {
-      final sessionsRes = await _client.from('attendance_sessions').select();
-      final recordsRes = await _client.from('attendance_records').select();
+      final sessionsQuery = _client.from('attendance_sessions').select();
+      final sessionsRes = (sectionId != null && sectionId.isNotEmpty)
+          ? await sessionsQuery.eq('section_id', sectionId) as List
+          : await sessionsQuery as List;
 
-      final List<AttendanceSession> sessions = [];
+      if (sessionsRes.isEmpty) return [];
 
-      for (var sJson in sessionsRes as List) {
+      final sessionIds = sessionsRes.map((s) => s['id'] as String).toList();
+      var recordsQuery = _client.from('attendance_records').select().inFilter('session_id', sessionIds);
+      if (studentId != null && studentId.isNotEmpty) {
+        recordsQuery = recordsQuery.eq('student_id', studentId);
+      }
+      final recordsRes = await recordsQuery as List;
+
+      final Map<String, Map<String, AttendanceStatus>> recordsBySession = {};
+      for (final rJson in recordsRes) {
+        final sid = rJson['session_id'] as String;
+        final studId = rJson['student_id'] as String;
+        final statusStr = rJson['status'] as String;
+        recordsBySession.putIfAbsent(sid, () => {})[studId] =
+            AttendanceStatus.values.byName(statusStr);
+      }
+
+      return sessionsRes.map((sJson) {
         final sessionId = sJson['id'] as String;
-        final Map<String, AttendanceStatus> records = {};
-
-        final sessionRecords = (recordsRes as List).where((r) => r['session_id'] == sessionId);
-        for (var rJson in sessionRecords) {
-          final studId = rJson['student_id'] as String;
-          final statusStr = rJson['status'] as String;
-          records[studId] = AttendanceStatus.values.byName(statusStr);
-        }
-
-        sessions.add(AttendanceSession(
+        return AttendanceSession(
           id: sessionId,
           date: sJson['date'] as String,
           title: sJson['title'] as String,
           sectionId: sJson['section_id'] as String? ?? '',
           period: GradingPeriod.values.byName((sJson['period'] ?? 'midterm') as String),
-          records: records,
-        ));
-      }
-
-      return sessions;
+          records: recordsBySession[sessionId] ?? {},
+        );
+      }).toList();
     } catch (e) {
       debugPrint('Error fetching attendance sessions: $e');
       return [];
     }
   }
 
-  Future<List<AuditLogEntry>> getAuditLogs() async {
+  Future<List<AuditLogEntry>> getAuditLogs({int limit = 200}) async {
     if (!_initialized) return [];
     try {
-      final res = await _client.from('audit_logs').select().order('id', ascending: false);
+      final res = await _client.from('audit_logs').select().order('id', ascending: false).limit(limit);
       return (res as List).map((json) => AuditLogEntry(
         timestamp: json['timestamp'] as String,
         category: json['category'] as String,
@@ -274,9 +383,28 @@ class SupabaseService {
         'email': teacher.email,
         'avatar_url': teacher.avatarUrl,
         'course_ids': teacher.courseIds,
+        'role': teacher.role,
       });
     } catch (e) {
       debugPrint('Error upserting teacher: $e');
+    }
+  }
+
+  Future<void> deleteTeacher(String id) async {
+    if (!_initialized) return;
+    try {
+      await _client.from('teachers').delete().eq('id', id);
+    } catch (e) {
+      debugPrint('Error deleting teacher: $e');
+    }
+  }
+
+  Future<void> deleteStudent(String studentId) async {
+    if (!_initialized) return;
+    try {
+      await _client.from('students').delete().eq('student_id', studentId);
+    } catch (e) {
+      debugPrint('Error deleting student: $e');
     }
   }
 
@@ -294,6 +422,8 @@ class SupabaseService {
         'enrolled_student_ids': course.enrolledStudentIds,
         'is_archived': course.isArchived,
         'show_grades_to_students': course.showGradesToStudents,
+        'version_label': course.versionLabel,
+        'source_course_id': course.sourceCourseId,
       });
     } catch (e) {
       debugPrint('Error upserting course: $e');
@@ -376,17 +506,24 @@ class SupabaseService {
   }
 
   Future<void> upsertGradeRecord(GradeRecord record) async {
-    if (!_initialized) return;
+    await upsertGradeRecords([record]);
+  }
+
+  Future<void> upsertGradeRecords(List<GradeRecord> records) async {
+    if (!_initialized || records.isEmpty) return;
     try {
-      await _client.from('grade_records').upsert({
-        'student_id': record.studentId,
-        'activity_id': record.activityId,
-        'raw_score': record.rawScore,
-        'remarks': record.remarks,
-        'answers': record.answers.map((a) => a.toJson()).toList(),
-      });
+      final payload = records
+          .map((record) => {
+                'student_id': record.studentId,
+                'activity_id': record.activityId,
+                'raw_score': record.rawScore,
+                'remarks': record.remarks,
+                'answers': record.answers.map((a) => a.toJson()).toList(),
+              })
+          .toList();
+      await _client.from('grade_records').upsert(payload);
     } catch (e) {
-      debugPrint('Error upserting grade record: $e');
+      debugPrint('Error upserting grade records: $e');
     }
   }
 
@@ -534,6 +671,119 @@ class SupabaseService {
       ]);
     } catch (e) {
       debugPrint('Error saving grading settings: $e');
+    }
+  }
+
+  /// Separate LAB grade-sheet category weights stored as JSON in app_settings.
+  Future<List<GradingCategory>> getLabGradingCategories() async {
+    if (!_initialized) return [];
+    try {
+      final res = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'lab_grading_categories')
+          .maybeSingle();
+      if (res == null || (res['value'] ?? '').toString().isEmpty) return [];
+      final decoded = jsonDecode(res['value'] as String) as List;
+      return decoded
+          .map((item) => GradingCategory(
+                name: item['name'] as String,
+                weight: (item['weight'] as num).toDouble(),
+                period: GradingPeriod.values.byName(item['period'] as String),
+              ))
+          .toList();
+    } catch (e) {
+      debugPrint('Error fetching lab grading categories: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveLabGradingCategories(List<GradingCategory> categories) async {
+    if (!_initialized) return;
+    try {
+      final encoded = jsonEncode(categories
+          .map((c) => {'name': c.name, 'weight': c.weight, 'period': c.period.name})
+          .toList());
+      await _client.from('app_settings').upsert({
+        'key': 'lab_grading_categories',
+        'value': encoded,
+      });
+    } catch (e) {
+      debugPrint('Error saving lab grading categories: $e');
+    }
+  }
+
+  /// Per-subject LEC/LAB template overrides stored as JSON in app_settings.
+  Future<Map<String, List<GradingCategory>>> getCourseTemplates() async {
+    if (!_initialized) return {};
+    try {
+      final res = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'course_templates')
+          .maybeSingle();
+      if (res == null || (res['value'] ?? '').toString().isEmpty) return {};
+      final decoded = jsonDecode(res['value'] as String) as Map<String, dynamic>;
+      return decoded.map((key, list) => MapEntry(
+            key,
+            (list as List)
+                .map((item) => GradingCategory(
+                      name: item['name'] as String,
+                      weight: (item['weight'] as num).toDouble(),
+                      period: GradingPeriod.values.byName(item['period'] as String),
+                    ))
+                .toList(),
+          ));
+    } catch (e) {
+      debugPrint('Error fetching course templates: $e');
+      return {};
+    }
+  }
+
+  Future<void> saveCourseTemplates(Map<String, List<GradingCategory>> templates) async {
+    if (!_initialized) return;
+    try {
+      final encoded = jsonEncode(templates.map((key, list) => MapEntry(
+            key,
+            list
+                .map((c) => {'name': c.name, 'weight': c.weight, 'period': c.period.name})
+                .toList(),
+          )));
+      await _client.from('app_settings').upsert({
+        'key': 'course_templates',
+        'value': encoded,
+      });
+    } catch (e) {
+      debugPrint('Error saving course templates: $e');
+    }
+  }
+
+  Future<({String semester, String schoolYear})> getSchoolTerm() async {
+    if (!_initialized) return (semester: '1st Semester', schoolYear: '2026-2027');
+    try {
+      final res = await _client.from('app_settings').select() as List;
+      final map = <String, String>{
+        for (final row in res) row['key'] as String: (row['value'] ?? '').toString()
+      };
+      return (
+        semester: map['current_semester'] ?? '1st Semester',
+        schoolYear: map['current_school_year'] ?? '2026-2027',
+      );
+    } catch (e) {
+      debugPrint('Error fetching school term: $e');
+      return (semester: '1st Semester', schoolYear: '2026-2027');
+    }
+  }
+
+  Future<void> saveSchoolTerm(String semester, String schoolYear) async {
+    if (!_initialized) return;
+    try {
+      await _client.from('app_settings').upsert([
+        {'key': 'current_semester', 'value': semester},
+        {'key': 'current_school_year', 'value': schoolYear},
+      ]);
+    } catch (e) {
+      debugPrint('Error saving school term: $e');
     }
   }
 

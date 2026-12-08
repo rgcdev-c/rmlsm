@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
+import '../services/supabase_service.dart';
 
 class StudentView extends StatefulWidget {
   final Function(String) onNavigate;
@@ -53,39 +55,200 @@ class _StudentViewState extends State<StudentView> {
 
     // The teacher controls whether computed standing is released to students.
     final bool gradesVisible = widget.state.activeCourseGradesVisible;
+    final bool isMobile = MediaQuery.sizeOf(context).width < 640;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(isMobile ? 14.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header block
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Welcome back, ${widget.state.currentStudent?.firstName ?? 'Student'}! Check your current subject standing and tasks below.',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  color: const Color(0xFF475569),
-                ),
+          if (activeStudentId.isEmpty && widget.state.activeSectionId.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF99F6E4)),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Student Workspace Hub',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.person_add_alt_1_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Testing as ${widget.state.currentTeacher.name} — enroll into Section ${widget.state.activeSection.name} to save quiz scores & filter your classes.',
+                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF0F766E)),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final nameParts = widget.state.currentTeacher.name.trim().split(RegExp(r'\s+'));
+                      final first = nameParts.isNotEmpty ? nameParts.first : 'Test';
+                      final last = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : 'Student';
+                      await widget.state.registerStudentProfile(
+                        studentId: 'TEST-${widget.state.activeSection.name.replaceAll(' ', '')}',
+                        firstName: first,
+                        lastName: last,
+                        sectionId: widget.state.activeSectionId,
+                        email: widget.state.currentTeacher.email,
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Enrolled as test student in Section ${widget.state.activeSection.name}!'),
+                            backgroundColor: const Color(0xFF0D9488),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.check, size: 16),
+                    label: const Text('Enroll Me (Test)'),
+                  ),
+                ],
               ),
-            ],
+            ),
+          ],
+          // Header block (+ student preview picker when a teacher switches to Student View)
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Welcome back, ${widget.state.activeStudent?.name ?? 'Student'}! Check your current subject standing and tasks below.',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Student Workspace Hub',
+                    style: GoogleFonts.outfit(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _showJoinSubjectDialog(context),
+                    icon: const Icon(Icons.add_circle_outline, size: 16),
+                    label: const Text('Join Subject'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0D9488),
+                      side: const BorderSide(color: Color(0xFF0D9488)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                  if (widget.state.currentStudent == null && widget.state.students.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF0D9488)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF0D9488)),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Previewing:',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF475569),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: activeStudentId,
+                              isDense: true,
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF0F172A),
+                              ),
+                              items: widget.state.students
+                                  .map((s) => DropdownMenuItem(
+                                        value: s.studentId,
+                                        child: Text('${s.name} (${s.studentId})'),
+                                      ))
+                                  .toList(),
+                              onChanged: (id) {
+                                if (id != null) widget.state.setPreviewStudent(id);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
+          if (widget.state.courses.where((c) => !c.isArchived).length > 1) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: widget.state.courses
+                  .where((c) => !c.isArchived)
+                  .map((c) {
+                    final selected = c.id == widget.state.activeCourseId;
+                    return ChoiceChip(
+                      label: Text(
+                        c.subject,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      selected: selected,
+                      selectedColor: const Color(0xFF0D9488),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: selected ? const Color(0xFF0D9488) : const Color(0xFFCBD5E1),
+                      ),
+                      onSelected: (_) => widget.state.setActiveCourse(c.id),
+                    );
+                  })
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 20),
 
           // Course context standing card
           Container(
-            padding: const EdgeInsets.all(24),
+            width: double.infinity,
+            padding: EdgeInsets.all(isMobile ? 16 : 24),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF0D9488), Color(0xFF0F766E)],
@@ -94,102 +257,117 @@ class _StudentViewState extends State<StudentView> {
               ),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.state.activeCourse.subject,
-                        style: GoogleFonts.outfit(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Section ${widget.state.activeSection.name} • Schedule: ${widget.state.activeCourse.schedule}',
-                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFFCCFBF1)),
-                      ),
-                      const SizedBox(height: 16),
-                      if (gradesVisible)
-                        ElevatedButton(
-                          onPressed: () {
-                            widget.onNavigate('student-grade-summary');
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF0D9488),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                          child: const Text('View Detailed Grade Summary'),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 24),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'MY SEMESTER STANDING',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFCCFBF1),
-                      ),
+            child: Builder(builder: (_) {
+              final courseBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.state.activeCourse.subject,
+                    style: GoogleFonts.outfit(
+                      fontSize: isMobile ? 18 : 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Section ${widget.state.activeSection.name} • Schedule: ${widget.state.activeCourse.schedule}',
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFFCCFBF1)),
+                  ),
+                  const SizedBox(height: 14),
+                  if (gradesVisible)
+                    ElevatedButton(
+                      onPressed: () {
+                        widget.onNavigate('student-grade-summary');
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0D9488),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      child: const Text('View Detailed Grade Summary'),
+                    ),
+                ],
+              );
+
+              final standingBlock = Column(
+                crossAxisAlignment: isMobile ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'MY SEMESTER STANDING',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFCCFBF1),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (!gradesVisible) ...[
+                    const Icon(Icons.lock_outline, color: Colors.white, size: 30),
                     const SizedBox(height: 6),
-                    if (!gradesVisible) ...[
-                      const Icon(Icons.lock_outline, color: Colors.white, size: 30),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        width: 190,
-                        child: Text(
-                          'Your instructor has not released grade standing for this course yet.',
-                          textAlign: TextAlign.right,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFFCCFBF1),
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      Text(
-                        '${grandFinalPercent.toStringAsFixed(1)}%',
-                        style: GoogleFonts.outfit(
-                          fontSize: 36,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        'Equiv: ${equivRecord.numeric.toStringAsFixed(2)} (${equivRecord.remarks})',
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: Text(
+                        'Your instructor has not released grade standing for this course yet.',
+                        textAlign: isMobile ? TextAlign.left : TextAlign.right,
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFFCCFBF1),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Midterm: ${midtermPercent.toStringAsFixed(1)}% | Final: ${finalPercent.toStringAsFixed(1)}%',
-                        style: GoogleFonts.inter(
-                          fontSize: 9,
-                          color: const Color(0xFFCCFBF1),
-                        ),
+                    ),
+                  ] else ...[
+                    Text(
+                      '${grandFinalPercent.toStringAsFixed(1)}%',
+                      style: GoogleFonts.outfit(
+                        fontSize: isMobile ? 30 : 36,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
-                    ],
+                    ),
+                    Text(
+                      'Equiv: ${equivRecord.numeric.toStringAsFixed(2)} (${equivRecord.remarks})',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFCCFBF1),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Midterm: ${midtermPercent.toStringAsFixed(1)}% | Final: ${finalPercent.toStringAsFixed(1)}%',
+                      style: GoogleFonts.inter(
+                        fontSize: 9.5,
+                        color: const Color(0xFFCCFBF1),
+                      ),
+                    ),
                   ],
-                ),
-              ],
-            ),
+                ],
+              );
+
+              if (isMobile) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    courseBlock,
+                    const Divider(height: 24, color: Color(0x44FFFFFF)),
+                    standingBlock,
+                  ],
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: courseBlock),
+                  const SizedBox(width: 24),
+                  standingBlock,
+                ],
+              );
+            }),
           ),
           const SizedBox(height: 24),
 
@@ -272,6 +450,80 @@ class _StudentViewState extends State<StudentView> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showJoinSubjectDialog(BuildContext context) {
+    final codeCtrl = TextEditingController();
+    bool busy = false;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Text(
+            'Join Another Subject',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Enter the section invite code provided by your professor.',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    labelText: 'Section Invite Code',
+                    hintText: 'e.g. MATH-201-301',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDialogState(() => busy = true);
+                      final err = await widget.state.joinSectionByCode(codeCtrl.text);
+                      if (!dialogContext.mounted) return;
+                      if (err != null) {
+                        setDialogState(() => busy = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(err), backgroundColor: Colors.red),
+                        );
+                      } else {
+                        Navigator.pop(dialogContext);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Joined ${widget.state.activeCourse.subject}!'),
+                            backgroundColor: const Color(0xFF0D9488),
+                          ),
+                        );
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(busy ? 'Joining...' : 'Join Subject'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -434,7 +686,7 @@ class _StudentViewState extends State<StudentView> {
                       actionWidget = MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
-                          onTap: () => _startQuizWizard(activity),
+                          onTap: () => _confirmStartQuiz(activity),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
@@ -499,13 +751,40 @@ class _StudentViewState extends State<StudentView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            activity.title,
-                            style: GoogleFonts.outfit(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1E293B),
-                            ),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                activity.title,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF1E293B),
+                                ),
+                              ),
+                              if (widget.state.activeCourse.schedule.contains('LAB:'))
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: activity.isLabActivity
+                                        ? const Color(0xFFE0E7FF)
+                                        : const Color(0xFFCCFBF1),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    activity.isLabActivity ? 'LAB' : 'LEC',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: activity.isLabActivity
+                                          ? const Color(0xFF3730A3)
+                                          : const Color(0xFF0F766E),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Wrap(
@@ -588,6 +867,27 @@ class _StudentViewState extends State<StudentView> {
                               ],
                             ],
                           ),
+                          if (_linkedLessonFor(activity) != null) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.menu_book_outlined, size: 12, color: Color(0xFF0D9488)),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    'Lesson: ${_linkedLessonFor(activity)!.title}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F766E),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -599,6 +899,127 @@ class _StudentViewState extends State<StudentView> {
         ],
       ),
     );
+  }
+
+  Lesson? _linkedLessonFor(Activity activity) {
+    for (final l in widget.state.lessons) {
+      if (l.relatedActivityId == activity.id) return l;
+    }
+    return null;
+  }
+
+  Future<void> _confirmStartQuiz(Activity activity) async {
+    final linkedLesson = _linkedLessonFor(activity);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.info_outline, color: Color(0xFF0D9488), size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Before You Start',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                activity.title,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              if (linkedLesson != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.menu_book_outlined, size: 14, color: Color(0xFF0D9488)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Aligned to Lesson: ${linkedLesson.title}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF0F766E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${activity.questions.length} question${activity.questions.length == 1 ? '' : 's'}'),
+                  ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${activity.hps.toInt()} pts total'),
+                  ),
+                  if (activity.until != null && activity.until!.isNotEmpty)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('Due: ${activity.until}'),
+                    ),
+                ],
+              ),
+              if (activity.instructions.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Text(
+                    activity.instructions.trim(),
+                    style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF334155)),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(
+                '• Make sure you have a stable connection before starting.\n'
+                '• Answer all questions — you cannot change answers after submitting.\n'
+                '• Stay on this page until you submit your quiz.',
+                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569), height: 1.5),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Not Yet'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            icon: const Icon(Icons.play_arrow, size: 18),
+            label: const Text('Start Quiz'),
+          ),
+        ],
+      ),
+    );
+    if (go == true && mounted) {
+      _startQuizWizard(activity);
+    }
   }
 
   void _startQuizWizard(Activity activity) {
@@ -616,7 +1037,7 @@ class _StudentViewState extends State<StudentView> {
       barrierDismissible: false,
       builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setWizardState) {
+          builder: (wizardCtx, setWizardState) {
             final questions = activity.questions;
             final totalQuestions = questions.length;
             final currentQuestion = questions[currentQuestionIndex];
@@ -768,6 +1189,201 @@ class _StudentViewState extends State<StudentView> {
                     ),
                     style: GoogleFonts.inter(fontSize: 14),
                   );
+                case 'multiple_select':
+                  final selectedSet = (responses[currentQuestion.id] ?? '')
+                      .split('||')
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toSet();
+                  return Column(
+                    children: currentQuestion.options.map((opt) {
+                      final isChecked = selectedSet.contains(opt);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isChecked ? const Color(0xFFF0FDFA) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isChecked ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: CheckboxListTile(
+                          value: isChecked,
+                          activeColor: const Color(0xFF0D9488),
+                          title: Text(opt, style: GoogleFonts.inter(fontSize: 13.5)),
+                          onChanged: (v) {
+                            setWizardState(() {
+                              if (v == true) {
+                                selectedSet.add(opt);
+                              } else {
+                                selectedSet.remove(opt);
+                              }
+                              responses[currentQuestion.id] = selectedSet.join('||');
+                              validationMessage = '';
+                            });
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  );
+                case 'fill_blank':
+                  return TextField(
+                    controller: TextEditingController(text: responses[currentQuestion.id])
+                      ..selection = TextSelection.fromPosition(
+                        TextPosition(offset: responses[currentQuestion.id]?.length ?? 0),
+                      ),
+                    onChanged: (text) {
+                      responses[currentQuestion.id] = text;
+                      validationMessage = '';
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Fill in the missing word or phrase...',
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.all(16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    style: GoogleFonts.inter(fontSize: 14),
+                  );
+                case 'matching':
+                  final parsedPairs = currentQuestion.options
+                      .where((o) => o.contains('=>'))
+                      .map((o) {
+                        final sep = o.indexOf('=>');
+                        return (
+                          left: o.substring(0, sep).trim(),
+                          right: o.substring(sep + 2).trim(),
+                        );
+                      })
+                      .toList();
+                  final rightChoices = parsedPairs.map((p) => p.right).toSet().toList()..sort();
+                  final currentMap = <String, String>{};
+                  for (final entry in (responses[currentQuestion.id] ?? '').split('||')) {
+                    final sep = entry.indexOf('=>');
+                    if (sep != -1) {
+                      currentMap[entry.substring(0, sep).trim()] = entry.substring(sep + 2).trim();
+                    }
+                  }
+                  return Column(
+                    children: parsedPairs.map((pair) {
+                      final picked = currentMap[pair.left];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                pair.left,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: rightChoices.contains(picked) ? picked : null,
+                                hint: Text('Select match', style: GoogleFonts.inter(fontSize: 12)),
+                                items: rightChoices
+                                    .map((r) => DropdownMenuItem(
+                                          value: r,
+                                          child: Text(r, style: GoogleFonts.inter(fontSize: 12.5)),
+                                        ))
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val == null) return;
+                                  setWizardState(() {
+                                    currentMap[pair.left] = val;
+                                    responses[currentQuestion.id] = currentMap.entries
+                                        .map((e) => '${e.key} => ${e.value}')
+                                        .join('||');
+                                    validationMessage = '';
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                case 'enumeration':
+                  return TextField(
+                    controller: TextEditingController(text: responses[currentQuestion.id])
+                      ..selection = TextSelection.fromPosition(
+                        TextPosition(offset: responses[currentQuestion.id]?.length ?? 0),
+                      ),
+                    onChanged: (text) {
+                      responses[currentQuestion.id] = text;
+                      validationMessage = '';
+                    },
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      hintText:
+                          'List ${currentQuestion.options.length} item(s), one per line or separated by commas...',
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.all(16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    style: GoogleFonts.inter(fontSize: 14, height: 1.4),
+                  );
+                case 'file_upload':
+                  final uploadedUrl = responses[currentQuestion.id] ?? '';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await FilePicker.pickFiles(withData: true);
+                          if (picked == null || picked.files.isEmpty) return;
+                          final file = picked.files.first;
+                          if (file.bytes == null) return;
+                          final path =
+                              'submissions/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+                          final url = await SupabaseService.instance
+                              .uploadLessonAttachment(path, file.bytes!);
+                          setWizardState(() {
+                            responses[currentQuestion.id] = url ?? file.name;
+                            validationMessage = '';
+                          });
+                        },
+                        icon: const Icon(Icons.upload_file, size: 18),
+                        label: Text(uploadedUrl.isEmpty ? 'Upload File / Photo' : 'Replace File'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0D9488),
+                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        ),
+                      ),
+                      if (uploadedUrl.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Attached: $uploadedUrl',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF047857),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
                 case 'essay':
                   return TextField(
                     controller: TextEditingController(text: responses[currentQuestion.id])
@@ -832,51 +1448,41 @@ class _StudentViewState extends State<StudentView> {
                   return;
                 }
 
-                // Autograde objective questions
+                // Autograde objective questions via QuizQuestion.gradeAnswer
                 double calculatedScore = 0.0;
                 final List<QuizSubmissionAnswer> answers = [];
 
                 for (var q in questions) {
                   final studentAns = responses[q.id]?.trim() ?? '';
-                  if (q.type == 'essay') {
-                    // Essay is subjective, pending grade by teacher.
-                    answers.add(QuizSubmissionAnswer(
-                      questionId: q.id,
-                      answerText: studentAns,
-                      score: 0.0,
-                      isGraded: false,
-                    ));
-                  } else {
-                    // Objective: MC, TF, ID
-                    final bool isCorrect = studentAns.toLowerCase() == q.correctAnswer.trim().toLowerCase();
-                    final scoreValue = isCorrect ? q.points : 0.0;
-                    calculatedScore += scoreValue;
-
-                    answers.add(QuizSubmissionAnswer(
-                      questionId: q.id,
-                      answerText: studentAns,
-                      score: scoreValue,
-                      isGraded: true,
-                    ));
-                  }
+                  final graded = q.gradeAnswer(studentAns);
+                  calculatedScore += graded.score;
+                  answers.add(QuizSubmissionAnswer(
+                    questionId: q.id,
+                    answerText: studentAns,
+                    score: graded.score,
+                    isGraded: graded.isGraded,
+                  ));
                 }
 
-                // Save to State & Supabase
-                widget.state.saveStudentScore(
-                  widget.state.activeStudentId,
-                  activity.id,
-                  calculatedScore,
-                  answers: answers,
-                  remarks: 'Submitted online',
-                );
+                // Save to State & Supabase only when a real student is selected
+                // (in Super Admin test preview with 0 enrolled students, still show the score).
+                if (widget.state.activeStudentId.isNotEmpty) {
+                  widget.state.saveStudentScore(
+                    widget.state.activeStudentId,
+                    activity.id,
+                    calculatedScore,
+                    answers: answers,
+                    remarks: 'Submitted online',
+                  );
+                }
 
                 Navigator.pop(dialogContext); // Close wizard
 
                 // Show dynamic quiz result overview
                 showDialog(
                   context: context,
-                  builder: (context) {
-                    final hasEssays = questions.any((q) => q.type == 'essay');
+                  builder: (resultCtx) {
+                    final hasEssays = questions.any((q) => q.isManualGraded);
                     return AlertDialog(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       title: Text(

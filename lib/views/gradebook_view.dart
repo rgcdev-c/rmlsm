@@ -68,6 +68,7 @@ class GradebookView extends StatefulWidget {
 
 class _GradebookViewState extends State<GradebookView> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  bool _isLabSheet = false;
 
   // One pair of horizontal controllers per sheet keeps the frozen header row
   // aligned with the horizontally scrolling body.
@@ -123,7 +124,13 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   _SheetModel _buildModel(GradingPeriod period) {
     final state = widget.state;
     final sectionId = state.activeSectionId;
-    final categories = state.categoriesForPeriod(period);
+    final hasLab = state.activeCourse.schedule.contains('LAB:');
+    final useLab = hasLab && _isLabSheet;
+    final categories = state.categoriesForCourse(
+      state.activeCourse.subject,
+      period,
+      isLab: useLab,
+    );
 
     // Column groups follow the MIDTERM_Genrec / FINAL_Genrec layout: class
     // standing, then the term examinations, with Attendance immediately before
@@ -145,12 +152,18 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     final byCategory = <String, List<Activity>>{};
     final cols = <_Col>[];
 
+    final sheetActivities = hasLab
+        ? state.activities
+            .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
+            .toList()
+        : state.activities;
+
     for (final cat in ordered) {
       final acts = GradeCalculationService.activitiesFor(
         sectionId: sectionId,
         categoryName: cat.name,
         period: period,
-        activities: state.activities,
+        activities: sheetActivities,
       )..sort((a, b) => a.date.compareTo(b.date));
       byCategory[cat.name] = acts;
 
@@ -245,12 +258,24 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   ({TermResult term, TermResult midterm, double finalGrade, EquivalentGradeRecord equiv})
       _computeFor(Student stud, GradingPeriod period) {
     final state = widget.state;
+    final hasLab = state.activeCourse.schedule.contains('LAB:');
+    final useLab = hasLab && _isLabSheet;
+    final sheetCategories = state.templateForSubject(
+      state.activeCourse.subject,
+      isLab: useLab,
+    );
+    final sheetActivities = hasLab
+        ? state.activities
+            .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
+            .toList()
+        : state.activities;
+
     final term = GradeCalculationService.calculateTerm(
       studentId: stud.studentId,
       sectionId: state.activeSectionId,
       period: period,
-      categories: state.categories,
-      activities: state.activities,
+      categories: sheetCategories,
+      activities: sheetActivities,
       scores: state.scores,
     );
     final midterm = period == GradingPeriod.midterm
@@ -259,8 +284,8 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             studentId: stud.studentId,
             sectionId: state.activeSectionId,
             period: GradingPeriod.midterm,
-            categories: state.categories,
-            activities: state.activities,
+            categories: sheetCategories,
+            activities: sheetActivities,
             scores: state.scores,
           );
 
@@ -282,111 +307,140 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     return AnimatedBuilder(
       animation: widget.state,
       builder: (context, _) {
-        return Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeaderBar(),
-              const SizedBox(height: 16),
-              _buildStatusStrip(),
-              const SizedBox(height: 16),
-              Container(
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 2)),
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  labelColor: const Color(0xFF0D9488),
-                  unselectedLabelColor: const Color(0xFF64748B),
-                  indicatorColor: const Color(0xFF0D9488),
-                  labelStyle: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold),
-                  tabs: const [
-                    Tab(text: 'MIDTERM TERM CLASS RECORD'),
-                    Tab(text: 'FINAL TERM CLASS RECORD'),
-                  ],
-                ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 720;
+            final pad = isCompact ? 12.0 : 24.0;
+            return Padding(
+              padding: EdgeInsets.all(pad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeaderBar(constraints.maxWidth),
+                  SizedBox(height: isCompact ? 12 : 16),
+                  _buildStatusStrip(isCompact),
+                  SizedBox(height: isCompact ? 10 : 16),
+                  Container(
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 2)),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      isScrollable: isCompact,
+                      tabAlignment: isCompact ? TabAlignment.start : null,
+                      labelColor: const Color(0xFF0D9488),
+                      unselectedLabelColor: const Color(0xFF64748B),
+                      indicatorColor: const Color(0xFF0D9488),
+                      labelStyle: GoogleFonts.outfit(
+                        fontSize: isCompact ? 13 : 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      tabs: const [
+                        Tab(text: 'MIDTERM TERM CLASS RECORD'),
+                        Tab(text: 'FINAL TERM CLASS RECORD'),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: isCompact ? 10 : 16),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildSheet(GradingPeriod.midterm, isCompact),
+                        _buildSheet(GradingPeriod.finalPeriod, isCompact),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildSheet(GradingPeriod.midterm),
-                    _buildSheet(GradingPeriod.finalPeriod),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildHeaderBar() {
+  Widget _buildHeaderBar(double maxWidth) {
+    final isNarrow = maxWidth < 960;
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'The central computed academic record. Scores flow in from course activities and attendance.',
+          style: GoogleFonts.inter(fontSize: isNarrow ? 12.5 : 14, color: const Color(0xFF475569)),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Academic Class Record Ledger',
+          style: GoogleFonts.outfit(
+            fontSize: isNarrow ? 22 : 28,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF0F172A),
+          ),
+        ),
+      ],
+    );
+
+    final readOnly = widget.state.isReadOnlyMonitor;
+    final actions = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: isNarrow ? WrapAlignment.start : WrapAlignment.end,
+      children: [
+        if (!readOnly)
+          _toolbarButton(
+            icon: Icons.add_chart,
+            label: 'Add Assessment',
+            onPressed: _showAddAssessmentDialog,
+          ),
+        _toolbarButton(
+          icon: Icons.sync,
+          label: readOnly ? 'Refresh' : 'Sync from Activities',
+          onPressed: _syncFromActivities,
+        ),
+        _toolbarButton(
+          icon: Icons.download,
+          label: 'Export CSV',
+          onPressed: _exportCurrentSheet,
+        ),
+        _toolbarButton(
+          icon: Icons.print_outlined,
+          label: 'Print',
+          onPressed: _printCurrentSheet,
+        ),
+        if (!readOnly)
+          ElevatedButton.icon(
+            onPressed: _saveAndRecompute,
+            icon: const Icon(Icons.save_outlined, size: 16),
+            label: const Text('Save'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+      ],
+    );
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleBlock,
+          const SizedBox(height: 12),
+          actions,
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'The central computed academic record. Scores flow in from course activities and attendance.',
-                style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF475569)),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Academic Class Record Ledger',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.end,
-          children: [
-            _toolbarButton(
-              icon: Icons.add_chart,
-              label: 'Add Assessment',
-              onPressed: _showAddAssessmentDialog,
-            ),
-            _toolbarButton(
-              icon: Icons.sync,
-              label: 'Sync from Activities',
-              onPressed: _syncFromActivities,
-            ),
-            _toolbarButton(
-              icon: Icons.download,
-              label: 'Export CSV',
-              onPressed: _exportCurrentSheet,
-            ),
-            _toolbarButton(
-              icon: Icons.print_outlined,
-              label: 'Print',
-              onPressed: _printCurrentSheet,
-            ),
-            ElevatedButton.icon(
-              onPressed: _saveAndRecompute,
-              icon: const Icon(Icons.save_outlined, size: 16),
-              label: const Text('Save'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                backgroundColor: const Color(0xFF0D9488),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          ],
-        ),
+        Expanded(child: titleBlock),
+        const SizedBox(width: 16),
+        actions,
       ],
     );
   }
@@ -401,7 +455,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       icon: Icon(icon, size: 16),
       label: Text(label),
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         foregroundColor: const Color(0xFF475569),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -409,84 +463,209 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     );
   }
 
-  Widget _buildStatusStrip() {
+  Widget _buildStatusStrip(bool isCompact) {
     final period = _tabController.index == 0 ? GradingPeriod.midterm : GradingPeriod.finalPeriod;
     final model = _buildModel(period);
     final total = model.declaredWeight;
     final ok = total.round() == 100;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: ok ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: ok ? const Color(0xFFA7F3D0) : const Color(0xFFFECDD3)),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.grid_on, color: Color(0xFF0D9488), size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${widget.state.activeCourse.subject} · Section ${widget.state.activeSection.name} · '
-                  '${widget.state.students.length} students enrolled',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF475569),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formulaCaption(),
-                  style: GoogleFonts.robotoMono(
-                    fontSize: 10.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                ),
-              ],
-            ),
+          Icon(
+            ok ? Icons.check_circle : Icons.warning_amber_rounded,
+            size: 13,
+            color: ok ? const Color(0xFF047857) : const Color(0xFFBE123C),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: ok ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: ok ? const Color(0xFFA7F3D0) : const Color(0xFFFECDD3)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  ok ? Icons.check_circle : Icons.warning_amber_rounded,
-                  size: 13,
-                  color: ok ? const Color(0xFF047857) : const Color(0xFFBE123C),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  'Template weights: ${total.toStringAsFixed(0)}/100%',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: ok ? const Color(0xFF047857) : const Color(0xFFBE123C),
-                  ),
-                ),
-              ],
+          const SizedBox(width: 5),
+          Text(
+            'Template weights: ${total.toStringAsFixed(0)}/100%',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: ok ? const Color(0xFF047857) : const Color(0xFFBE123C),
             ),
           ),
         ],
       ),
     );
+
+    final info = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.grid_on, color: Color(0xFF0D9488), size: 18),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${widget.state.activeCourse.subject} · Section ${widget.state.activeSection.name}'
+                '${widget.state.activeCourse.schedule.contains('LAB:') ? (_isLabSheet ? ' · LAB Sheet' : ' · LEC Sheet') : ''} · '
+                '${widget.state.students.length} students enrolled',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _formulaCaption(),
+                style: GoogleFonts.robotoMono(
+                  fontSize: 10.5,
+                  color: const Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final activeCourse = widget.state.activeCourse;
+    final activeOwner = widget.state.courseAuthorLabel(activeCourse.id);
+    final siblingCourseIds = widget.state.courses
+        .where((c) =>
+            !c.isArchived &&
+            c.subject.toLowerCase() == activeCourse.subject.toLowerCase() &&
+            widget.state.courseAuthorLabel(c.id) == activeOwner)
+        .map((c) => c.id)
+        .toSet();
+    final courseSections = widget.state.sections
+        .where((s) => siblingCourseIds.contains(s.courseId))
+        .toList();
+    final hasLab = activeCourse.schedule.contains('LAB:');
+    final rightControls = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (hasLab)
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in [('LEC', false), ('LAB', true)])
+                  InkWell(
+                    onTap: () => setState(() => _isLabSheet = entry.$2),
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _isLabSheet == entry.$2 ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        entry.$1,
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: _isLabSheet == entry.$2
+                              ? const Color(0xFF0F766E)
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (courseSections.length > 1)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: widget.state.activeSectionId,
+                isDense: true,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF0F172A),
+                ),
+                items: courseSections
+                    .map((s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text('Section ${s.name}'),
+                        ))
+                    .toList(),
+                onChanged: (id) {
+                  if (id != null) widget.state.setActiveSection(id);
+                },
+              ),
+            ),
+          ),
+        if (widget.state.isReadOnlyMonitor)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFFFDE68A)),
+            ),
+            child: Text(
+              'Read-Only Monitor',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ),
+        badge,
+      ],
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: isCompact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                info,
+                const SizedBox(height: 8),
+                rightControls,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: 12),
+                rightControls,
+              ],
+            ),
+    );
   }
 
   // ----------------------------------------------------------------- SHEET ---
 
-  Widget _buildSheet(GradingPeriod period) {
+  Widget _buildSheet(GradingPeriod period, bool isCompact) {
     final model = _buildModel(period);
     final students = widget.state.students;
+    final frozenW = isCompact ? 148.0 : _frozenWidth;
 
     if (model.categories.isEmpty) {
       return _emptyState(
@@ -509,14 +688,18 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           Row(
             children: [
               SizedBox(
-                width: _frozenWidth,
+                width: frozenW,
                 height: _headH,
                 child: Row(
-                  children: [
-                    _headerCell('NO', _wNo),
-                    _headerCell('STUDENT ID', _wId),
-                    _headerCell('STUDENT NAME', _wName, align: TextAlign.left),
-                  ],
+                  children: isCompact
+                      ? [
+                          Expanded(child: _headerCell('STUDENT NAME', double.infinity, align: TextAlign.left)),
+                        ]
+                      : [
+                          _headerCell('NO', _wNo),
+                          _headerCell('STUDENT ID', _wId),
+                          Expanded(child: _headerCell('STUDENT NAME', double.infinity, align: TextAlign.left)),
+                        ],
                 ),
               ),
               Expanded(
@@ -546,8 +729,8 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                       children: [
                         // Frozen identity column pane.
                         SizedBox(
-                          width: _frozenWidth,
-                          child: Column(children: _buildFrozenRows(students)),
+                          width: frozenW,
+                          child: Column(children: _buildFrozenRows(students, isCompact)),
                         ),
                         Expanded(
                           child: SingleChildScrollView(
@@ -568,22 +751,23 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     );
   }
 
-  List<Widget> _buildFrozenRows(List<Student> students) {
+  List<Widget> _buildFrozenRows(List<Student> students, bool isCompact) {
     final rows = <Widget>[
-      _frozenRow(const ['', 'Highest Possible Score'], const Color(0xFFF1F5F9), bold: true),
-      _frozenRow(const ['', 'Date Administered'], const Color(0xFFF8FAFC), bold: true),
+      _frozenRow(const ['', 'Highest Possible Score'], const Color(0xFFF1F5F9), bold: true, isCompact: isCompact),
+      _frozenRow(const ['', 'Date Administered'], const Color(0xFFF8FAFC), bold: true, isCompact: isCompact),
     ];
     for (var i = 0; i < students.length; i++) {
       final s = students[i];
       rows.add(_frozenRow(
         ['${i + 1}', s.studentId, s.name],
         i.isEven ? Colors.white : const Color(0xFFFCFDFE),
+        isCompact: isCompact,
       ));
     }
     return rows;
   }
 
-  Widget _frozenRow(List<String> values, Color bg, {bool bold = false}) {
+  Widget _frozenRow(List<String> values, Color bg, {bool bold = false, bool isCompact = false}) {
     // Label rows only carry a caption; student rows carry no/id/name.
     final no = values.length == 3 ? values[0] : values[0];
     final id = values.length == 3 ? values[1] : '';
@@ -600,28 +784,30 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: _wNo,
-            child: Center(
-              child: Text(no,
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
+          if (!isCompact) ...[
+            SizedBox(
+              width: _wNo,
+              child: Center(
+                child: Text(no,
+                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
+              ),
             ),
-          ),
-          SizedBox(
-            width: _wId,
-            child: Center(
-              child: Text(
-                id,
-                style: GoogleFonts.robotoMono(
-                  fontSize: 11,
-                  color: const Color(0xFF475569),
-                  fontWeight: FontWeight.w500,
+            SizedBox(
+              width: _wId,
+              child: Center(
+                child: Text(
+                  id,
+                  style: GoogleFonts.robotoMono(
+                    fontSize: 11,
+                    color: const Color(0xFF475569),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
-          ),
-          SizedBox(
-            width: _wName,
+          ],
+          // Expanded absorbs the 1px right border so the frozen row never overflows.
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Align(
@@ -630,7 +816,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                   name,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.outfit(
-                    fontSize: 12.5,
+                    fontSize: isCompact ? 11.5 : 12.5,
                     fontWeight: bold ? FontWeight.bold : FontWeight.w600,
                     color: bold ? const Color(0xFF475569) : const Color(0xFF0F172A),
                   ),
@@ -1223,6 +1409,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   // --------------------------------------------------------------- DIALOGS ---
 
   void _showAddAssessmentDialog() {
+    if (widget.state.isReadOnlyMonitor) return;
     final period = _currentPeriod;
     final categories = widget.state.categoriesForPeriod(period);
     if (categories.isEmpty) {
@@ -1388,6 +1575,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   }
 
   void _showRemapDialog(Activity activity) {
+    if (widget.state.isReadOnlyMonitor) return;
     String category = activity.categoryName;
     GradingPeriod period = GradeCalculationService.sheetPeriod(activity.period);
 
@@ -1460,6 +1648,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   }
 
   void _showHpsEditDialog(Activity activity) {
+    if (widget.state.isReadOnlyMonitor) return;
     final controller = TextEditingController(text: _num(activity.hps));
     showDialog(
       context: context,
@@ -1504,6 +1693,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   }
 
   void _showScoreEditDialog(Student student, Activity activity, double currentScore) {
+    if (widget.state.isReadOnlyMonitor) return;
     final controller = TextEditingController(text: _num(currentScore));
     showDialog(
       context: context,
@@ -1549,6 +1739,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   }
 
   void _showWeightEditDialog(GradingCategory category) {
+    if (widget.state.isReadOnlyMonitor) return;
     final controller =
         TextEditingController(text: (category.weight * 100).toStringAsFixed(0));
     showDialog(

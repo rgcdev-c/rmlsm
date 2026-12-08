@@ -52,3 +52,6 @@ run.ps1
 .env
 *.env
 *.env.local
+
+# Obsidian
+.obsidian/

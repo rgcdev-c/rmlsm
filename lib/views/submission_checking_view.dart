@@ -504,7 +504,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'All items are objective and automatically scored by GradeCraft.',
+                  'All items are objective and automatically scored by CCS LMS.',
                   style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
                   textAlign: TextAlign.center,
                 ),

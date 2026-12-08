@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import '../widgets/schedule_picker.dart';
 
 class CoursesView extends StatefulWidget {
   final Function(String) onNavigate;
@@ -163,7 +164,8 @@ class _CoursesViewState extends State<CoursesView> {
       },
     );
 
-    codeController.dispose();
+    // Wait for the dialog close animation before disposing so TextFormField doesn't rebuild on a disposed controller.
+    Future.delayed(const Duration(milliseconds: 300), codeController.dispose);
 
     if (confirmed == true) {
       await widget.state.deleteCourse(course.id);
@@ -261,59 +263,97 @@ class _CoursesViewState extends State<CoursesView> {
 
   // --- HEADER SECTION ---
   Widget _buildHeader(bool isTeacher) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isTeacher 
-                ? 'Create, organize, and manage academic courses and sections.'
-                : 'View your enrolled course section and performance records.',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                color: const Color(0xFF475569),
+    final isMobile = MediaQuery.sizeOf(context).width < 640;
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isTeacher
+                    ? 'Manage your courses and sections.'
+                    : 'View your enrolled courses and grades.',
+                style: GoogleFonts.inter(
+                  fontSize: isMobile ? 12.5 : 14,
+                  color: const Color(0xFF475569),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isTeacher ? 'My Academic Courses' : 'My Enrolled Courses',
-              style: GoogleFonts.outfit(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A),
+              const SizedBox(height: 4),
+              Text(
+                isTeacher ? 'Courses' : 'My Courses',
+                style: GoogleFonts.outfit(
+                  fontSize: isMobile ? 22 : 28,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                ),
               ),
-            ),
-          ],
-        ),
-        if (isTeacher)
-          ElevatedButton.icon(
-            onPressed: () => _showCreateCourseModal(context),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(
-              'Create New Course',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-            ),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              backgroundColor: const Color(0xFF0D9488),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
+            ],
           ),
-      ],
+          if (widget.state.isProgramHead)
+            ElevatedButton.icon(
+              onPressed: () => _showCreateCourseModal(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(
+                'New Course',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            )
+          else if (isTeacher)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                'Subjects are created & assigned by Program Head',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   // --- TEACHER VIEW ---
   Widget _buildTeacherView() {
-    final courses = widget.state.courses;
-    final activeCourses = courses.where((c) => !c.isArchived).toList();
-    final archivedCourses = courses.where((c) => c.isArchived).toList();
-    final displayedCourses = _activeTab == 0 ? activeCourses : archivedCourses;
-    
+    final allVisible = widget.state.courses;
+    // In Program Head view, show one master card per subject (hide deployed teacher copies
+    // whose parent template exists; those appear as Assigned Teachers inside the master card).
+    final allIds = allVisible.map((c) => c.id).toSet();
+    final courses = widget.state.isProgramHead
+        ? allVisible
+            .where((c) => c.sourceCourseId.isEmpty || !allIds.contains(c.sourceCourseId))
+            .toList()
+        : allVisible;
+
+    List<List<Course>> groupBySubject(List<Course> list) {
+      if (widget.state.isProgramHead) return list.map((c) => [c]).toList();
+      final map = <String, List<Course>>{};
+      for (final c in list) {
+        map.putIfAbsent(c.subject.toLowerCase(), () => []).add(c);
+      }
+      return map.values.toList();
+    }
+
+    final activeGroups = groupBySubject(courses.where((c) => !c.isArchived).toList());
+    final archivedGroups = groupBySubject(courses.where((c) => c.isArchived).toList());
+    final displayedGroups = _activeTab == 0 ? activeGroups : archivedGroups;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -327,14 +367,14 @@ class _CoursesViewState extends State<CoursesView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildTabButton(0, 'Active Courses', activeCourses.length),
+              _buildTabButton(0, 'Active Courses', activeGroups.length),
               const SizedBox(width: 4),
-              _buildTabButton(1, 'Archived', archivedCourses.length),
+              _buildTabButton(1, 'Archived', archivedGroups.length),
             ],
           ),
         ),
         const SizedBox(height: 24),
-        if (displayedCourses.isEmpty)
+        if (displayedGroups.isEmpty)
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 80.0),
@@ -357,25 +397,13 @@ class _CoursesViewState extends State<CoursesView> {
                   const SizedBox(height: 8),
                   Text(
                     _activeTab == 0
-                        ? 'Create your first academic course parent record to start managing sections.'
-                        : 'Courses you archive will be kept here securely. You can restore them anytime.',
+                        ? (widget.state.isProgramHead
+                            ? 'Click New Course above to add your first course.'
+                            : 'No courses assigned to you yet.')
+                        : 'Archived courses stay here so you can restore them anytime.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF64748B)),
                   ),
-                  if (_activeTab == 0) ...[
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () => _showCreateCourseModal(context),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Course Now'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                  ]
                 ],
               ),
             ),
@@ -399,10 +427,10 @@ class _CoursesViewState extends State<CoursesView> {
                   mainAxisSpacing: 24,
                   childAspectRatio: 0.72,
                 ),
-                itemCount: displayedCourses.length,
+                itemCount: displayedGroups.length,
                 itemBuilder: (context, index) {
-                  final course = displayedCourses[index];
-                  return _buildTeacherCourseCard(course);
+                  final group = displayedGroups[index];
+                  return _buildTeacherCourseCard(group.first, groupedCourses: group);
                 },
               );
             },
@@ -411,9 +439,13 @@ class _CoursesViewState extends State<CoursesView> {
     );
   }
 
-  Widget _buildTeacherCourseCard(Course course) {
-    // Filter sections that belong to this course
-    final courseSections = widget.state.sections.where((s) => s.courseId == course.id).toList();
+  Widget _buildTeacherCourseCard(Course course, {List<Course> groupedCourses = const []}) {
+    final group = groupedCourses.isEmpty ? [course] : groupedCourses;
+    final courseById = {for (final c in group) c.id: c};
+    final rawSections =
+        widget.state.sections.where((s) => courseById.containsKey(s.courseId)).toList();
+    final nonTemplate = rawSections.where((s) => s.name.toLowerCase() != 'template').toList();
+    final courseSections = nonTemplate.isNotEmpty ? nonTemplate : rawSections;
 
     return Container(
       decoration: BoxDecoration(
@@ -482,10 +514,12 @@ class _CoursesViewState extends State<CoursesView> {
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert, color: Colors.white, size: 18),
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 150),
+                          constraints: const BoxConstraints(minWidth: 170),
                           tooltip: 'Course Options',
                           onSelected: (val) {
-                            if (val == 'archive') {
+                            if (val == 'schedule') {
+                              _showEditScheduleModal(context, course);
+                            } else if (val == 'archive') {
                               _handleArchiveCourse(course);
                             } else if (val == 'unarchive') {
                               _handleUnarchiveCourse(course);
@@ -495,39 +529,54 @@ class _CoursesViewState extends State<CoursesView> {
                           },
                           itemBuilder: (context) => [
                             PopupMenuItem(
-                              value: course.isArchived ? 'unarchive' : 'archive',
+                              value: 'schedule',
                               child: Row(
                                 children: [
-                                  Icon(
-                                    course.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
-                                    size: 16,
-                                    color: const Color(0xFF475569),
-                                  ),
+                                  const Icon(Icons.schedule, size: 16, color: Color(0xFF0D9488)),
                                   const SizedBox(width: 8),
                                   Text(
-                                    course.isArchived ? 'Unarchive' : 'Archive',
+                                    'Edit LEC / LAB Time',
                                     style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
                                   ),
                                 ],
                               ),
                             ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.delete_outline_outlined,
-                                    size: 16,
-                                    color: Colors.redAccent,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Delete Course',
-                                    style: GoogleFonts.inter(fontSize: 13, color: Colors.redAccent, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
+                            if (widget.state.isProgramHead) ...[
+                              PopupMenuItem(
+                                value: course.isArchived ? 'unarchive' : 'archive',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      course.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
+                                      size: 16,
+                                      color: const Color(0xFF475569),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      course.isArchived ? 'Unarchive' : 'Archive',
+                                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.delete_outline_outlined,
+                                      size: 16,
+                                      color: Colors.redAccent,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Delete Course',
+                                      style: GoogleFonts.inter(fontSize: 13, color: Colors.redAccent, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ],
@@ -547,7 +596,9 @@ class _CoursesViewState extends State<CoursesView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  course.schedule,
+                  group.length > 1
+                      ? '${courseSections.length} sections · see schedule per section below'
+                      : course.schedule,
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: const Color(0xFFCBD5E1),
@@ -580,6 +631,10 @@ class _CoursesViewState extends State<CoursesView> {
             ),
           ),
 
+          // Body: Program Head sees Assigned Teachers; Teacher sees Sections
+          if (widget.state.isProgramHead)
+            ..._buildProgramHeadAssignedTeachers(course)
+          else ...[
           // Active Sections Header
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
@@ -633,6 +688,7 @@ class _CoursesViewState extends State<CoursesView> {
                     itemCount: courseSections.length,
                     itemBuilder: (context, index) {
                       final section = courseSections[index];
+                      final sectionCourse = courseById[section.courseId] ?? course;
                       final studentCount = widget.state.allStudents.where((s) => s.sectionId == section.id).length;
 
                       return Card(
@@ -683,6 +739,48 @@ class _CoursesViewState extends State<CoursesView> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                         color: const Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(Icons.schedule, size: 12, color: Color(0xFF64748B)),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      sectionCourse.schedule.isNotEmpty
+                                          ? sectionCourse.schedule
+                                          : 'No LEC / LAB time set',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        color: sectionCourse.schedule.isNotEmpty
+                                            ? const Color(0xFF475569)
+                                            : const Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => _showEditScheduleModal(context, sectionCourse),
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.edit_outlined, size: 13, color: Color(0xFF0D9488)),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            'Edit Time',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF0D9488),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -753,10 +851,158 @@ class _CoursesViewState extends State<CoursesView> {
                     },
                   ),
           ),
+          ],
           const SizedBox(height: 8),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildProgramHeadAssignedTeachers(Course masterCourse) {
+    final deployedCourses = widget.state.allCourses
+        .where((c) => c.sourceCourseId == masterCourse.id && !c.isArchived)
+        .toList();
+    final rows = <({Teacher teacher, Course course})>[];
+    for (final copy in deployedCourses) {
+      for (final t in widget.state.teachers) {
+        if (t.courseIds.contains(copy.id)) {
+          rows.add((teacher: t, course: copy));
+        }
+      }
+    }
+    // Also include teachers directly assigned to the master course itself.
+    for (final t in widget.state.teachers) {
+      if (t.courseIds.contains(masterCourse.id) &&
+          !rows.any((r) => r.teacher.id == t.id && r.course.id == masterCourse.id)) {
+        rows.add((teacher: t, course: masterCourse));
+      }
+    }
+
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Assigned Teachers (${rows.length})',
+              style: GoogleFonts.outfit(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                widget.state.setActiveCourse(masterCourse.id);
+                widget.onNavigate('activities');
+              },
+              icon: const Icon(Icons.edit_note, size: 15, color: Color(0xFF0D9488)),
+              label: Text(
+                'Edit Content',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0D9488),
+                ),
+              ),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: rows.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Text(
+                    'No teachers assigned yet.\nGo to Teachers to deploy this subject.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
+                  ),
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: rows.length,
+                itemBuilder: (context, index) {
+                  final item = rows[index];
+                  return Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.symmetric(vertical: 5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: const Color(0xFFCCFBF1),
+                            child: Text(
+                              item.teacher.name.isNotEmpty ? item.teacher.name[0].toUpperCase() : 'T',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF0F766E),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.teacher.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                Text(
+                                  'Section ${item.course.section}${item.course.schedule.isNotEmpty ? ' · ${item.course.schedule}' : ''}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          TextButton(
+                            onPressed: () {
+                              widget.state.setActiveCourse(item.course.id);
+                              widget.onNavigate('gradebook');
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF0D9488),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Grades', style: TextStyle(fontSize: 11.5)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    ];
   }
 
   // --- STUDENT VIEW ---
@@ -1111,15 +1357,85 @@ class _CoursesViewState extends State<CoursesView> {
   }
 
   // --- MODAL FORMS ---
+  void _showEditScheduleModal(BuildContext context, Course course) {
+    final scheduleValue = SchedulePickerValue(
+      hasLab: course.schedule.contains('LAB:'),
+    );
+    String? error;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Text('Edit LEC / LAB Time — ${course.subject}'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (course.schedule.isNotEmpty) ...[
+                    Text(
+                      'Current: ${course.schedule}',
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  SchedulePickerWidget(
+                    value: scheduleValue,
+                    onChanged: () => setDialogState(() => error = null),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final err = scheduleValue.validate();
+                if (err != null) {
+                  setDialogState(() => error = err);
+                  return;
+                }
+                final formatted = scheduleValue.format();
+                await widget.state.updateCourseSchedule(course.id, formatted);
+                if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Schedule updated: $formatted'),
+                      backgroundColor: const Color(0xFF0D9488),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save Schedule'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showCreateCourseModal(BuildContext context) {
+    final isTemplateMode = widget.state.activePersona == 'program_head' ||
+        widget.state.activePersona == 'super_admin';
     final formKey = GlobalKey<FormState>();
     final subjectCodeController = TextEditingController();
     final courseTitleController = TextEditingController();
-    final semesterController = TextEditingController(text: '1st Semester');
-    final schoolYearController = TextEditingController(text: '2026-2027');
-    final scheduleController = TextEditingController(text: 'MW 9:00 AM - 10:30 AM');
     final sectionController = TextEditingController(text: '301');
     final inviteCodeController = TextEditingController();
+    final scheduleValue = SchedulePickerValue();
+    String? scheduleError;
 
     // Auto-update section invite code when typing subject and section
     void updateInviteCode() {
@@ -1136,125 +1452,166 @@ class _CoursesViewState extends State<CoursesView> {
     showDialog(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            'Create New Course Subject',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
-          ),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: subjectCodeController,
-                    decoration: const InputDecoration(labelText: 'Subject Code (e.g., MATH-201)'),
-                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: courseTitleController,
-                    decoration: const InputDecoration(labelText: 'Course Title (e.g., Discrete Mathematics)'),
-                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: scheduleController,
-                    decoration: const InputDecoration(labelText: 'Class Schedule (e.g., MW 9:00 AM - 10:30 AM)'),
-                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: semesterController,
-                          decoration: const InputDecoration(labelText: 'Semester'),
-                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: schoolYearController,
-                          decoration: const InputDecoration(labelText: 'School Year'),
-                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: sectionController,
-                          decoration: const InputDecoration(labelText: 'Initial Section (e.g., 301)'),
-                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: inviteCodeController,
-                          decoration: const InputDecoration(labelText: 'Section Join Code'),
-                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Text(
+                isTemplateMode ? 'Add New Subject' : 'Add New Class',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
               ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (formKey.currentState!.validate()) {
-                  final code = subjectCodeController.text.trim();
-                  final name = courseTitleController.text.trim();
-                  final courseId = code.toLowerCase().replaceAll(' ', '-');
-                  final sectionName = sectionController.text.trim();
-                  final sectionId = '$courseId-${sectionName.toLowerCase()}';
-
-                  // Create parent course record
-                  await widget.state.addCourse(
-                    id: courseId,
-                    subject: '$code: $name',
-                    sectionList: sectionName,
-                    semester: semesterController.text.trim(),
-                    schoolYear: schoolYearController.text.trim(),
-                    schedule: scheduleController.text.trim(),
-                    inviteCode: code.toUpperCase(),
-                  );
-
-                  // Create child initial section record
-                  await widget.state.addSection(
-                    id: sectionId,
-                    name: sectionName,
-                    courseId: courseId,
-                    inviteCode: inviteCodeController.text.trim().toUpperCase(),
-                  );
-
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Course "$code" and initial Section "$sectionName" created successfully!'),
-                      backgroundColor: const Color(0xFF0D9488),
+              content: SizedBox(
+                width: 460,
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (isTemplateMode) ...[
+                          Text(
+                            'Create the subject first, add its lessons and quizzes, then set each section and schedule when you deploy it to teachers.',
+                            style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        TextFormField(
+                          controller: subjectCodeController,
+                          decoration: const InputDecoration(labelText: 'Subject Code (e.g., MATH-201)'),
+                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: courseTitleController,
+                          decoration: const InputDecoration(labelText: 'Subject Name (e.g., Discrete Mathematics)'),
+                          validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        ),
+                        if (!isTemplateMode) ...[
+                          const SizedBox(height: 12),
+                          SchedulePickerWidget(
+                            value: scheduleValue,
+                            onChanged: () => setDialogState(() => scheduleError = null),
+                          ),
+                          if (scheduleError != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              scheduleError!,
+                              style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12),
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF475569)),
+                              const SizedBox(width: 8),
+                              Text(
+                                'School Term: ${widget.state.currentTermLabel}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!isTemplateMode) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: sectionController,
+                                  decoration: const InputDecoration(labelText: 'First Section (e.g., 301)'),
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: inviteCodeController,
+                                  decoration: const InputDecoration(labelText: 'Section Join Code'),
+                                  validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488), foregroundColor: Colors.white),
-              child: const Text('Create Course'),
-            ),
-          ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (!isTemplateMode) {
+                      final err = scheduleValue.validate();
+                      if (err != null) {
+                        setDialogState(() => scheduleError = err);
+                        return;
+                      }
+                    }
+                    if (formKey.currentState!.validate()) {
+                      final code = subjectCodeController.text.trim();
+                      final name = courseTitleController.text.trim();
+                      final courseId = code.toLowerCase().replaceAll(' ', '-');
+                      final sectionName = isTemplateMode ? 'Template' : sectionController.text.trim();
+                      final sectionId = '$courseId-${sectionName.toLowerCase()}';
+                      final joinCode = isTemplateMode
+                          ? '${code.toUpperCase().replaceAll(' ', '-')}-TPL'
+                          : inviteCodeController.text.trim().toUpperCase();
+
+                      await widget.state.addCourse(
+                        id: courseId,
+                        subject: '$code: $name',
+                        sectionList: isTemplateMode ? 'Template' : sectionName,
+                        semester: widget.state.currentSemester,
+                        schoolYear: widget.state.currentSchoolYear,
+                        schedule: isTemplateMode ? '' : scheduleValue.format(),
+                        inviteCode: code.toUpperCase(),
+                      );
+
+                      // Create default section so lessons and quizzes can be added before deploying.
+                      await widget.state.addSection(
+                        id: sectionId,
+                        name: sectionName,
+                        courseId: courseId,
+                        inviteCode: joinCode,
+                      );
+
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isTemplateMode
+                                  ? 'Subject "$code" created! Add lessons/quizzes, then deploy it to teachers.'
+                                  : 'Class "$code" (Section $sectionName) created!',
+                            ),
+                            backgroundColor: const Color(0xFF0D9488),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: Text(isTemplateMode ? 'Create Subject' : 'Create Class'),
+                ),
+              ],
+            );
+          },
         );
       },
     );

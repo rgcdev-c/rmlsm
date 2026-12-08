@@ -48,6 +48,7 @@ class Teacher {
   final String email;
   final String avatarUrl;
   final List<String> courseIds;
+  final String role; // 'teacher' | 'program_head' | 'super_admin'
 
   const Teacher({
     required this.id,
@@ -55,7 +56,24 @@ class Teacher {
     required this.email,
     required this.avatarUrl,
     required this.courseIds,
+    this.role = 'teacher',
   });
+
+  Teacher copyWith({
+    String? name,
+    String? email,
+    String? avatarUrl,
+    List<String>? courseIds,
+    String? role,
+  }) =>
+      Teacher(
+        id: id,
+        name: name ?? this.name,
+        email: email ?? this.email,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        courseIds: courseIds ?? this.courseIds,
+        role: role ?? this.role,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -63,6 +81,7 @@ class Teacher {
         'email': email,
         'avatarUrl': avatarUrl,
         'courseIds': courseIds,
+        'role': role,
       };
 
   factory Teacher.fromJson(Map<String, dynamic> json) => Teacher(
@@ -71,6 +90,7 @@ class Teacher {
         email: json['email'] as String,
         avatarUrl: (json['avatar_url'] ?? json['avatarUrl'] ?? '') as String,
         courseIds: List<String>.from(json['course_ids'] ?? json['courseIds'] ?? []),
+        role: (json['role'] ?? 'teacher') as String,
       );
 }
 
@@ -245,11 +265,22 @@ class AttendanceSession {
 }
 class QuizQuestion {
   final String id;
-  final String type; // 'multiple_choice', 'true_false', 'identification', 'essay'
+  /// Supported types:
+  /// 'multiple_choice', 'multiple_select', 'true_false', 'identification',
+  /// 'fill_blank', 'matching', 'enumeration', 'essay', 'file_upload'
+  final String type;
   final String questionText;
   final double points;
-  final List<String> options; // for multiple_choice
-  final String correctAnswer; // for objective types (multiple_choice, true_false, identification)
+  /// - multiple_choice / multiple_select: choice labels
+  /// - matching: pairs formatted as "Left Prompt => Right Match"
+  /// - enumeration: list of expected answers (any order)
+  final List<String> options;
+  /// - multiple_choice / true_false / identification: single key
+  /// - multiple_select: accepted choices joined by '||'
+  /// - fill_blank: accepted variants separated by '|'
+  final String correctAnswer;
+  /// Optional explanation/feedback shown to students after submission.
+  final String explanation;
 
   const QuizQuestion({
     required this.id,
@@ -258,7 +289,109 @@ class QuizQuestion {
     required this.points,
     this.options = const [],
     this.correctAnswer = '',
+    this.explanation = '',
   });
+
+  bool get isManualGraded => type == 'essay' || type == 'file_upload';
+
+  QuizQuestion copyWith({
+    String? id,
+    String? type,
+    String? questionText,
+    double? points,
+    List<String>? options,
+    String? correctAnswer,
+    String? explanation,
+  }) =>
+      QuizQuestion(
+        id: id ?? this.id,
+        type: type ?? this.type,
+        questionText: questionText ?? this.questionText,
+        points: points ?? this.points,
+        options: options ?? this.options,
+        correctAnswer: correctAnswer ?? this.correctAnswer,
+        explanation: explanation ?? this.explanation,
+      );
+
+  /// Pure auto-grading for all 9 LMS question types.
+  /// Returns ({score, isGraded}). Manual types return (0.0, false).
+  ({double score, bool isGraded}) gradeAnswer(String rawAnswer) {
+    if (isManualGraded) return (score: 0.0, isGraded: false);
+    final ans = rawAnswer.trim();
+
+    switch (type) {
+      case 'multiple_select':
+        final expected = correctAnswer
+            .split('||')
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        final chosen = ans
+            .split('||')
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        final ok = expected.isNotEmpty &&
+            expected.length == chosen.length &&
+            expected.containsAll(chosen);
+        return (score: ok ? points : 0.0, isGraded: true);
+
+      case 'fill_blank':
+        final accepted = correctAnswer
+            .split('|')
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        final ok = accepted.contains(ans.toLowerCase());
+        return (score: ok ? points : 0.0, isGraded: true);
+
+      case 'matching':
+        final pairs = options
+            .where((o) => o.contains('=>'))
+            .map((o) {
+              final idx = o.indexOf('=>');
+              return (
+                left: o.substring(0, idx).trim().toLowerCase(),
+                right: o.substring(idx + 2).trim().toLowerCase(),
+              );
+            })
+            .toList();
+        if (pairs.isEmpty) return (score: 0.0, isGraded: true);
+        final studentMap = <String, String>{};
+        for (final entry in ans.split('||')) {
+          final idx = entry.indexOf('=>');
+          if (idx == -1) continue;
+          studentMap[entry.substring(0, idx).trim().toLowerCase()] =
+              entry.substring(idx + 2).trim().toLowerCase();
+        }
+        var matched = 0;
+        for (final p in pairs) {
+          if (studentMap[p.left] == p.right) matched++;
+        }
+        final earned = double.parse(((matched / pairs.length) * points).toStringAsFixed(2));
+        return (score: earned, isGraded: true);
+
+      case 'enumeration':
+        final expected = options
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        if (expected.isEmpty) return (score: 0.0, isGraded: true);
+        final given = ans
+            .split(RegExp(r'[\n,|]+'))
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        final matched = given.intersection(expected).length;
+        final earned = double.parse(((matched / expected.length) * points).toStringAsFixed(2));
+        return (score: earned, isGraded: true);
+
+      default:
+        // multiple_choice, true_false, identification
+        final ok = ans.toLowerCase() == correctAnswer.trim().toLowerCase() && ans.isNotEmpty;
+        return (score: ok ? points : 0.0, isGraded: true);
+    }
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -267,6 +400,7 @@ class QuizQuestion {
         'points': points,
         'options': options,
         'correctAnswer': correctAnswer,
+        'explanation': explanation,
       };
 
   factory QuizQuestion.fromJson(Map<String, dynamic> json) => QuizQuestion(
@@ -276,6 +410,7 @@ class QuizQuestion {
         points: (json['points'] as num? ?? 1.0).toDouble(),
         options: List<String>.from(json['options'] ?? []),
         correctAnswer: json['correctAnswer'] as String? ?? '',
+        explanation: json['explanation'] as String? ?? '',
       );
 }
 
@@ -373,6 +508,14 @@ class Activity {
     this.isPublished = true,
     this.activityType = '',
   });
+
+  /// True when this activity belongs to the LAB grade sheet.
+  bool get isLabActivity {
+    final t = activityType.trim().toUpperCase();
+    if (t.startsWith('LAB:')) return true;
+    final c = categoryName.trim().toLowerCase();
+    return c == 'lab exercises' || c == 'machine problem';
+  }
 
   Activity copyWith({
     String? id,
@@ -656,6 +799,8 @@ class Course {
 
   /// When false, students see their coursework but not their computed standing.
   final bool showGradesToStudents;
+  final String versionLabel;
+  final String sourceCourseId;
 
   const Course({
     required this.id,
@@ -673,6 +818,8 @@ class Course {
     required this.gradeTemplate,
     this.isArchived = false,
     this.showGradesToStudents = true,
+    this.versionLabel = 'v1',
+    this.sourceCourseId = '',
   });
 
   Course copyWith({
@@ -691,6 +838,8 @@ class Course {
     GradeTemplate? gradeTemplate,
     bool? isArchived,
     bool? showGradesToStudents,
+    String? versionLabel,
+    String? sourceCourseId,
   }) {
     return Course(
       id: id ?? this.id,
@@ -708,6 +857,8 @@ class Course {
       gradeTemplate: gradeTemplate ?? this.gradeTemplate,
       isArchived: isArchived ?? this.isArchived,
       showGradesToStudents: showGradesToStudents ?? this.showGradesToStudents,
+      versionLabel: versionLabel ?? this.versionLabel,
+      sourceCourseId: sourceCourseId ?? this.sourceCourseId,
     );
   }
 
@@ -858,6 +1009,21 @@ const List<GradingCategory> kDefaultGradingCategories = [
   GradingCategory(name: 'Recitations', weight: 0.10, period: GradingPeriod.finalPeriod),
   GradingCategory(name: 'Assignments', weight: 0.20, period: GradingPeriod.finalPeriod),
   GradingCategory(name: 'Projects', weight: 0.00, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Attendance', weight: 0.05, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Final Exam', weight: 0.35, period: GradingPeriod.finalPeriod),
+];
+
+/// Default separate grading weights for Laboratory (LAB) grade sheets.
+const List<GradingCategory> kDefaultLabGradingCategories = [
+  GradingCategory(name: 'Lab Exercises', weight: 0.35, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Machine Problem', weight: 0.20, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Projects', weight: 0.05, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Attendance', weight: 0.05, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Prelim Exam', weight: 0.10, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Midterm Exam', weight: 0.25, period: GradingPeriod.midterm),
+  GradingCategory(name: 'Lab Exercises', weight: 0.35, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Machine Problem', weight: 0.20, period: GradingPeriod.finalPeriod),
+  GradingCategory(name: 'Projects', weight: 0.05, period: GradingPeriod.finalPeriod),
   GradingCategory(name: 'Attendance', weight: 0.05, period: GradingPeriod.finalPeriod),
   GradingCategory(name: 'Final Exam', weight: 0.35, period: GradingPeriod.finalPeriod),
 ];

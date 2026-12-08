@@ -115,6 +115,14 @@ class _AttendanceViewState extends State<AttendanceView> {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.expand,
+        children: [
+          ...previousChildren,
+          if (currentChild != null) currentChild,
+        ],
+      ),
       child: _renderActiveViewport(),
     );
   }
@@ -145,62 +153,71 @@ class _AttendanceViewState extends State<AttendanceView> {
     }
     final double classAvg = students.isNotEmpty ? classSum / students.length : 100.0;
 
+    final isMobile = MediaQuery.sizeOf(context).width < 640;
+
     return SingleChildScrollView(
       key: const ValueKey('ledger'),
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(isMobile ? 14.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Subject Hub Ledger • ${widget.state.activeSubjectCode}',
-                    style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Attendance Ledger Cockpit',
-                    style: GoogleFonts.outfit(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.state.activeSubjectCode,
+                      style: GoogleFonts.inter(fontSize: isMobile ? 12.5 : 14, color: const Color(0xFF64748B)),
                     ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() => _viewMode = 'linkage'),
-                    icon: const Icon(Icons.settings, size: 16),
-                    label: const Text('Grading & Sync Settings'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF475569),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Attendance',
+                      style: GoogleFonts.outfit(
+                        fontSize: isMobile ? 22 : 28,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: _openCreateSession,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Log Daily Attendance'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      backgroundColor: const Color(0xFF0D9488),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ],
+                ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() => _viewMode = 'linkage'),
+                      icon: const Icon(Icons.settings, size: 16),
+                      label: const Text('Grading & Sync Settings'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF475569),
+                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    ElevatedButton.icon(
+                      onPressed: _openCreateSession,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Log Daily Attendance'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        backgroundColor: const Color(0xFF0D9488),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
 

@@ -3,36 +3,146 @@ import '../models/gradebook_models.dart';
 import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
 
+const String kSuperAdminEmail = 'romarkcacho@grc.edu.ph';
+
 class AppStateController extends ChangeNotifier {
   // Global View Navigation State
   String _currentRoute = 'dashboard';
   String _currentRole = 'teacher';
+  String _activePersona = 'teacher'; // 'super_admin' | 'program_head' | 'teacher' | 'student'
+  String _authenticatedEmail = '';
 
   bool _isAuthenticated = false;
+  bool _isRefreshing = false;
   String? _currentStudentId;
   Student? _currentStudent;
+  String? _previewStudentId;
 
   String get currentRoute => _currentRoute;
   String get currentRole => _currentRole;
+  String get activePersona => _activePersona;
+  bool get isSuperAdmin =>
+      _authenticatedEmail.toLowerCase() == kSuperAdminEmail ||
+      _currentTeacher.role == 'super_admin';
+  bool get isProgramHead => _activePersona == 'program_head';
+  bool get hasProgramHeadRole => _currentTeacher.role == 'program_head';
+  bool get isReadOnlyMonitor => _activePersona == 'program_head';
   bool get isAuthenticated => _isAuthenticated;
+  bool get isRefreshing => _isRefreshing;
+  bool get isSignedInAsTeacher => _isAuthenticated && _currentStudent == null;
   String? get currentStudentId => _currentStudentId;
   Student? get currentStudent => _currentStudent;
-  
-  String get activeStudentId => _currentStudentId ?? _activeSectionId;
+
+  /// Resolves the student shown in Student View / Grade Summary: the signed-in
+  /// student, or the teacher-selected preview student (defaulting to the first
+  /// enrolled student in the active section).
+  String get activeStudentId {
+    if (_currentStudentId != null) return _currentStudentId!;
+    final sectionStudents = students;
+    if (_previewStudentId != null &&
+        sectionStudents.any((s) => s.studentId == _previewStudentId)) {
+      return _previewStudentId!;
+    }
+    return sectionStudents.isNotEmpty ? sectionStudents.first.studentId : '';
+  }
+
+  Student? get activeStudent {
+    if (_currentStudent != null) return _currentStudent;
+    final id = activeStudentId;
+    if (id.isEmpty) return null;
+    for (final s in students) {
+      if (s.studentId == id) return s;
+    }
+    return null;
+  }
+
+  void setPreviewStudent(String studentId) {
+    if (_previewStudentId == studentId) return;
+    _previewStudentId = studentId;
+    notifyListeners();
+  }
 
   void navigateTo(String route) {
     _currentRoute = route;
+    if (route == 'gradebook' && isProgramHead) {
+      final assignedIds = _teachers.expand((t) => t.courseIds).toSet();
+      if (!assignedIds.contains(_activeCourseId)) {
+        final firstAssigned = _courses.where((c) => !c.isArchived && assignedIds.contains(c.id));
+        if (firstAssigned.isNotEmpty) {
+          setActiveCourse(firstAssigned.first.id);
+          return;
+        }
+      }
+    }
     notifyListeners();
   }
 
   void setRole(String role) {
     _currentRole = role;
+    if (!isSuperAdmin) {
+      _activePersona = role;
+    }
+    notifyListeners();
+  }
+
+  /// Role switcher: Super Admin can pick any of the 4 personas; a Program Head
+  /// who also teaches can switch between 'program_head' and 'teacher'.
+  void setPersona(String persona) {
+    final allowed = isSuperAdmin ||
+        (hasProgramHeadRole && (persona == 'program_head' || persona == 'teacher'));
+    if (!allowed) return;
+    _activePersona = persona;
+    if (persona == 'student') {
+      _currentRole = 'student';
+      _currentRoute = 'student-view';
+    } else if (persona == 'program_head') {
+      _currentRole = 'teacher';
+      _currentRoute = 'faculty-monitor';
+    } else if (persona == 'super_admin') {
+      _currentRole = 'teacher';
+      _currentRoute = 'admin-accounts';
+      refreshAllData();
+    } else {
+      _currentRole = 'teacher';
+      if (_currentRoute == 'student-view' ||
+          _currentRoute == 'student-grade-summary' ||
+          _currentRoute == 'faculty-monitor' ||
+          _currentRoute == 'admin-accounts') {
+        _currentRoute = 'dashboard';
+      }
+      // Snap active course/section to one of this professor's assigned subjects.
+      final visible = courses;
+      if (visible.isNotEmpty && !visible.any((c) => c.id == _activeCourseId)) {
+        _activeCourseId = visible.first.id;
+        final secs = _sections.where((s) => s.courseId == _activeCourseId).toList();
+        _activeSectionId = secs.isNotEmpty ? secs.first.id : '';
+      } else if (visible.isEmpty) {
+        _activeCourseId = '';
+        _activeSectionId = '';
+      }
+      refreshAllData();
+    }
     notifyListeners();
   }
 
   Future<bool> handleGoogleSignIn(String email) async {
     final db = SupabaseService.instance;
-    final studentRecord = await db.getStudentByEmail(email);
+    final cleanEmail = email.trim().toLowerCase();
+    // Load sections/courses/grades now that we have an authenticated session.
+    await refreshAllData();
+
+    // Check if this Google account was pre-registered as a Teacher / Program Head.
+    final teacherRecord = await db.getTeacherByEmail(cleanEmail);
+    if (teacherRecord != null) {
+      await handleTeacherSignIn(
+        userId: teacherRecord.id,
+        email: cleanEmail,
+        displayName: teacherRecord.name,
+      );
+      return true;
+    }
+
+    final studentRecord = await db.getStudentByEmail(cleanEmail);
     
     if (studentRecord != null) {
       _currentStudent = studentRecord;
@@ -55,6 +165,53 @@ class AppStateController extends ChangeNotifier {
     return false; // Profile completion required!
   }
 
+  Future<void> handleTeacherSignIn({
+    required String userId,
+    required String email,
+    String? displayName,
+  }) async {
+    final db = SupabaseService.instance;
+    var teacher = await db.getTeacherByEmail(email);
+    if (teacher == null) {
+      final fallbackName = (displayName != null && displayName.trim().isNotEmpty)
+          ? displayName.trim()
+          : email.split('@').first;
+      teacher = Teacher(
+        id: userId,
+        name: fallbackName,
+        email: email,
+        avatarUrl: '',
+        courseIds: const [],
+      );
+      await db.upsertTeacher(teacher);
+    }
+
+    _authenticatedEmail = email;
+    _currentTeacher = teacher;
+    _currentRole = 'teacher';
+    _activePersona = isSuperAdmin
+        ? 'super_admin'
+        : (teacher.role == 'program_head' ? 'program_head' : 'teacher');
+    _currentStudent = null;
+    _currentStudentId = null;
+    _previewStudentId = null;
+    _isAuthenticated = true;
+    _currentRoute = _activePersona == 'super_admin'
+        ? 'admin-accounts'
+        : (_activePersona == 'program_head' ? 'faculty-monitor' : 'dashboard');
+
+    await refreshAllData();
+    _currentTeacher = teacher;
+
+    addAuditItem(
+      'TEACHER SIGN IN',
+      'Teacher ${teacher.name} signed in.',
+      teacher.name,
+    );
+
+    notifyListeners();
+  }
+
   Future<void> registerStudentProfile({
     required String studentId,
     required String firstName,
@@ -73,6 +230,8 @@ class AppStateController extends ChangeNotifier {
 
     final db = SupabaseService.instance;
     await db.upsertStudent(newStudent);
+    await db.upsertEnrollment(studentId, sectionId);
+    _studentSectionIds.putIfAbsent(studentId, () => {}).add(sectionId);
 
     // Sync state: Add to local array if not exists
     final idx = _students.indexWhere((s) => s.studentId == studentId);
@@ -98,26 +257,13 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void bypassAsTeacher() {
-    _isAuthenticated = true;
-    _currentRole = 'teacher';
-    _currentStudent = null;
-    _currentStudentId = null;
-    _currentRoute = 'dashboard';
-    
-    addAuditItem(
-      'TEACHER BYPASS',
-      'Teacher role selected via bypass auth command center.',
-      'Lead Teacher',
-    );
-    
-    notifyListeners();
-  }
-
   Future<void> logout() async {
     _isAuthenticated = false;
+    _authenticatedEmail = '';
+    _activePersona = 'teacher';
     _currentStudent = null;
     _currentStudentId = null;
+    _previewStudentId = null;
     _currentRoute = 'dashboard';
     _currentRole = 'teacher';
     
@@ -136,6 +282,7 @@ class AppStateController extends ChangeNotifier {
     required String schedule,
     required String inviteCode,
   }) async {
+    if (!isProgramHead && !isSuperAdmin) return;
     final newCourse = Course(
       id: id,
       subject: subject,
@@ -159,6 +306,16 @@ class AppStateController extends ChangeNotifier {
 
     _courses.add(newCourse);
     await SupabaseService.instance.upsertCourse(newCourse);
+
+    // Link new course to the creating teacher (Program Head assigns courses manually).
+    if (!isProgramHead && _currentTeacher.id.isNotEmpty && !_currentTeacher.courseIds.contains(id)) {
+      _currentTeacher = _currentTeacher.copyWith(
+        courseIds: [..._currentTeacher.courseIds, id],
+      );
+      final tIdx = _teachers.indexWhere((t) => t.id == _currentTeacher.id);
+      if (tIdx != -1) _teachers[tIdx] = _currentTeacher;
+      await SupabaseService.instance.upsertTeacher(_currentTeacher);
+    }
 
     addAuditItem(
       'COURSE CREATED',
@@ -203,6 +360,23 @@ class AppStateController extends ChangeNotifier {
 
       notifyListeners();
     }
+  }
+
+  Future<void> updateCourseSchedule(String courseId, String newSchedule) async {
+    final idx = _courses.indexWhere((c) => c.id == courseId);
+    if (idx == -1) return;
+    final old = _courses[idx];
+    final updated = old.copyWith(schedule: newSchedule.trim());
+    _courses[idx] = updated;
+    await SupabaseService.instance.upsertCourse(updated);
+    addAuditItem(
+      'SCHEDULE UPDATED',
+      'Updated schedule for "${updated.subject}" to "${updated.schedule}".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      previousValue: old.schedule,
+      newValue: updated.schedule,
+    );
+    notifyListeners();
   }
 
   Future<void> deleteCourse(String courseId) async {
@@ -348,13 +522,14 @@ class AppStateController extends ChangeNotifier {
   List<Section> get sections => List.unmodifiable(_sections);
   List<Student> get allStudents => List.unmodifiable(_students);
 
-  /// Resolves the active Course object from _activeCourseId.
+  /// Resolves the active Course object from _activeCourseId (scoped to visible courses).
   Course get activeCourse {
-    return _courses.firstWhere(
+    final visible = courses;
+    return visible.firstWhere(
       (c) => c.id == _activeCourseId,
-      orElse: () => _courses.isNotEmpty ? _courses.first : const Course(
+      orElse: () => visible.isNotEmpty ? visible.first : const Course(
         id: '',
-        subject: 'No Course',
+        subject: 'No Course Assigned',
         section: '',
         semester: '',
         schoolYear: '',
@@ -370,11 +545,12 @@ class AppStateController extends ChangeNotifier {
     );
   }
 
-  /// Resolves the active Section object from _activeSectionId.
+  /// Resolves the active Section object from _activeSectionId (scoped to active course).
   Section get activeSection {
-    return _sections.firstWhere(
+    final courseSecs = activeCourseSections;
+    return courseSecs.firstWhere(
       (s) => s.id == _activeSectionId,
-      orElse: () => _sections.isNotEmpty ? _sections.first : const Section(
+      orElse: () => courseSecs.isNotEmpty ? courseSecs.first : const Section(
         id: '',
         name: 'No Section',
         courseId: '',
@@ -392,14 +568,577 @@ class AppStateController extends ChangeNotifier {
     return sub;
   }
 
+  // Multi-subject student enrollments: studentId -> set of enrolled sectionIds.
+  final Map<String, Set<String>> _studentSectionIds = {};
+
+  bool isStudentInSection(String studentId, String sectionId) {
+    if (sectionId.isEmpty) return false;
+    if (_studentSectionIds[studentId]?.contains(sectionId) == true) return true;
+    return _students.any((s) => s.studentId == studentId && s.sectionId == sectionId);
+  }
+
+  /// All section IDs the given student is enrolled in (primary + join-code sections).
+  Set<String> enrolledSectionIdsFor(String studentId) {
+    final result = <String>{...(_studentSectionIds[studentId] ?? const {})};
+    for (final s in _students) {
+      if (s.studentId == studentId && s.sectionId.isNotEmpty) {
+        result.add(s.sectionId);
+      }
+    }
+    if (_currentStudent != null &&
+        _currentStudent!.studentId == studentId &&
+        _currentStudent!.sectionId.isNotEmpty) {
+      result.add(_currentStudent!.sectionId);
+    }
+    return result;
+  }
+
+  /// Allows a signed-in student (or previewed student) to join an additional
+  /// subject/section using its section invite code. Returns null on success or
+  /// an error message on failure.
+  Future<String?> joinSectionByCode(String rawCode) async {
+    final code = rawCode.trim().toUpperCase();
+    if (code.isEmpty) return 'Please enter a section invite code.';
+    final studentId = activeStudentId;
+    if (studentId.isEmpty) return 'No active student account found.';
+
+    final matches = _sections.where(
+      (s) => s.inviteCode.trim().toUpperCase() == code || s.id.trim().toUpperCase() == code,
+    );
+    if (matches.isEmpty) {
+      return 'Invite code "$rawCode" not found. Ask your professor for the section code.';
+    }
+    final section = matches.first;
+    final courseIdx = _courses.indexWhere((c) => c.id == section.courseId);
+    if (courseIdx != -1 && _courses[courseIdx].isArchived) {
+      return 'That subject is archived and no longer accepting enrollments.';
+    }
+    if (isStudentInSection(studentId, section.id)) {
+      _activeCourseId = section.courseId;
+      _activeSectionId = section.id;
+      await refreshAllData();
+      return null;
+    }
+
+    await SupabaseService.instance.upsertEnrollment(studentId, section.id);
+    _studentSectionIds.putIfAbsent(studentId, () => {}).add(section.id);
+    _activeCourseId = section.courseId;
+    _activeSectionId = section.id;
+
+    addAuditItem(
+      'STUDENT ENROLLED',
+      'Student $studentId joined section "${section.name}" using code "$code".',
+      activeStudent?.name ?? studentId,
+      targetStudent: activeStudent?.name ?? studentId,
+    );
+    await refreshAllData();
+    return null;
+  }
+
   // Dynamic getters filtered by the active section context
-  List<Student> get students => List.unmodifiable(_students.where((s) => s.sectionId == _activeSectionId));
+  List<Student> get students =>
+      List.unmodifiable(_students.where((s) => isStudentInSection(s.studentId, _activeSectionId)));
   List<GradingCategory> get categories => List.unmodifiable(_categories);
   List<Activity> get activities => List.unmodifiable(_activities.where((a) => a.sectionId == _activeSectionId));
   List<Activity> get allActivities => List.unmodifiable(_activities);
   List<GradeRecord> get scores => List.unmodifiable(_scores);
   List<AuditLogEntry> get auditLog => List.unmodifiable(_auditLog);
-  List<Course> get courses => List.unmodifiable(_courses);
+  final List<Teacher> _teachers = [];
+  String _currentSemester = '1st Semester';
+  String _currentSchoolYear = '2026-2027';
+
+  String get currentSemester => _currentSemester;
+  String get currentSchoolYear => _currentSchoolYear;
+  String get currentTermLabel => '$_currentSemester $_currentSchoolYear';
+
+  List<Teacher> get teachers => List.unmodifiable(_teachers);
+  List<Course> get allCourses => List.unmodifiable(_courses);
+
+  /// Recent teacher edits to lessons, quizzes, and activities — shown as
+  /// notifications to Program Head and Super Admin.
+  List<AuditLogEntry> get courseChangeNotifications {
+    const changeCats = {
+      'LESSON CREATED',
+      'LESSON UPDATED',
+      'LESSON DELETED',
+      'ACTIVITY CREATED',
+      'ACTIVITY DRAFTED',
+      'ACTIVITY UPDATED',
+      'ACTIVITY DELETED',
+    };
+    return _auditLog.where((e) => changeCats.contains(e.category)).take(10).toList();
+  }
+
+  /// Super Admin: switch the active school term and archive all active courses
+  /// while keeping their lessons, quizzes, activities, and historical grades intact.
+  Future<int> changeSchoolTerm(String semester, String schoolYear) async {
+    if (!isSuperAdmin) return 0;
+    final db = SupabaseService.instance;
+    _currentSemester = semester.trim();
+    _currentSchoolYear = schoolYear.trim();
+    await db.saveSchoolTerm(_currentSemester, _currentSchoolYear);
+
+    var archivedCount = 0;
+    for (var i = 0; i < _courses.length; i++) {
+      if (!_courses[i].isArchived) {
+        final archived = _courses[i].copyWith(isArchived: true);
+        _courses[i] = archived;
+        await db.upsertCourse(archived);
+        archivedCount++;
+      }
+    }
+
+    addAuditItem(
+      'SCHOOL TERM CHANGED',
+      'Switched active school term to "$currentTermLabel" and archived $archivedCount active course(s).',
+      _currentTeacher.name,
+      newValue: currentTermLabel,
+    );
+    notifyListeners();
+    return archivedCount;
+  }
+
+  /// Bumps a course's minor version (v1 -> v1.1 -> v1.2) when a teacher modifies
+  /// its lessons, activities, or quizzes so Program Head can track revisions.
+  void _bumpCourseMinorVersion(String courseId) {
+    if (courseId.isEmpty) return;
+    final idx = _courses.indexWhere((c) => c.id == courseId);
+    if (idx == -1) return;
+    final current = _courses[idx];
+    final label = current.versionLabel.trim();
+    String nextLabel;
+    final match = RegExp(r'^v(\d+)(?:\.(\d+))?$').firstMatch(label);
+    if (match != null) {
+      final major = int.parse(match.group(1)!);
+      final minor = int.tryParse(match.group(2) ?? '0') ?? 0;
+      nextLabel = 'v$major.${minor + 1}';
+    } else {
+      nextLabel = '${label.isEmpty ? 'v1' : label}.1';
+    }
+    final updated = current.copyWith(versionLabel: nextLabel);
+    _courses[idx] = updated;
+    SupabaseService.instance.upsertCourse(updated);
+  }
+
+  /// Names of professor(s) who own/authored [courseId], for version selection.
+  String courseAuthorLabel(String courseId) {
+    final owners = _teachers.where((t) => t.courseIds.contains(courseId)).map((t) => t.name).toList();
+    return owners.isEmpty ? 'Unassigned' : owners.join(', ');
+  }
+
+  /// Program Head / Super Admin: post a chosen course version for the current
+  /// school term (cloning its lessons, activities, and quizzes into a fresh active
+  /// course without copying old students' grades) and assign it to the professor.
+  Future<({Course? course, String? error})> postCourseVersionForTeacher({
+    required String teacherId,
+    required String sourceCourseId,
+    String? scheduleOverride,
+    String? sectionNameOverride,
+    bool forceClone = false,
+    bool allowSameSchedule = false,
+  }) async {
+    if (!isSuperAdmin && !isProgramHead) return (course: null, error: 'Not authorized.');
+    final db = SupabaseService.instance;
+    final srcIdx = _courses.indexWhere((c) => c.id == sourceCourseId);
+    final tIdx = _teachers.indexWhere((t) => t.id == teacherId);
+    if (srcIdx == -1 || tIdx == -1) return (course: null, error: 'Course or teacher not found.');
+
+    final source = _courses[srcIdx];
+    final teacher = _teachers[tIdx];
+    final targetSchedule = (scheduleOverride != null && scheduleOverride.trim().isNotEmpty)
+        ? scheduleOverride.trim()
+        : source.schedule;
+
+    // Prevent two professors from being assigned the same subject + class time in the same term
+    // unless deploying separate section copies from a shared template.
+    if (!allowSameSchedule) {
+      final checkCandidate = source.copyWith(
+        id: (forceClone || (scheduleOverride != null && scheduleOverride.trim().isNotEmpty))
+            ? ''
+            : source.id,
+        schedule: targetSchedule,
+        semester: _currentSemester,
+        schoolYear: _currentSchoolYear,
+        isArchived: false,
+      );
+      final conflict = findAssignmentConflict(teacherId, checkCandidate);
+      if (conflict != null) {
+        return (
+          course: null,
+          error: 'Conflict: ${source.subject} ($targetSchedule) is already assigned to ${conflict.name}.',
+        );
+      }
+    }
+
+    // If the chosen course is already active for the current term with no new schedule, assign directly.
+    if (!forceClone &&
+        !source.isArchived &&
+        source.semester == _currentSemester &&
+        source.schoolYear == _currentSchoolYear &&
+        targetSchedule == source.schedule) {
+      if (!teacher.courseIds.contains(source.id)) {
+        final err = await setTeacherCourses(teacherId, [...teacher.courseIds, source.id]);
+        if (err != null) return (course: null, error: err);
+      }
+      return (course: source, error: null);
+    }
+
+    // Compute next major version for this subject (v2, v3, ...).
+    final sameSubject = _courses
+        .where((c) => c.subject.toLowerCase() == source.subject.toLowerCase())
+        .toList();
+    var maxMajor = 1;
+    for (final c in sameSubject) {
+      final m = RegExp(r'^v(\d+)').firstMatch(c.versionLabel);
+      if (m != null) {
+        final v = int.parse(m.group(1)!);
+        if (v > maxMajor) maxMajor = v;
+      }
+    }
+    final nextVersion = 'v${maxMajor + 1}';
+    final ts = DateTime.now().millisecondsSinceEpoch % 100000;
+    final baseId = source.id.split('_v').first;
+    final newCourseId = '${baseId}_${nextVersion}_$ts';
+
+    final customSection = sectionNameOverride?.trim() ?? '';
+    final clonedCourse = source.copyWith(
+      id: newCourseId,
+      section: customSection.isNotEmpty ? customSection : source.section,
+      semester: _currentSemester,
+      schoolYear: _currentSchoolYear,
+      schedule: targetSchedule,
+      inviteCode: '${baseId.toUpperCase()}-${nextVersion.toUpperCase()}-$ts',
+      enrolledStudentIds: const [],
+      isArchived: false,
+      versionLabel: nextVersion,
+      sourceCourseId: source.id,
+    );
+    await db.upsertCourse(clonedCourse);
+    _courses.add(clonedCourse);
+
+    // Clone sections (or use custom section name when deploying a template to a teacher).
+    final sourceSections = _sections.where((s) => s.courseId == source.id).toList();
+    final Map<String, String> sectionIdMap = {};
+    if (customSection.isNotEmpty || sourceSections.isEmpty) {
+      final secName = customSection.isNotEmpty ? customSection : 'Section 1';
+      final cleanSec = secName.replaceAll(' ', '');
+      final newSec = Section(
+        id: '$newCourseId-$cleanSec',
+        name: secName,
+        courseId: newCourseId,
+        inviteCode: '${baseId.toUpperCase()}-$cleanSec-$ts',
+      );
+      await db.upsertSection(newSec);
+      _sections.add(newSec);
+      for (final oldSec in sourceSections) {
+        sectionIdMap[oldSec.id] = newSec.id;
+      }
+    } else {
+      for (final oldSec in sourceSections) {
+        final newSecId = '$newCourseId-${oldSec.name.replaceAll(' ', '')}';
+        final newSec = Section(
+          id: newSecId,
+          name: oldSec.name,
+          courseId: newCourseId,
+          inviteCode: '${baseId.toUpperCase()}-${oldSec.name}-$ts',
+        );
+        await db.upsertSection(newSec);
+        _sections.add(newSec);
+        sectionIdMap[oldSec.id] = newSecId;
+      }
+    }
+    final fallbackNewSecId = _sections.firstWhere((s) => s.courseId == newCourseId).id;
+
+    // Clone activities & quizzes from source sections (without student grades).
+    final Map<String, String> activityIdMap = {};
+    for (final oldSec in sourceSections) {
+      final oldActivities = await db.getActivities(sectionId: oldSec.id);
+      final targetSecId = sectionIdMap[oldSec.id] ?? fallbackNewSecId;
+      for (var i = 0; i < oldActivities.length; i++) {
+        final act = oldActivities[i];
+        // Skip auto-generated attendance summary activities from the previous term.
+        if (act.id.startsWith('att_')) continue;
+        final newActId = '${act.id}_${nextVersion}_$ts';
+        final clonedAct = act.copyWith(id: newActId, sectionId: targetSecId);
+        await db.upsertActivity(clonedAct);
+        activityIdMap[act.id] = newActId;
+      }
+    }
+
+    // Clone lessons from the source course.
+    final sourceLessons = _lessons.where((l) => l.courseId == source.id).toList();
+    for (final lesson in sourceLessons) {
+      final newLesson = Lesson(
+        id: '${lesson.id}_${nextVersion}_$ts',
+        title: lesson.title,
+        description: lesson.description,
+        duration: lesson.duration,
+        resources: List<String>.from(lesson.resources),
+        isCompleted: false,
+        learningObjectives: lesson.learningObjectives,
+        discussionPrompt: lesson.discussionPrompt,
+        relatedActivityId: lesson.relatedActivityId.isNotEmpty
+            ? (activityIdMap[lesson.relatedActivityId] ?? lesson.relatedActivityId)
+            : '',
+        sectionId: sectionIdMap[lesson.sectionId] ?? fallbackNewSecId,
+        courseId: newCourseId,
+      );
+      await db.upsertLesson(newLesson);
+    }
+
+    // Assign the newly posted version to the professor.
+    await setTeacherCourses(
+      teacherId,
+      [...teacher.courseIds, newCourseId],
+      allowSameSchedule: allowSameSchedule,
+    );
+    addAuditItem(
+      'COURSE VERSION POSTED',
+      'Posted "${source.subject}" ($nextVersion from ${source.versionLabel} · ${source.semester} ${source.schoolYear}) for $currentTermLabel and assigned to ${teacher.name}.',
+      _currentTeacher.name,
+      previousValue: '${source.versionLabel} (${source.semester} ${source.schoolYear})',
+      newValue: '$nextVersion ($currentTermLabel)',
+    );
+    await refreshAllData();
+    return (course: clonedCourse, error: null);
+  }
+
+  /// Program Head / Super Admin: deploy a course template (lessons, activities,
+  /// quizzes) to 1 or more teachers at once, creating a separate copy per teacher.
+  Future<({int deployed, List<String> errors})> deployCourseTemplateToTeachers({
+    required String sourceCourseId,
+    required List<({String teacherId, String sectionName, String schedule})> assignments,
+  }) async {
+    var deployed = 0;
+    final errors = <String>[];
+    for (final a in assignments) {
+      final res = await postCourseVersionForTeacher(
+        teacherId: a.teacherId,
+        sourceCourseId: sourceCourseId,
+        scheduleOverride: a.schedule,
+        sectionNameOverride: a.sectionName,
+        forceClone: true,
+        allowSameSchedule: true,
+      );
+      if (res.error != null) {
+        errors.add(res.error!);
+      } else {
+        deployed++;
+      }
+    }
+    return (deployed: deployed, errors: errors);
+  }
+  List<Course> get courses {
+    if (_activePersona == 'teacher' && _currentTeacher.id.isNotEmpty) {
+      return List.unmodifiable(
+        _courses.where((c) => _currentTeacher.courseIds.contains(c.id)),
+      );
+    }
+    if (_currentRole == 'student' && activeStudentId.isNotEmpty) {
+      final secIds = enrolledSectionIdsFor(activeStudentId);
+      final courseIds = _sections
+          .where((s) => secIds.contains(s.id))
+          .map((s) => s.courseId)
+          .toSet();
+      if (courseIds.isNotEmpty) {
+        return List.unmodifiable(_courses.where((c) => courseIds.contains(c.id)));
+      }
+    }
+    return List.unmodifiable(_courses);
+  }
+
+  /// Program Head / Super Admin: pre-register a professor by their Google / GRC email
+  /// so they automatically land in Teacher (or Program Head) view on Google Sign-In.
+  Future<String?> addTeacherAccount({
+    required String name,
+    required String email,
+    String role = 'teacher',
+  }) async {
+    if (!isSuperAdmin && !isProgramHead) return 'Not authorized.';
+    final cleanName = name.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty || !cleanEmail.contains('@')) {
+      return 'Enter a valid full name and email address.';
+    }
+    if (_teachers.any((t) => t.email.toLowerCase() == cleanEmail)) {
+      return 'A teacher with $cleanEmail already exists.';
+    }
+    final safeRole = (role == 'program_head' && isSuperAdmin) ? 'program_head' : 'teacher';
+    final teacher = Teacher(
+      id: 't_${DateTime.now().millisecondsSinceEpoch}',
+      name: cleanName,
+      email: cleanEmail,
+      avatarUrl: '',
+      courseIds: const [],
+      role: safeRole,
+    );
+    await SupabaseService.instance.upsertTeacher(teacher);
+    _teachers.add(teacher);
+    addAuditItem(
+      'TEACHER ADDED',
+      'Added professor account "$cleanName" ($cleanEmail) with role $safeRole.',
+      _currentTeacher.name,
+      newValue: '$cleanEmail ($safeRole)',
+    );
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> updateTeacherRole(String teacherId, String newRole) async {
+    if (!isSuperAdmin) return;
+    final idx = _teachers.indexWhere((t) => t.id == teacherId);
+    if (idx == -1) return;
+    final updated = _teachers[idx].copyWith(role: newRole);
+    _teachers[idx] = updated;
+    if (_currentTeacher.id == teacherId) {
+      _currentTeacher = updated;
+    }
+    await SupabaseService.instance.upsertTeacher(updated);
+    addAuditItem(
+      'ROLE UPDATED',
+      'Changed ${updated.name} role to "$newRole".',
+      _currentTeacher.name,
+      newValue: newRole,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteTeacherAccount(String teacherId) async {
+    if (!isSuperAdmin) return;
+    final idx = _teachers.indexWhere((t) => t.id == teacherId);
+    if (idx == -1) return;
+    final target = _teachers[idx];
+    if (target.email.toLowerCase() == kSuperAdminEmail) return;
+    _teachers.removeAt(idx);
+    await SupabaseService.instance.deleteTeacher(teacherId);
+    addAuditItem(
+      'FACULTY REMOVED',
+      'Removed faculty account ${target.name} (${target.email}).',
+      _currentTeacher.name,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteStudentAccount(String studentId) async {
+    if (!isSuperAdmin) return;
+    final idx = _students.indexWhere((s) => s.studentId == studentId);
+    if (idx == -1) return;
+    final target = _students[idx];
+    _students.removeAt(idx);
+    _scores.removeWhere((sc) => sc.studentId == studentId);
+    await SupabaseService.instance.deleteStudent(studentId);
+    addAuditItem(
+      'STUDENT REMOVED',
+      'Removed student account ${target.name} (${target.studentId}).',
+      _currentTeacher.name,
+    );
+    notifyListeners();
+  }
+
+  Future<void> moveStudentToSection(String studentId, String newSectionId) async {
+    if (!isSuperAdmin) return;
+    final idx = _students.indexWhere((s) => s.studentId == studentId);
+    if (idx == -1) return;
+    final old = _students[idx];
+    if (old.sectionId == newSectionId) return;
+    final updated = Student(
+      studentId: old.studentId,
+      name: old.name,
+      email: old.email,
+      inviteCodeUsed: old.inviteCodeUsed,
+      sectionId: newSectionId,
+      firstName: old.firstName,
+      lastName: old.lastName,
+    );
+    _students[idx] = updated;
+    await SupabaseService.instance.upsertStudent(updated);
+    addAuditItem(
+      'STUDENT MOVED',
+      'Moved student ${old.name} (${old.studentId}) to section $newSectionId.',
+      _currentTeacher.name,
+      previousValue: old.sectionId,
+      newValue: newSectionId,
+    );
+    notifyListeners();
+  }
+
+  static String _norm(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Pure conflict check: true when [a] and [b] are the same active course or
+  /// share the same subject, class schedule, and term.
+  static bool coursesConflict(Course a, Course b) {
+    if (a.isArchived || b.isArchived) return false;
+    if (a.id == b.id) return true;
+    return _norm(a.subject) == _norm(b.subject) &&
+        _norm(a.schedule) == _norm(b.schedule) &&
+        _norm(a.semester) == _norm(b.semester) &&
+        _norm(a.schoolYear) == _norm(b.schoolYear);
+  }
+
+  /// Returns the other professor who already holds [candidate] (or an active
+  /// course with the same subject and class time in the same term), or null.
+  Teacher? findAssignmentConflict(String teacherId, Course candidate) {
+    final effectiveCandidate = candidate.isArchived
+        ? candidate.copyWith(
+            id: '',
+            isArchived: false,
+            semester: _currentSemester,
+            schoolYear: _currentSchoolYear,
+          )
+        : candidate;
+
+    for (final other in _teachers) {
+      if (other.id == teacherId) continue;
+      for (final cid in other.courseIds) {
+        final idx = _courses.indexWhere((c) => c.id == cid);
+        if (idx == -1) continue;
+        if (coursesConflict(effectiveCandidate, _courses[idx])) {
+          return other;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Returns an error message if any requested course conflicts with another
+  /// professor's active subject/schedule, or null when saved cleanly.
+  Future<String?> setTeacherCourses(
+    String teacherId,
+    List<String> courseIds, {
+    bool allowSameSchedule = false,
+  }) async {
+    if (!isSuperAdmin && !isProgramHead) return 'Not authorized.';
+    final idx = _teachers.indexWhere((t) => t.id == teacherId);
+    if (idx == -1) return 'Teacher not found.';
+    final uniqueIds = courseIds.toSet().toList();
+
+    if (!allowSameSchedule) {
+      for (final cid in uniqueIds) {
+        final cIdx = _courses.indexWhere((c) => c.id == cid);
+        if (cIdx == -1) continue;
+        final course = _courses[cIdx];
+        final conflict = findAssignmentConflict(teacherId, course);
+        if (conflict != null) {
+          return 'Conflict: ${course.subject} (${course.schedule}) is already assigned to ${conflict.name}.';
+        }
+      }
+    }
+
+    final updated = _teachers[idx].copyWith(courseIds: uniqueIds);
+    _teachers[idx] = updated;
+    if (_currentTeacher.id == teacherId) {
+      _currentTeacher = updated;
+    }
+    await SupabaseService.instance.upsertTeacher(updated);
+    addAuditItem(
+      'SUBJECTS ASSIGNED',
+      'Updated assigned subjects for ${updated.name} (${uniqueIds.length} subject(s)).',
+      _currentTeacher.name,
+      newValue: uniqueIds.join(', '),
+    );
+    notifyListeners();
+    return null;
+  }
   List<AttendanceSession> get attendanceSessions => List.unmodifiable(_attendanceSessions.where((s) => s.sectionId == _activeSectionId));
   List<Lesson> get lessons => List.unmodifiable(_lessons.where((l) => l.sectionId == _activeSectionId));
   List<Lesson> get allLessons => List.unmodifiable(_lessons);
@@ -489,10 +1228,13 @@ class AppStateController extends ChangeNotifier {
     await db.initialize();
 
     if (db.isConfigured) {
-      try {
-        await refreshAllData();
-      } catch (e) {
-        debugPrint('Error syncing with Supabase: $e');
+      // Authenticated-only RLS blocks anon queries; load once a session exists.
+      if (db.currentUser != null) {
+        try {
+          await refreshAllData();
+        } catch (e) {
+          debugPrint('Error syncing with Supabase: $e');
+        }
       }
     } else {
       debugPrint(
@@ -508,43 +1250,186 @@ class AppStateController extends ChangeNotifier {
   Future<void> refreshAllData() async {
     final db = SupabaseService.instance;
     if (!db.isConfigured) return;
+    _isRefreshing = true;
+    notifyListeners();
     try {
-      final dbTeachers = await db.getTeachers();
-      final dbCourses = await db.getCourses();
-      final dbSections = await db.getSections();
-      final dbStudents = await db.getStudents();
-      final dbCategories = await db.getGradingCategories();
-      final dbActivities = await db.getActivities();
-      final dbScores = await db.getGradeRecords();
-      final dbAttendance = await db.getAttendanceSessions();
-      final dbAudit = await db.getAuditLogs();
-      final dbLessons = await db.getLessons();
-      final dbAnnouncements = await db.getAnnouncements();
-      final dbReplies = await db.getDiscussionReplies();
-      final dbRules = await db.getEquivalentGradeRules();
-      final dbSettings = await db.getGradingSettings();
+      // Pass 1: resolve auth role + small shared metadata in parallel.
+      final sUser = db.currentUser;
+      final userEmail = sUser?.email;
 
+      final metaFuture = Future.wait([
+        db.getTeachers(),
+        db.getCourses(),
+        db.getSections(),
+        db.getGradingCategories(),
+        db.getEquivalentGradeRules(),
+        db.getGradingSettings(),
+        db.getSchoolTerm(),
+        db.getLabGradingCategories(),
+        db.getCourseTemplates(),
+        if (userEmail != null) db.getTeacherByEmail(userEmail) else Future.value(null),
+        if (userEmail != null) db.getStudentByEmail(userEmail) else Future.value(null),
+      ]);
+      final meta = await metaFuture;
+
+      final dbTeachers = meta[0] as List<Teacher>;
+      final dbCourses = meta[1] as List<Course>;
+      final dbSections = meta[2] as List<Section>;
+      final dbCategories = meta[3] as List<GradingCategory>;
+      final dbRules = meta[4] as List<EquivalentGradeRule>;
+      final dbSettings = meta[5] as GradingSettings?;
+      final dbTerm = meta[6] as ({String semester, String schoolYear});
+      final dbLabCategories = meta[7] as List<GradingCategory>;
+      final dbCourseTemplates = meta[8] as Map<String, List<GradingCategory>>;
+      final authTeacher = meta[9] as Teacher?;
+      final authStudent = meta[10] as Student?;
+      if (dbLabCategories.isNotEmpty) {
+        _labCategories
+          ..clear()
+          ..addAll(dbLabCategories);
+      }
+      _courseTemplates
+        ..clear()
+        ..addAll(dbCourseTemplates);
+
+      _currentSemester = dbTerm.semester;
+      _currentSchoolYear = dbTerm.schoolYear;
+
+      _teachers
+        ..clear()
+        ..addAll(dbTeachers);
       if (dbTeachers.isNotEmpty) {
-        _currentTeacher = dbTeachers.first;
+        _currentTeacher = authTeacher ?? dbTeachers.first;
       }
-      if (dbCourses.isNotEmpty) {
-        _courses.clear();
-        _courses.addAll(dbCourses);
-      }
-      if (dbSections.isNotEmpty) {
-        _sections.clear();
-        _sections.addAll(dbSections);
-      }
-      if (dbStudents.isNotEmpty) {
-        _students.clear();
-        _students.addAll(dbStudents);
-      }
-      // These collections mirror the database exactly. Replacing them only when
-      // the fetch came back non-empty meant a record deleted from another device
-      // (or the last row of a table) never disappeared locally.
+      _courses
+        ..clear()
+        ..addAll(dbCourses);
+      _sections
+        ..clear()
+        ..addAll(dbSections);
       _categories
         ..clear()
         ..addAll(dbCategories);
+      _equivalentRules
+        ..clear()
+        ..addAll(dbRules);
+
+      if (dbSettings != null) {
+        _gradingSettings = dbSettings;
+        GradeCalculationService.settings = dbSettings;
+      }
+
+      // Restore persistent session before scoping Pass 2 queries.
+      if (userEmail != null) {
+        _authenticatedEmail = userEmail;
+      }
+      final isSuperAdminUser =
+          userEmail != null && userEmail.toLowerCase() == kSuperAdminEmail;
+
+      if (authTeacher != null || isSuperAdminUser) {
+        if (authTeacher != null) {
+          _currentTeacher = authTeacher;
+        }
+        _currentStudent = null;
+        _currentStudentId = null;
+        final wasAuth = _isAuthenticated;
+        _isAuthenticated = true;
+        if (!wasAuth) {
+          _activePersona = isSuperAdminUser
+              ? 'super_admin'
+              : (authTeacher?.role == 'program_head' ? 'program_head' : 'teacher');
+          _currentRole = 'teacher';
+          if (_activePersona == 'super_admin') {
+            _currentRoute = 'admin-accounts';
+          } else if (_activePersona == 'program_head') {
+            _currentRoute = 'faculty-monitor';
+          }
+        }
+      } else if (authStudent != null) {
+        _currentStudent = authStudent;
+        _currentStudentId = authStudent.studentId;
+        if (_activeSectionId.isEmpty) {
+          _activeSectionId = authStudent.sectionId;
+        }
+        _currentRole = 'student';
+        _activePersona = 'student';
+        _isAuthenticated = true;
+        if (_currentRoute == 'dashboard') {
+          _currentRoute = 'student-view';
+        }
+      }
+
+      if (_categories.isEmpty && isSignedInAsTeacher) {
+        await _seedDefaultCategories();
+      }
+
+      // Resolve active course and section to valid values within this user's visible courses.
+      final visibleCourses = courses;
+      if (_sections.isNotEmpty && _activeSectionId.isNotEmpty) {
+        final match = _sections.where((s) => s.id == _activeSectionId);
+        if (match.isNotEmpty && visibleCourses.any((c) => c.id == match.first.courseId)) {
+          _activeCourseId = match.first.courseId;
+        }
+      }
+      if (visibleCourses.isNotEmpty) {
+        if (!visibleCourses.any((c) => c.id == _activeCourseId)) {
+          _activeCourseId = visibleCourses.first.id;
+        }
+      } else {
+        _activeCourseId = '';
+        _activeSectionId = '';
+      }
+      if (_sections.isNotEmpty && _activeCourseId.isNotEmpty) {
+        final courseSections = _sections.where((s) => s.courseId == _activeCourseId).toList();
+        if (!courseSections.any((s) => s.id == _activeSectionId)) {
+          _activeSectionId = courseSections.isNotEmpty ? courseSections.first.id : '';
+        }
+      } else {
+        _activeSectionId = '';
+      }
+
+      // Pass 2: fetch section/student-scoped records in parallel (avoids 1,000-row cap).
+      // Super Admin in system-admin persona loads all students across sections for account management.
+      final scopedStudentId = authStudent?.studentId;
+      final scopedSectionId = _activeSectionId.isNotEmpty ? _activeSectionId : null;
+      final studentFilterSection = _activePersona == 'super_admin' ? null : scopedSectionId;
+
+      final scoped = await Future.wait([
+        db.getStudents(sectionId: studentFilterSection),
+        db.getActivities(sectionId: scopedSectionId),
+        db.getAttendanceSessions(sectionId: scopedSectionId, studentId: scopedStudentId),
+        db.getLessons(),
+        db.getAnnouncements(),
+        db.getDiscussionReplies(),
+        if (authStudent == null) db.getAuditLogs(limit: 200) else Future.value(<AuditLogEntry>[]),
+        db.getEnrollments(
+          studentId: scopedStudentId,
+          sectionId: scopedStudentId == null ? scopedSectionId : null,
+        ),
+      ]);
+
+      final dbStudents = scoped[0] as List<Student>;
+      final dbActivities = scoped[1] as List<Activity>;
+      final dbAttendance = scoped[2] as List<AttendanceSession>;
+      final dbLessons = scoped[3] as List<Lesson>;
+      final dbAnnouncements = scoped[4] as List<Announcement>;
+      final dbReplies = scoped[5] as List<DiscussionReply>;
+      final dbAudit = scoped[6] as List<AuditLogEntry>;
+      final dbEnrollments = scoped[7] as List<({String studentId, String sectionId})>;
+
+      for (final e in dbEnrollments) {
+        _studentSectionIds.putIfAbsent(e.studentId, () => {}).add(e.sectionId);
+      }
+
+      // Pass 3: fetch only grade_records for this student or the active section's activities.
+      final dbScores = await db.getGradeRecords(
+        studentId: scopedStudentId,
+        activityIds: scopedStudentId == null ? dbActivities.map((a) => a.id).toList() : null,
+      );
+
+      _students
+        ..clear()
+        ..addAll(dbStudents);
       _activities
         ..clear()
         ..addAll(dbActivities);
@@ -554,9 +1439,6 @@ class AppStateController extends ChangeNotifier {
       _attendanceSessions
         ..clear()
         ..addAll(dbAttendance);
-      _auditLog
-        ..clear()
-        ..addAll(dbAudit);
       _lessons
         ..clear()
         ..addAll(dbLessons);
@@ -566,63 +1448,17 @@ class AppStateController extends ChangeNotifier {
       _discussionReplies
         ..clear()
         ..addAll(dbReplies);
-      _equivalentRules
+      _auditLog
         ..clear()
-        ..addAll(dbRules);
+        ..addAll(dbAudit);
 
-      // Applied globally so every screen transmutes grades the same way.
-      if (dbSettings != null) {
-        _gradingSettings = dbSettings;
-        GradeCalculationService.settings = dbSettings;
-      }
-
-      // A brand-new installation has no grading template rows at all, which used
-      // to make every weight edit a silent no-op. Seed the standard template once.
-      if (_categories.isEmpty) {
-        await _seedDefaultCategories();
-      }
-
-      // Resolve active course and section to valid loaded values
-      // (handles cold start where _activeCourseId and _activeSectionId were '' placeholders)
-      if (_courses.isNotEmpty) {
-        final courseExists = _courses.any((c) => c.id == _activeCourseId);
-        if (!courseExists) {
-          _activeCourseId = _courses.first.id;
-        }
-      } else {
-        _activeCourseId = '';
-        _activeSectionId = '';
-      }
-
-      if (_sections.isNotEmpty && _activeCourseId.isNotEmpty) {
-        final sectionExists = _sections.any((s) => s.id == _activeSectionId);
-        if (!sectionExists) {
-          final courseSections = _sections.where((s) => s.courseId == _activeCourseId).toList();
-          _activeSectionId = courseSections.isNotEmpty ? courseSections.first.id : '';
-        }
-      } else if (_activeCourseId.isEmpty) {
-        _activeSectionId = '';
-      }
-
-      // Handle active persistent Google Auth Session
-      final sUser = db.currentUser;
-      if (sUser != null && sUser.email != null) {
-        final email = sUser.email!;
-        final student = await db.getStudentByEmail(email);
-        if (student != null) {
-          _currentStudent = student;
-          _currentStudentId = student.studentId;
-          _activeSectionId = student.sectionId;
-          _currentRole = 'student';
-          _isAuthenticated = true;
-          _currentRoute = 'student-view';
-          debugPrint('Restored persistent Google Sign-In student session: ${student.name}');
-        }
-      }
       notifyListeners();
       debugPrint('Successfully refreshed GradeCraft datasets from Supabase!');
     } catch (e) {
       debugPrint('Error refreshing database data: $e');
+    } finally {
+      _isRefreshing = false;
+      notifyListeners();
     }
   }
 
@@ -655,10 +1491,16 @@ class AppStateController extends ChangeNotifier {
     if (_courses.any((c) => c.id == courseId) && courseId != _activeCourseId) {
       _activeCourseId = courseId;
 
-      // Auto-select the first section of the new course
+      // Auto-select the student's enrolled section in the new course (or first section for staff).
       final courseSections = _sections.where((s) => s.courseId == courseId).toList();
       if (courseSections.isNotEmpty) {
-        _activeSectionId = courseSections.first.id;
+        if (_currentRole == 'student' && activeStudentId.isNotEmpty) {
+          final enrolled = enrolledSectionIdsFor(activeStudentId);
+          final match = courseSections.where((s) => enrolled.contains(s.id));
+          _activeSectionId = match.isNotEmpty ? match.first.id : courseSections.first.id;
+        } else {
+          _activeSectionId = courseSections.first.id;
+        }
       }
 
       addAuditItem(
@@ -700,17 +1542,17 @@ class AppStateController extends ChangeNotifier {
     _activities.add(sectionedActivity);
     SupabaseService.instance.upsertActivity(sectionedActivity);
 
-    // Automatically assign 0.0 defaults for all students in the target section for this new activity
+    // Batch-insert 0.0 defaults for all students in the target section (1 HTTP call).
     final targetStudents = _students.where((s) => s.sectionId == finalSectionId).toList();
-    for (var stud in targetStudents) {
-      final gr = GradeRecord(
-        studentId: stud.studentId,
-        activityId: sectionedActivity.id,
-        rawScore: 0.0,
-      );
-      _scores.add(gr);
-      SupabaseService.instance.upsertGradeRecord(gr);
-    }
+    final defaultRecords = targetStudents
+        .map((stud) => GradeRecord(
+              studentId: stud.studentId,
+              activityId: sectionedActivity.id,
+              rawScore: 0.0,
+            ))
+        .toList();
+    _scores.addAll(defaultRecords);
+    SupabaseService.instance.upsertGradeRecords(defaultRecords);
 
     addAuditItem(
       sectionedActivity.isPublished ? 'ACTIVITY CREATED' : 'ACTIVITY DRAFTED',
@@ -721,14 +1563,25 @@ class AppStateController extends ChangeNotifier {
       sourceId: sectionedActivity.id,
       sourceLabel: activity.title,
     );
+    _bumpCourseMinorVersion(_activeCourseId);
 
     notifyListeners();
   }
 
   Future<void> deleteActivity(String activityId) async {
+    final removed = _activities.where((a) => a.id == activityId).toList();
     _activities.removeWhere((a) => a.id == activityId);
     _scores.removeWhere((sc) => sc.activityId == activityId);
     await SupabaseService.instance.deleteActivity(activityId);
+    if (removed.isNotEmpty) {
+      addAuditItem(
+        'ACTIVITY DELETED',
+        'Deleted activity "${removed.first.title}" from ${activeCourse.subject}.',
+        _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+        sourceLabel: removed.first.title,
+      );
+      _bumpCourseMinorVersion(_activeCourseId);
+    }
     notifyListeners();
   }
 
@@ -740,6 +1593,14 @@ class AppStateController extends ChangeNotifier {
       _activities.add(activity);
     }
     await SupabaseService.instance.upsertActivity(activity);
+    addAuditItem(
+      'ACTIVITY UPDATED',
+      'Updated activity "${activity.title}" in ${activeCourse.subject}.',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      sourceId: activity.id,
+      sourceLabel: activity.title,
+    );
+    _bumpCourseMinorVersion(_activeCourseId);
     notifyListeners();
   }
 
@@ -1187,6 +2048,73 @@ class AppStateController extends ChangeNotifier {
         .toList();
   }
 
+  // --- SEPARATE LAB GRADE SHEET TEMPLATE ---
+
+  final List<GradingCategory> _labCategories = List<GradingCategory>.from(kDefaultLabGradingCategories);
+
+  List<GradingCategory> get labCategories => List.unmodifiable(_labCategories);
+
+  List<GradingCategory> labCategoriesForPeriod(GradingPeriod period) {
+    final target = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;
+    return _labCategories
+        .where((c) => (c.period == GradingPeriod.prelim ? GradingPeriod.midterm : c.period) == target)
+        .toList();
+  }
+
+  void saveLabGradingTemplate(List<GradingCategory> updated) {
+    _labCategories
+      ..clear()
+      ..addAll(updated);
+    SupabaseService.instance.saveLabGradingCategories(updated);
+    addAuditItem(
+      'LAB TEMPLATE UPDATED',
+      'Updated LAB grading weights across Midterm and Final periods.',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+    );
+    notifyListeners();
+  }
+
+  // --- PER-SUBJECT LEC/LAB GRADING OVERRIDES ---
+
+  final Map<String, List<GradingCategory>> _courseTemplates = {};
+
+  static String _subjectTemplateKey(String subject, {required bool isLab}) =>
+      '${subject.trim().toLowerCase()}|${isLab ? 'lab' : 'lec'}';
+
+  List<GradingCategory> templateForSubject(String subject, {required bool isLab}) {
+    final custom = _courseTemplates[_subjectTemplateKey(subject, isLab: isLab)];
+    if (custom != null && custom.isNotEmpty) return List.unmodifiable(custom);
+    return isLab ? labCategories : categories;
+  }
+
+  List<GradingCategory> categoriesForCourse(
+    String subject,
+    GradingPeriod period, {
+    bool isLab = false,
+  }) {
+    final target = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;
+    final list = templateForSubject(subject, isLab: isLab);
+    return list
+        .where((c) => (c.period == GradingPeriod.prelim ? GradingPeriod.midterm : c.period) == target)
+        .toList();
+  }
+
+  void saveSubjectGradingTemplate(
+    String subject,
+    List<GradingCategory> updated, {
+    required bool isLab,
+  }) {
+    _courseTemplates[_subjectTemplateKey(subject, isLab: isLab)] =
+        List<GradingCategory>.from(updated);
+    SupabaseService.instance.saveCourseTemplates(_courseTemplates);
+    addAuditItem(
+      isLab ? 'SUBJECT LAB TEMPLATE UPDATED' : 'SUBJECT LEC TEMPLATE UPDATED',
+      'Updated ${isLab ? 'LAB' : 'LEC'} grading weights for "$subject".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+    );
+    notifyListeners();
+  }
+
   // --- GRADING TEMPLATE: TRANSMUTATION TABLE ---
 
   List<EquivalentGradeRule> get equivalentRules =>
@@ -1396,6 +2324,7 @@ class AppStateController extends ChangeNotifier {
       'Created lesson "${lesson.title}" for section ${lesson.sectionId}.',
       _currentRole == 'teacher' ? _currentTeacher.name : 'System',
     );
+    _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
     notifyListeners();
   }
 
@@ -1410,6 +2339,7 @@ class AppStateController extends ChangeNotifier {
         'Updated lesson "${lesson.title}" metadata.',
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
+      _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
       notifyListeners();
     }
   }
@@ -1426,6 +2356,7 @@ class AppStateController extends ChangeNotifier {
         'Deleted lesson "${lesson.title}" from course.',
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
+      _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
       notifyListeners();
     }
   }

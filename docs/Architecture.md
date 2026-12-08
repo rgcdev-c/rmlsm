@@ -1,0 +1,20 @@
+# Architecture
+
+Part of [[Home]].
+
+## Stack
+- **Frontend:** Flutter Web (`pubspec.yaml` — `supabase_flutter`, `file_picker`, `google_fonts`, `url_launcher`, `web`)
+- **Backend:** Supabase (Postgres, Auth, Storage, RLS) — see [[Database]]
+
+## Layers
+- **Entry:** `lib/main.dart`
+- **State:** `lib/state/app_state.dart` — central app state connecting [[Views]] and [[Services]]
+- **Models:** `lib/models/gradebook_models.dart`
+- **Services:** `lib/services/` — see [[Services]]
+- **UI:** `lib/views/` and `lib/widgets/` — see [[Views]]
+
+## Tests (`test/`)
+- `grade_calculation_test.dart`
+- `quiz_grading_test.dart`
+- `assignment_conflict_test.dart`
+- `template_view_test.dart`

@@ -1107,9 +1107,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             const SizedBox(height: 16),
             if (!isStudent) ...[
               _buildSectionsRosterLedgerCard(),
-              const SizedBox(height: 16),
             ],
-            _buildWorkspaceFormulaCard(),
           ],
         );
 
@@ -1371,53 +1369,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildWorkspaceFormulaCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF2F6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Grading Formula',
-            style: GoogleFonts.outfit(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF4F46E5),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Gradebook is mapped using the Standard Institutional Template (Excel Aligned).',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF475569),
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => widget.onNavigate('template'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('View Formula Specs'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

@@ -1,0 +1,23 @@
+# Database
+
+Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
+
+## Core Tables (`supabase_schema.sql`)
+- **People & Access:** `teachers`, `students`, `app_settings`, `audit_logs`
+- **Courses:** `courses`, `sections`, `lessons`, `announcements`, `discussion_replies`
+- **Grading:** `grading_categories`, `activities`, `grade_records`, `equivalent_grade_rules`
+- **Attendance:** `attendance_sessions`, `attendance_records`
+
+## Migrations & Storage
+- Root SQL: `004_create_storage_bucket.sql`, `005_fix_storage_permissions.sql`
+- `supabase_migrations/`:
+  - `003_create_lessons_announcements_discussions.sql`
+  - `006_add_course_archive.sql`
+  - `007_add_quiz_fields.sql`
+  - `008_activity_audit_and_grade_scale.sql`
+  - `009_template_alignment.sql`
+  - `010_enable_rls_and_lock_storage.sql` — role-based RLS on all tables + auth-only storage writes
+  - `apply_pending_008_009.sql`
+  - `apply_pending_rls_policies.sql`
+
+Related: [[Architecture]]

@@ -15,6 +15,7 @@ class StudentGradeSummaryView extends StatefulWidget {
 
 class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  bool _isLabSheet = false;
 
   @override
   void initState() {
@@ -35,23 +36,33 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
       (s) => s.studentId == activeStudentId,
       orElse: () => widget.state.currentStudent ?? const Student(studentId: '2026-0001', name: 'Student'),
     );
+    final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
+    final useLab = hasLab && _isLabSheet;
+    final sheetCategories = widget.state.templateForSubject(
+      widget.state.activeCourse.subject,
+      isLab: useLab,
+    );
+    final sheetActivities = hasLab
+        ? widget.state.activities
+            .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
+            .toList()
+        : widget.state.activities;
 
-    // Both period sheets are computed from the grading template, so custom and
-    // project categories are included automatically.
+    // Both period sheets are computed from the active subject's LEC or LAB template.
     final midtermTerm = GradeCalculationService.calculateTerm(
       studentId: activeStudentId,
       sectionId: widget.state.activeSectionId,
       period: GradingPeriod.midterm,
-      categories: widget.state.categories,
-      activities: widget.state.activities,
+      categories: sheetCategories,
+      activities: sheetActivities,
       scores: widget.state.scores,
     );
     final finalTerm = GradeCalculationService.calculateTerm(
       studentId: activeStudentId,
       sectionId: widget.state.activeSectionId,
       period: GradingPeriod.finalPeriod,
-      categories: widget.state.categories,
-      activities: widget.state.activities,
+      categories: sheetCategories,
+      activities: sheetActivities,
       scores: widget.state.scores,
     );
 
@@ -73,6 +84,43 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (hasLab) ...[
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final entry in [('LEC Grade', false), ('LAB Grade', true)])
+                    InkWell(
+                      onTap: () => setState(() => _isLabSheet = entry.$2),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _isLabSheet == entry.$2 ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          entry.$1,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _isLabSheet == entry.$2
+                                ? (entry.$2 ? const Color(0xFF3730A3) : const Color(0xFF0F766E))
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           // Header Block
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,8 +223,8 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildPeriodBreakdown(GradingPeriod.midterm, activeStudentId),
-                _buildPeriodBreakdown(GradingPeriod.finalPeriod, activeStudentId),
+                _buildPeriodBreakdown(GradingPeriod.midterm, activeStudentId, sheetCategories, sheetActivities),
+                _buildPeriodBreakdown(GradingPeriod.finalPeriod, activeStudentId, sheetCategories, sheetActivities),
               ],
             ),
           ),
@@ -185,8 +233,13 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
     );
   }
 
-  Widget _buildPeriodBreakdown(GradingPeriod period, String studentId) {
-    final periodCategories = widget.state.categories.where((c) => c.period == period).toList();
+  Widget _buildPeriodBreakdown(
+    GradingPeriod period,
+    String studentId,
+    List<GradingCategory> sheetCategories,
+    List<Activity> sheetActivities,
+  ) {
+    final periodCategories = sheetCategories.where((c) => c.period == period).toList();
 
     return ListView(
       shrinkWrap: true,
@@ -231,7 +284,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                   sectionId: widget.state.activeSectionId,
                   categoryName: cat.name,
                   period: period,
-                  activities: widget.state.activities,
+                  activities: sheetActivities,
                   scores: widget.state.scores,
                 );
 
@@ -239,11 +292,11 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                   sectionId: widget.state.activeSectionId,
                   categoryName: cat.name,
                   period: period,
-                  activities: widget.state.activities,
+                  activities: sheetActivities,
                 );
 
                 return ExpansionTile(
-                  key: PageStorageKey<String>('${period.name}_${cat.name}'),
+                  key: PageStorageKey<String>('${_isLabSheet ? 'lab' : 'lec'}_${period.name}_${cat.name}'),
                   title: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

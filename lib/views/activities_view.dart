@@ -49,6 +49,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   bool _studentSubmissions = true;
   bool _discussionGraded = true; // Graded discussion toggle
   List<QuizQuestion> _quizQuestions = []; // Quiz questions builder state
+  int _createStep = 0; // 0: Details & Lesson, 1: Schedule & Options, 2: Questions
+  String? _linkedLessonId;
+  bool _isLabActivity = false;
 
   List<ActivityAssignmentOverride> _assignments = [];
 
@@ -115,14 +118,19 @@ class _ActivitiesViewState extends State<ActivitiesView> {
     setState(() {
       _editingActivityBase = activity;
       _currentMode = 'create';
+      _createStep = 0;
+      _isLabActivity = activity.isLabActivity;
+      final linked = widget.state.lessons.where((l) => l.relatedActivityId == activity.id);
+      _linkedLessonId = linked.isNotEmpty ? linked.first.id : null;
       _titleController.text = activity.title.contains(': ')
           ? activity.title.substring(activity.title.indexOf(': ') + 2)
           : activity.title;
       _hpsController.text = activity.hps.toInt().toString();
       _instructionsController.text = activity.instructions;
 
-      if (activity.activityType.isNotEmpty) {
-        _selectedType = activity.activityType;
+      final cleanType = activity.activityType.replaceFirst(RegExp(r'^LAB:\s*', caseSensitive: false), '');
+      if (cleanType.isNotEmpty) {
+        _selectedType = cleanType;
       } else if (activity.title.startsWith('Quiz:')) {
         _selectedType = 'Quiz';
       } else if (activity.title.startsWith('Assignment:')) {
@@ -219,7 +227,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   }
 
   void _updateQuizHps() {
-    if (_selectedType == 'Quiz') {
+    if (_quizQuestions.isNotEmpty) {
       _hpsController.text = _calculateTotalPoints().toString();
     }
   }
@@ -230,7 +238,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   /// would land in a column group the gradebook never reads. When no sensible
   /// match exists the teacher is left to pick one explicitly.
   String _defaultCategoryFor(String type) {
-    final available = widget.state.categories.map((c) => c.name).toSet().toList();
+    final available = widget.state
+        .templateForSubject(widget.state.activeCourse.subject, isLab: _isLabActivity)
+        .map((c) => c.name)
+        .toSet()
+        .toList();
 
     String? pick(List<String> preferred) {
       for (final want in preferred) {
@@ -296,6 +308,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.expand,
+        children: [
+          ...previousChildren,
+          if (currentChild != null) currentChild,
+        ],
+      ),
       child: _renderModeViewport(),
     );
   }
@@ -320,36 +340,62 @@ class _ActivitiesViewState extends State<ActivitiesView> {
 
     return SingleChildScrollView(
       key: const ValueKey('list'),
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 640 ? 14.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header cockpit
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Subject Hub Ledger • ${widget.state.activeSubjectCode}',
-                    style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF64748B)),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Subject Hub Ledger • ${widget.state.activeSubjectCode}',
+                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Syllabus & Graded Activities',
+                      style: GoogleFonts.outfit(
+                        fontSize: MediaQuery.sizeOf(context).width < 640 ? 22 : 28,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+              if (widget.state.isReadOnlyMonitor)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Syllabus & Graded Activities',
-                    style: GoogleFonts.outfit(
-                      fontSize: 28,
+                  child: Text(
+                    'Program Head · Read-Only Monitor',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF92400E),
                     ),
                   ),
-                ],
-              ),
-              ElevatedButton.icon(
+                )
+              else
+                ElevatedButton.icon(
                 onPressed: () {
                   setState(() {
                     _currentMode = 'create';
+                    _createStep = 0;
+                    _linkedLessonId = null;
+                    _isLabActivity = false;
                     _editingActivityBase = null;
                     _titleController.clear();
                     _hpsController.clear();
@@ -379,9 +425,10 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
 
           // Search, Status aggregates and mapping notes
           Container(
@@ -556,8 +603,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       // Actions
                       ElevatedButton.icon(
                         onPressed: () => _openActivityDetail(activity),
-                        icon: const Icon(Icons.edit_calendar, size: 14),
-                        label: const Text('Evaluate & Grade'),
+                        icon: Icon(
+                          widget.state.isReadOnlyMonitor ? Icons.visibility_outlined : Icons.edit_calendar,
+                          size: 14,
+                        ),
+                        label: Text(widget.state.isReadOnlyMonitor ? 'View Details' : 'Evaluate & Grade'),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           backgroundColor: const Color(0xFF0F172A),
@@ -605,19 +655,21 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => _startEditActivity(activity),
-                    icon: const Icon(Icons.edit, size: 16, color: Color(0xFF0D9488)),
-                    label: Text(
-                      'Edit Settings',
-                      style: GoogleFonts.inter(color: const Color(0xFF0D9488), fontWeight: FontWeight.bold),
+                  if (!widget.state.isReadOnlyMonitor) ...[
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _startEditActivity(activity),
+                      icon: const Icon(Icons.edit, size: 16, color: Color(0xFF0D9488)),
+                      label: Text(
+                        'Edit Settings',
+                        style: GoogleFonts.inter(color: const Color(0xFF0D9488), fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF0D9488)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFF0D9488)),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    ),
-                  ),
+                  ],
                 ],
               ),
               Container(
@@ -1152,6 +1204,13 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   // TAB 3: ADAPTIVE CREATION FORM VIEW
   // ==========================================
   Widget _buildCreateFormView() {
+    final steps = _selectedType == 'Discussion'
+        ? const ['1. Details & Lesson', '2. Schedule & Options']
+        : const ['1. Details & Lesson', '2. Schedule & Options', '3. Questions'];
+    final safeStep = _createStep.clamp(0, steps.length - 1);
+    final isLastStep = safeStep == steps.length - 1;
+    final courseLessons = widget.state.lessons;
+
     return SingleChildScrollView(
       key: const ValueKey('create'),
       padding: const EdgeInsets.all(24.0),
@@ -1162,18 +1221,18 @@ class _ActivitiesViewState extends State<ActivitiesView> {
           OutlinedButton.icon(
             onPressed: () => setState(() => _currentMode = 'list'),
             icon: const Icon(Icons.arrow_back, size: 16),
-            label: const Text('Back to Ledger'),
+            label: const Text('Back'),
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFF475569),
               side: const BorderSide(color: Color(0xFFE2E8F0)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
           Center(
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 800),
+              constraints: const BoxConstraints(maxWidth: 820),
               padding: const EdgeInsets.all(28.0),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -1185,21 +1244,103 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Syllabus Evaluation Allocator',
-                      style: GoogleFonts.outfit(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _editingActivityBase != null ? 'Edit Classwork / Quiz' : 'New Classwork / Quiz',
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          'Step ${safeStep + 1} of ${steps.length}',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0D9488),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: (safeStep + 1) / steps.length,
+                        minHeight: 6,
+                        color: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFFE2E8F0),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Publish custom tasks or exams. Allocates corresponding ledger formulas automatically.',
-                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (var i = 0; i < steps.length; i++)
+                          ChoiceChip(
+                            label: Text(steps[i]),
+                            selected: safeStep == i,
+                            showCheckmark: false,
+                            selectedColor: const Color(0xFFCCFBF1),
+                            labelStyle: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: safeStep == i ? FontWeight.w700 : FontWeight.w500,
+                              color: safeStep == i
+                                  ? const Color(0xFF0F766E)
+                                  : const Color(0xFF64748B),
+                            ),
+                            onSelected: (_) {
+                              if (i > 0 && _titleController.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enter a title first before moving to the next step.'),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
+                                return;
+                              }
+                              setState(() => _createStep = i);
+                            },
+                          ),
+                      ],
                     ),
-                    const Divider(height: 40, color: Color(0xFFE2E8F0)),
+                    const Divider(height: 32, color: Color(0xFFE2E8F0)),
 
+                    if (safeStep == 0) ...[
+                    if (widget.state.activeCourse.schedule.contains('LAB:')) ...[
+                      _buildInputLabel('Applies To *'),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final entry in [('LEC (Lecture)', false), ('LAB (Laboratory)', true)])
+                            ChoiceChip(
+                              label: Text(entry.$1),
+                              selected: _isLabActivity == entry.$2,
+                              showCheckmark: false,
+                              selectedColor: entry.$2
+                                  ? const Color(0xFFE0E7FF)
+                                  : const Color(0xFFCCFBF1),
+                              labelStyle: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _isLabActivity == entry.$2
+                                    ? (entry.$2 ? const Color(0xFF3730A3) : const Color(0xFF0F766E))
+                                    : const Color(0xFF64748B),
+                              ),
+                              onSelected: (_) => setState(() {
+                                _isLabActivity = entry.$2;
+                                _selectedCategory = _defaultCategoryFor(_selectedType);
+                              }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     // Activity Type Selector
                     _buildInputLabel('Activity Type *'),
                     const SizedBox(height: 6),
@@ -1319,19 +1460,26 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 ),
                               )
                             else
-                              _buildDropdownField(
-                                _selectedCategory,
-                                // Offer every category the template declares, and
-                                // always include the current selection so the
-                                // dropdown can never be handed an unknown value.
-                                <String>{
-                                  _selectedCategory,
-                                  ...widget.state.categories
-                                      .where((c) => !isExamCategory(c.name))
-                                      .map((c) => c.name),
-                                }.toList(),
-                                (val) => setState(() => _selectedCategory = val!),
-                              ),
+                              () {
+                                final sheetCats = widget.state
+                                    .templateForSubject(
+                                      widget.state.activeCourse.subject,
+                                      isLab: _isLabActivity,
+                                    )
+                                    .where((c) => !isExamCategory(c.name))
+                                    .map((c) => c.name)
+                                    .toSet()
+                                    .toList();
+                                final items = sheetCats.isNotEmpty ? sheetCats : [_selectedCategory];
+                                final selected = items.contains(_selectedCategory)
+                                    ? _selectedCategory
+                                    : items.first;
+                                return _buildDropdownField(
+                                  selected,
+                                  items,
+                                  (val) => setState(() => _selectedCategory = val!),
+                                );
+                              }(),
                           ],
                         );
 
@@ -1393,7 +1541,32 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         }
                       },
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 16),
+                    _buildInputLabel('Align to Posted Lesson (Optional)'),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String?>(
+                      value: courseLessons.any((l) => l.id == _linkedLessonId)
+                          ? _linkedLessonId
+                          : null,
+                      decoration: const InputDecoration(
+                        hintText: 'Not linked to a specific lesson',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('None (General classwork)'),
+                        ),
+                        ...courseLessons.map(
+                          (l) => DropdownMenuItem<String?>(
+                            value: l.id,
+                            child: Text('${l.duration.isNotEmpty ? '${l.duration} · ' : ''}${l.title}'),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) => setState(() => _linkedLessonId = val),
+                    ),
+                    ],
+                    if (safeStep == 1) ...[
                     _buildAssignmentOverridesSection(),
                     const SizedBox(height: 24),
 
@@ -1478,27 +1651,61 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       controller: _instructionsController,
                       maxLines: 4,
                       style: GoogleFonts.inter(fontSize: 14),
-                      decoration: _buildInputDecoration('Describe evaluation questions, requirements, or syllabus instructions...'),
+                      decoration: _buildInputDecoration('Describe instructions or reminders for students...'),
                     ),
-                    if (_selectedType == 'Quiz') _buildQuizQuestionsBuilder(),
+                    ],
+                    if (safeStep == 2 && _selectedType != 'Discussion') _buildQuizQuestionsBuilder(),
                     const SizedBox(height: 28),
 
-                    // Action buttons
+                    // Step navigation & Publish buttons
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         OutlinedButton(
-                          onPressed: () => setState(() => _currentMode = 'list'),
+                          onPressed: () {
+                            if (safeStep == 0) {
+                              setState(() => _currentMode = 'list');
+                            } else {
+                              setState(() => _createStep = safeStep - 1);
+                            }
+                          },
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             side: const BorderSide(color: Color(0xFFE2E8F0)),
                             foregroundColor: const Color(0xFF475569),
                           ),
-                          child: const Text('Discard'),
+                          child: Text(safeStep == 0 ? 'Cancel' : 'Previous'),
                         ),
-                        const SizedBox(width: 12),
+                        if (!isLastStep)
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              if (safeStep == 0 && _titleController.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Please enter a title before continuing.'),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
+                                return;
+                              }
+                              setState(() => _createStep = safeStep + 1);
+                            },
+                            icon: const Icon(Icons.arrow_forward, size: 16),
+                            label: const Text('Next Step'),
+                          )
+                        else
                         ElevatedButton(
                           onPressed: () async {
+                            if (_titleController.text.trim().isEmpty) {
+                              setState(() => _createStep = 0);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Please enter an activity title in Step 1.'),
+                                  backgroundColor: Colors.orange,
+                                ),
+                              );
+                              return;
+                            }
                             if (_formKey.currentState!.validate()) {
                               if (_selectedType == 'Quiz' && _quizQuestions.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1579,7 +1786,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     date: override.dueDateTime!.toIso8601String(),
                                     period: period,
                                     sectionId: targetSecId,
-                                    questions: _selectedType == 'Quiz' ? _quizQuestions : const [],
+                                    questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
                                     availableFrom: override.availableFrom?.toIso8601String(),
                                     until: override.until?.toIso8601String(),
                                     // These were previously collected on the form
@@ -1590,32 +1797,58 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                         ? _discussionGraded && _syncGradebook
                                         : _syncGradebook,
                                     isPublished: _publishNow,
-                                    activityType: _selectedType,
+                                    activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                   );
                                   widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                }
+                              }
+
+                              // Link chosen lesson to this activity so students see which lecture it aligns to.
+                              if (_linkedLessonId != null) {
+                                final lIdx = widget.state.lessons
+                                    .indexWhere((l) => l.id == _linkedLessonId);
+                                if (lIdx != -1) {
+                                  final lesson = widget.state.lessons[lIdx];
+                                  final linkedActId = '${baseId}_${lesson.sectionId.isNotEmpty ? lesson.sectionId : widget.state.activeSectionId}';
+                                  await widget.state.updateLesson(Lesson(
+                                    id: lesson.id,
+                                    title: lesson.title,
+                                    description: lesson.description,
+                                    duration: lesson.duration,
+                                    resources: lesson.resources,
+                                    isCompleted: lesson.isCompleted,
+                                    learningObjectives: lesson.learningObjectives,
+                                    discussionPrompt: lesson.discussionPrompt,
+                                    relatedActivityId: linkedActId,
+                                    sectionId: lesson.sectionId,
+                                    courseId: lesson.courseId,
+                                  ));
                                 }
                               }
 
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(_editingActivityBase != null
-                                      ? 'Activity configurations updated successfully!'
-                                      : 'Activity successfully created & Excel columns reserved!'),
+                                      ? 'Activity updated!'
+                                      : 'Activity published!'),
                                   backgroundColor: const Color(0xFF0D9488),
                                 ),
                               );
 
-                              setState(() => _currentMode = 'list');
+                              setState(() {
+                                _createStep = 0;
+                                _currentMode = 'list';
+                              });
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             backgroundColor: const Color(0xFF0D9488),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: const Text('Publish & Allocate Gradebook Column'),
+                          child: Text(_editingActivityBase != null ? 'Save Changes' : 'Publish'),
                         ),
                       ],
                     ),
@@ -1748,8 +1981,15 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   if (type == 'multiple_choice') {
                     options = ['Option A', 'Option B', 'Option C', 'Option D'];
                     correct = 'Option A';
+                  } else if (type == 'multiple_select') {
+                    options = ['Choice 1', 'Choice 2', 'Choice 3', 'Choice 4'];
+                    correct = 'Choice 1||Choice 2';
                   } else if (type == 'true_false') {
                     correct = 'True';
+                  } else if (type == 'matching') {
+                    options = ['Term 1 => Definition 1', 'Term 2 => Definition 2'];
+                  } else if (type == 'enumeration') {
+                    options = ['Answer 1', 'Answer 2', 'Answer 3'];
                   }
                   _quizQuestions.add(QuizQuestion(
                     id: id,
@@ -1763,10 +2003,15 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 });
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(value: 'multiple_choice', child: Text('Multiple Choice')),
+                const PopupMenuItem(value: 'multiple_choice', child: Text('Multiple Choice (Single Answer)')),
+                const PopupMenuItem(value: 'multiple_select', child: Text('Multiple Select (Checkboxes)')),
                 const PopupMenuItem(value: 'true_false', child: Text('True / False')),
                 const PopupMenuItem(value: 'identification', child: Text('Identification')),
-                const PopupMenuItem(value: 'essay', child: Text('Essay Question')),
+                const PopupMenuItem(value: 'fill_blank', child: Text('Fill-in-the-Blank')),
+                const PopupMenuItem(value: 'matching', child: Text('Matching Type')),
+                const PopupMenuItem(value: 'enumeration', child: Text('Enumeration (Any Order)')),
+                const PopupMenuItem(value: 'essay', child: Text('Essay Question (Manual)')),
+                const PopupMenuItem(value: 'file_upload', child: Text('File / Photo Upload (Manual)')),
               ],
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1826,28 +2071,23 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   }
 
   Widget _buildQuestionEditorCard(QuizQuestion q, int idx) {
-    String typeLabel = '';
-    Color typeColor = Colors.teal;
-    IconData typeIcon = Icons.help;
-    if (q.type == 'multiple_choice') {
-      typeLabel = 'MULTIPLE CHOICE';
-      typeColor = const Color(0xFF0D9488);
-      typeIcon = Icons.list;
-    } else if (q.type == 'true_false') {
-      typeLabel = 'TRUE / FALSE';
-      typeColor = const Color(0xFF2563EB);
-      typeIcon = Icons.toggle_on;
-    } else if (q.type == 'identification') {
-      typeLabel = 'IDENTIFICATION';
-      typeColor = const Color(0xFF7C3AED);
-      typeIcon = Icons.font_download;
-    } else {
-      typeLabel = 'ESSAY';
-      typeColor = const Color(0xFFEA580C);
-      typeIcon = Icons.article;
-    }
+    // Always read the latest item from _quizQuestions[idx] inside callbacks so
+    // editing one field (e.g. Correct Option) never wipes out another (e.g. Question Text).
+    QuizQuestion current() => _quizQuestions[idx];
+    final (typeLabel, typeColor, typeIcon) = switch (q.type) {
+      'multiple_choice' => ('MULTIPLE CHOICE', const Color(0xFF0D9488), Icons.radio_button_checked),
+      'multiple_select' => ('MULTIPLE SELECT', const Color(0xFF0284C7), Icons.check_box_outlined),
+      'true_false' => ('TRUE / FALSE', const Color(0xFF2563EB), Icons.toggle_on),
+      'identification' => ('IDENTIFICATION', const Color(0xFF7C3AED), Icons.font_download),
+      'fill_blank' => ('FILL IN THE BLANK', const Color(0xFF4F46E5), Icons.short_text),
+      'matching' => ('MATCHING TYPE', const Color(0xFF0891B2), Icons.compare_arrows),
+      'enumeration' => ('ENUMERATION', const Color(0xFF059669), Icons.format_list_numbered),
+      'file_upload' => ('FILE / PHOTO UPLOAD', const Color(0xFFD97706), Icons.upload_file),
+      _ => ('ESSAY', const Color(0xFFEA580C), Icons.article),
+    };
 
     return Container(
+      key: ValueKey(q.id),
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1868,35 +2108,78 @@ class _ActivitiesViewState extends State<ActivitiesView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: typeColor.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Icon(typeIcon, color: typeColor, size: 16),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Item ${idx + 1} • $typeLabel',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: typeColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: typeColor.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(typeIcon, color: typeColor, size: 16),
+                  IconButton(
+                    tooltip: 'Move Up',
+                    onPressed: idx == 0
+                        ? null
+                        : () => setState(() {
+                              final item = _quizQuestions.removeAt(idx);
+                              _quizQuestions.insert(idx - 1, item);
+                            }),
+                    icon: const Icon(Icons.arrow_upward, size: 18),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Item ${idx + 1} • $typeLabel',
-                    style: GoogleFonts.outfit(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: typeColor,
-                    ),
+                  IconButton(
+                    tooltip: 'Move Down',
+                    onPressed: idx == _quizQuestions.length - 1
+                        ? null
+                        : () => setState(() {
+                              final item = _quizQuestions.removeAt(idx);
+                              _quizQuestions.insert(idx + 1, item);
+                            }),
+                    icon: const Icon(Icons.arrow_downward, size: 18),
+                  ),
+                  IconButton(
+                    tooltip: 'Duplicate Question',
+                    onPressed: () => setState(() {
+                      final copy = q.copyWith(
+                        id: 'q_${DateTime.now().millisecondsSinceEpoch}_${_quizQuestions.length}',
+                        options: List<String>.from(q.options),
+                      );
+                      _quizQuestions.insert(idx + 1, copy);
+                      _updateQuizHps();
+                    }),
+                    icon: const Icon(Icons.copy_outlined, size: 18, color: Color(0xFF475569)),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete Question',
+                    onPressed: () {
+                      setState(() {
+                        _quizQuestions.removeAt(idx);
+                        _updateQuizHps();
+                      });
+                    },
+                    icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
                   ),
                 ],
-              ),
-              IconButton(
-                onPressed: () {
-                  setState(() {
-                    _quizQuestions.removeAt(idx);
-                    _updateQuizHps();
-                  });
-                },
-                icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
               ),
             ],
           ),
@@ -1914,14 +2197,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     TextFormField(
                       initialValue: q.questionText,
                       onChanged: (val) {
-                        _quizQuestions[idx] = QuizQuestion(
-                          id: q.id,
-                          type: q.type,
-                          questionText: val,
-                          points: q.points,
-                          options: q.options,
-                          correctAnswer: q.correctAnswer,
-                        );
+                        _quizQuestions[idx] = current().copyWith(questionText: val);
                       },
                       style: GoogleFonts.inter(fontSize: 13),
                       decoration: _buildInputDecoration('Enter question text...'),
@@ -1947,14 +2223,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       onChanged: (val) {
                         final pts = double.tryParse(val) ?? 0.0;
                         setState(() {
-                          _quizQuestions[idx] = QuizQuestion(
-                            id: q.id,
-                            type: q.type,
-                            questionText: q.questionText,
-                            points: pts,
-                            options: q.options,
-                            correctAnswer: q.correctAnswer,
-                          );
+                          _quizQuestions[idx] = current().copyWith(points: pts);
                           _updateQuizHps();
                         });
                       },
@@ -1996,19 +2265,21 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         child: TextFormField(
                           initialValue: q.options.length > oIdx ? q.options[oIdx] : '',
                           onChanged: (val) {
-                            final List<String> newOpts = List.from(q.options);
-                            while (newOpts.length <= oIdx) {
-                              newOpts.add('');
-                            }
-                            newOpts[oIdx] = val;
-                            _quizQuestions[idx] = QuizQuestion(
-                              id: q.id,
-                              type: q.type,
-                              questionText: q.questionText,
-                              points: q.points,
-                              options: newOpts,
-                              correctAnswer: q.correctAnswer,
-                            );
+                            setState(() {
+                              final cur = current();
+                              final List<String> newOpts = List.from(cur.options);
+                              while (newOpts.length <= oIdx) {
+                                newOpts.add('');
+                              }
+                              final oldVal = newOpts[oIdx];
+                              newOpts[oIdx] = val;
+                              final newCorrect =
+                                  cur.correctAnswer == oldVal ? val : cur.correctAnswer;
+                              _quizQuestions[idx] = cur.copyWith(
+                                options: newOpts,
+                                correctAnswer: newCorrect,
+                              );
+                            });
                           },
                           style: GoogleFonts.inter(fontSize: 13),
                           decoration: _buildInputDecoration('Option $letter text...'),
@@ -2029,22 +2300,20 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 _buildInputLabel('Correct Option *'),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildDropdownField(
-                    q.correctAnswer.isEmpty ? (q.options.isNotEmpty ? q.options[0] : 'Option A') : q.correctAnswer,
-                    q.options.isNotEmpty ? q.options.where((o) => o.isNotEmpty).toList() : ['Option A'],
-                    (val) {
-                      setState(() {
-                        _quizQuestions[idx] = QuizQuestion(
-                          id: q.id,
-                          type: q.type,
-                          questionText: q.questionText,
-                          points: q.points,
-                          options: q.options,
-                          correctAnswer: val ?? '',
-                        );
-                      });
-                    },
-                  ),
+                  child: () {
+                    final nonEmpty = q.options.where((o) => o.isNotEmpty).toSet().toList();
+                    final items = nonEmpty.isNotEmpty ? nonEmpty : ['Option A'];
+                    final selected = items.contains(q.correctAnswer) ? q.correctAnswer : items.first;
+                    return _buildDropdownField(
+                      selected,
+                      items,
+                      (val) {
+                        setState(() {
+                          _quizQuestions[idx] = current().copyWith(correctAnswer: val ?? '');
+                        });
+                      },
+                    );
+                  }(),
                 ),
               ],
             ),
@@ -2059,14 +2328,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     ['True', 'False'],
                     (val) {
                       setState(() {
-                        _quizQuestions[idx] = QuizQuestion(
-                          id: q.id,
-                          type: q.type,
-                          questionText: q.questionText,
-                          points: q.points,
-                          options: q.options,
-                          correctAnswer: val ?? 'True',
-                        );
+                        _quizQuestions[idx] = current().copyWith(correctAnswer: val ?? 'True');
                       });
                     },
                   ),
@@ -2078,16 +2340,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
             const SizedBox(height: 4),
             TextFormField(
               initialValue: q.correctAnswer,
-              onChanged: (val) {
-                _quizQuestions[idx] = QuizQuestion(
-                  id: q.id,
-                  type: q.type,
-                  questionText: q.questionText,
-                  points: q.points,
-                  options: q.options,
-                  correctAnswer: val,
-                );
-              },
+              onChanged: (val) => _quizQuestions[idx] = current().copyWith(correctAnswer: val),
               style: GoogleFonts.inter(fontSize: 13),
               decoration: _buildInputDecoration('Enter correct identification key answer...'),
               validator: (value) {
@@ -2095,7 +2348,221 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 return null;
               },
             ),
+          ] else if (q.type == 'multiple_select') ...[
+            _buildInputLabel('Check ALL correct choices *'),
+            const SizedBox(height: 6),
+            ...q.options.asMap().entries.map((entry) {
+              final optIdx = entry.key;
+              final optVal = entry.value;
+              final selectedSet = q.correctAnswer
+                  .split('||')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toSet();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: selectedSet.contains(optVal),
+                      activeColor: const Color(0xFF0D9488),
+                      onChanged: (checked) {
+                        setState(() {
+                          final cur = current();
+                          final liveSet = cur.correctAnswer
+                              .split('||')
+                              .map((e) => e.trim())
+                              .where((e) => e.isNotEmpty)
+                              .toSet();
+                          final liveOpt = optIdx < cur.options.length ? cur.options[optIdx] : optVal;
+                          if (checked == true) {
+                            liveSet.add(liveOpt);
+                          } else {
+                            liveSet.remove(liveOpt);
+                          }
+                          _quizQuestions[idx] =
+                              cur.copyWith(correctAnswer: liveSet.join('||'));
+                        });
+                      },
+                    ),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: optVal,
+                        style: GoogleFonts.inter(fontSize: 13),
+                        decoration: _buildInputDecoration('Choice ${optIdx + 1}'),
+                        onChanged: (newText) {
+                          final cur = current();
+                          final updatedOpts = List<String>.from(cur.options);
+                          final liveSet = cur.correctAnswer
+                              .split('||')
+                              .map((e) => e.trim())
+                              .where((e) => e.isNotEmpty)
+                              .toSet();
+                          final wasChecked = liveSet.contains(updatedOpts[optIdx]);
+                          liveSet.remove(updatedOpts[optIdx]);
+                          updatedOpts[optIdx] = newText;
+                          if (wasChecked) liveSet.add(newText);
+                          _quizQuestions[idx] = cur.copyWith(
+                            options: updatedOpts,
+                            correctAnswer: liveSet.join('||'),
+                          );
+                        },
+                      ),
+                    ),
+                    if (q.options.length > 2)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16, color: Color(0xFF94A3B8)),
+                        onPressed: () => setState(() {
+                          final cur = current();
+                          final removed = cur.options[optIdx];
+                          final updatedOpts = List<String>.from(cur.options)..removeAt(optIdx);
+                          final liveSet = cur.correctAnswer
+                              .split('||')
+                              .map((e) => e.trim())
+                              .where((e) => e.isNotEmpty)
+                              .toSet()
+                            ..remove(removed);
+                          _quizQuestions[idx] = cur.copyWith(
+                            options: updatedOpts,
+                            correctAnswer: liveSet.join('||'),
+                          );
+                        }),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                final cur = current();
+                final updatedOpts = [...cur.options, 'Choice ${cur.options.length + 1}'];
+                _quizQuestions[idx] = cur.copyWith(options: updatedOpts);
+              }),
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add Choice'),
+            ),
+          ] else if (q.type == 'fill_blank') ...[
+            _buildInputLabel('Accepted Answers (separate variants with | ) *'),
+            const SizedBox(height: 4),
+            TextFormField(
+              initialValue: q.correctAnswer,
+              onChanged: (val) => _quizQuestions[idx] = current().copyWith(correctAnswer: val),
+              style: GoogleFonts.inter(fontSize: 13),
+              decoration: _buildInputDecoration('e.g. H2O | water | dihydrogen monoxide'),
+              validator: (value) =>
+                  (value == null || value.trim().isEmpty) ? 'Enter at least one accepted answer' : null,
+            ),
+          ] else if (q.type == 'matching') ...[
+            _buildInputLabel('Matching Pairs (format: Left Prompt => Right Match) *'),
+            const SizedBox(height: 6),
+            ...q.options.asMap().entries.map((entry) {
+              final pIdx = entry.key;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: entry.value,
+                        style: GoogleFonts.inter(fontSize: 13),
+                        decoration: _buildInputDecoration('Term => Matching Answer'),
+                        onChanged: (val) {
+                          final cur = current();
+                          final updated = List<String>.from(cur.options);
+                          updated[pIdx] = val;
+                          _quizQuestions[idx] = cur.copyWith(options: updated);
+                        },
+                      ),
+                    ),
+                    if (q.options.length > 2)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16, color: Color(0xFF94A3B8)),
+                        onPressed: () => setState(() {
+                          final cur = current();
+                          final updated = List<String>.from(cur.options)..removeAt(pIdx);
+                          _quizQuestions[idx] = cur.copyWith(options: updated);
+                        }),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                final cur = current();
+                final updated = [...cur.options, 'Term ${cur.options.length + 1} => Match ${cur.options.length + 1}'];
+                _quizQuestions[idx] = cur.copyWith(options: updated);
+              }),
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add Pair'),
+            ),
+          ] else if (q.type == 'enumeration') ...[
+            _buildInputLabel('Expected Items (any order, auto-graded per item) *'),
+            const SizedBox(height: 6),
+            ...q.options.asMap().entries.map((entry) {
+              final eIdx = entry.key;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: entry.value,
+                        style: GoogleFonts.inter(fontSize: 13),
+                        decoration: _buildInputDecoration('Expected item ${eIdx + 1}'),
+                        onChanged: (val) {
+                          final cur = current();
+                          final updated = List<String>.from(cur.options);
+                          updated[eIdx] = val;
+                          _quizQuestions[idx] = cur.copyWith(options: updated);
+                        },
+                      ),
+                    ),
+                    if (q.options.length > 1)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16, color: Color(0xFF94A3B8)),
+                        onPressed: () => setState(() {
+                          final cur = current();
+                          final updated = List<String>.from(cur.options)..removeAt(eIdx);
+                          _quizQuestions[idx] = cur.copyWith(options: updated);
+                        }),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                final cur = current();
+                final updated = [...cur.options, 'Answer ${cur.options.length + 1}'];
+                _quizQuestions[idx] = cur.copyWith(options: updated);
+              }),
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add Expected Item'),
+            ),
+          ] else if (q.type == 'file_upload') ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Text(
+                'Students will upload a PDF, image, or document file. You will score this item manually in Submission Checking.',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF92400E)),
+              ),
+            ),
           ],
+          const SizedBox(height: 12),
+          _buildInputLabel('Answer Explanation / Student Feedback (Optional)'),
+          const SizedBox(height: 4),
+          TextFormField(
+            initialValue: q.explanation,
+            onChanged: (val) => _quizQuestions[idx] = current().copyWith(explanation: val),
+            style: GoogleFonts.inter(fontSize: 12.5),
+            decoration: _buildInputDecoration('Optional explanation shown after submission...'),
+          ),
         ],
       ),
     );

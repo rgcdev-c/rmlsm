@@ -8,8 +8,8 @@
       "program": "lib/main.dart",
       "deviceId": "chrome",
       "toolArgs": [
-        "--dart-define=SUPABASE_URL=https://unsmzmmmbebymloianbh.supabase.co",
-        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_ecDwyGiumZuz-bAzaT48wQ_m3rS0rLr"
+        "--dart-define=SUPABASE_URL=https://budluwipjzeswwmsduet.supabase.co",
+        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_EJa2i0BWIjRow_HT5FvHaQ_kAnDxIqN"
       ]
     },
     {
@@ -19,8 +19,8 @@
       "program": "lib/main.dart",
       "deviceId": "windows",
       "toolArgs": [
-        "--dart-define=SUPABASE_URL=https://unsmzmmmbebymloianbh.supabase.co",
-        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_ecDwyGiumZuz-bAzaT48wQ_m3rS0rLr"
+        "--dart-define=SUPABASE_URL=https://budluwipjzeswwmsduet.supabase.co",
+        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_EJa2i0BWIjRow_HT5FvHaQ_kAnDxIqN"
       ]
     }
   ]

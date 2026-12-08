@@ -100,7 +100,35 @@ class _TemplateViewState extends State<TemplateView> {
   /// overwrites unsaved edits.
   bool _dirty = false;
 
+  /// False = LEC Grade Sheet, True = LAB Grade Sheet.
+  bool _isLabTemplate = false;
+
+  /// Selected subject when a teacher customizes weights per subject (null = global default).
+  String? _selectedSubject;
+
   static const _periods = [GradingPeriod.midterm, GradingPeriod.finalPeriod];
+
+  List<String> _teacherSubjects() {
+    if (widget.state.activePersona != 'teacher') return const [];
+    final seen = <String>{};
+    final out = <String>[];
+    for (final c in widget.state.courses) {
+      if (c.isArchived) continue;
+      if (seen.add(c.subject.toLowerCase())) out.add(c.subject);
+    }
+    return out;
+  }
+
+  String? _resolvedSubject() {
+    final subjects = _teacherSubjects();
+    if (subjects.isEmpty) return null;
+    if (_selectedSubject != null && subjects.contains(_selectedSubject)) {
+      return _selectedSubject;
+    }
+    final active = widget.state.activeCourse.subject;
+    if (subjects.contains(active)) return active;
+    return subjects.first;
+  }
 
   @override
   void initState() {
@@ -125,7 +153,11 @@ class _TemplateViewState extends State<TemplateView> {
 
   /// Everything this screen edits, flattened into a comparable string.
   String _signature() {
-    final cats = widget.state.categories
+    final subj = _resolvedSubject();
+    final activeCats = subj != null
+        ? widget.state.templateForSubject(subj, isLab: _isLabTemplate)
+        : (_isLabTemplate ? widget.state.labCategories : widget.state.categories);
+    final cats = activeCats
         .map((c) => '${c.name}|${c.period.name}|${c.weight}')
         .toList()
       ..sort();
@@ -135,7 +167,7 @@ class _TemplateViewState extends State<TemplateView> {
     final s = widget.state.gradingSettings;
     // Startup reaching its conclusion counts as a change too: it decides whether
     // an empty template means "still loading" or "fall back to the standard one".
-    return '${cats.join(',')}#${rules.join(',')}#${s.transmutationBase}|${s.midtermShare}'
+    return '${subj ?? 'global'}#${_isLabTemplate ? 'lab' : 'lec'}#${cats.join(',')}#${rules.join(',')}#${s.transmutationBase}|${s.midtermShare}'
         '#${widget.state.isBootstrapped}|${widget.state.isDatabaseConnected}';
   }
 
@@ -153,9 +185,23 @@ class _TemplateViewState extends State<TemplateView> {
 
     // Running without a database connection, the saved template is never going
     // to arrive — fall back to the standard one so the sheet is still usable.
-    final source = widget.state.categories.isEmpty && _offline
-        ? kDefaultGradingCategories
-        : widget.state.categories;
+    final subj = _resolvedSubject();
+    _selectedSubject = subj;
+    final List<GradingCategory> source;
+    if (subj != null) {
+      final subjCats = widget.state.templateForSubject(subj, isLab: _isLabTemplate);
+      source = subjCats.isEmpty
+          ? (_isLabTemplate ? kDefaultLabGradingCategories : kDefaultGradingCategories)
+          : subjCats;
+    } else {
+      source = _isLabTemplate
+          ? (widget.state.labCategories.isEmpty
+              ? kDefaultLabGradingCategories
+              : widget.state.labCategories)
+          : (widget.state.categories.isEmpty && _offline
+              ? kDefaultGradingCategories
+              : widget.state.categories);
+    }
 
     _drafts
       ..clear()
@@ -292,9 +338,17 @@ class _TemplateViewState extends State<TemplateView> {
       return;
     }
 
-    widget.state.saveGradingTemplate(_drafts
+    final updatedCats = _drafts
         .map((d) => GradingCategory(name: d.name, weight: d.percent / 100.0, period: d.period))
-        .toList());
+        .toList();
+    final subj = _resolvedSubject();
+    if (subj != null) {
+      widget.state.saveSubjectGradingTemplate(subj, updatedCats, isLab: _isLabTemplate);
+    } else if (_isLabTemplate) {
+      widget.state.saveLabGradingTemplate(updatedCats);
+    } else {
+      widget.state.saveGradingTemplate(updatedCats);
+    }
 
     await widget.state.saveGradingSettings(_settings);
     await widget.state.saveEquivalentRules(_rules.map((r) => r.toRule()).toList());
@@ -303,16 +357,22 @@ class _TemplateViewState extends State<TemplateView> {
     // The drafts are now the saved truth, so a refresh may sync over them again.
     _dirty = false;
     _loadedSignature = _signature();
-    _toast('Grading template applied. The gradebook and reports now use these rules.');
+    final sheetName = _isLabTemplate ? 'LAB' : 'LEC';
+    _toast(
+      subj != null
+          ? '$sheetName grading setup saved for "$subj".'
+          : '$sheetName grading setup saved. The gradebook and reports now use these rules.',
+    );
   }
 
   void _restoreDefaults() {
     setState(() {
       _dirty = true;
       _settings = kDefaultGradingSettings;
+      final defaults = _isLabTemplate ? kDefaultLabGradingCategories : kDefaultGradingCategories;
       _drafts
         ..clear()
-        ..addAll(kDefaultGradingCategories.map((c) => _DraftCategory(
+        ..addAll(defaults.map((c) => _DraftCategory(
               name: c.name,
               period: c.period,
               percent: c.weight * 100.0,
@@ -471,6 +531,8 @@ class _TemplateViewState extends State<TemplateView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(),
+            const SizedBox(height: 16),
+            _buildSheetTypeToggle(),
             if (_offline) ...[
               const SizedBox(height: 16),
               _offlineBanner(),
@@ -508,6 +570,106 @@ class _TemplateViewState extends State<TemplateView> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSheetTypeToggle() {
+    Widget tab(String label, bool isLab) {
+      final selected = _isLabTemplate == isLab;
+      return InkWell(
+        onTap: () {
+          if (_isLabTemplate == isLab) return;
+          setState(() {
+            _isLabTemplate = isLab;
+            _dirty = false;
+            _loadFromState();
+          });
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? const Color(0xFF0F766E) : const Color(0xFF64748B),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final subjects = _teacherSubjects();
+    final currentSubj = _resolvedSubject();
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (subjects.isNotEmpty)
+          Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: currentSubj,
+                isDense: true,
+                icon: const Icon(Icons.expand_more, size: 18, color: Color(0xFF475569)),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF0F172A),
+                ),
+                items: subjects
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val == null || val == _selectedSubject) return;
+                  setState(() {
+                    _selectedSubject = val;
+                    _dirty = false;
+                    _loadFromState();
+                  });
+                },
+              ),
+            ),
+          ),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              tab('LEC Grade Sheet', false),
+              const SizedBox(width: 4),
+              tab('LAB Grade Sheet', true),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
