@@ -34,14 +34,6 @@ class HeaderWidget extends StatelessWidget {
     this.onLogout,
   }) : super(key: key);
 
-  String _initials() {
-    final raw = (userName ?? '').trim();
-    if (raw.isEmpty) return currentRole == 'teacher' ? 'TC' : 'ST';
-    final parts = raw.split(RegExp(r'\s+'));
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    return raw.substring(0, raw.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isTeacher = currentRole == 'teacher';
@@ -225,23 +217,6 @@ class HeaderWidget extends StatelessWidget {
                   );
                 }),
               ],
-              const SizedBox(width: 10),
-
-              // Initials avatar trigger
-              InkWell(
-                onTap: () {
-                  _showProfileOptionsDialog(context);
-                },
-                borderRadius: BorderRadius.circular(99),
-                child: CircleAvatar(
-                  backgroundColor: const Color(0xFF0D9488),
-                  radius: 18,
-                  child: Text(
-                    _initials(),
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -297,47 +272,6 @@ class HeaderWidget extends StatelessWidget {
         ),
         Text(time, style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8))),
       ],
-    );
-  }
-
-  void _showProfileOptionsDialog(BuildContext context) {
-    final displayName = (userName != null && userName!.trim().isNotEmpty)
-        ? userName!.trim()
-        : (currentRole == 'teacher' ? 'Teacher' : 'Student');
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          title: Text('Account', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                displayName,
-                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              if (userEmail != null && userEmail!.isNotEmpty)
-                Text(
-                  userEmail!,
-                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-                ),
-              const SizedBox(height: 12),
-              const Divider(),
-              if (onLogout != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.logout, color: Colors.red),
-                  title: const Text('Sign Out', style: TextStyle(color: Colors.red)),
-                  onTap: () {
-                    Navigator.of(dialogCtx).pop();
-                    onLogout!();
-                  },
-                ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

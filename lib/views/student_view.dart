@@ -152,17 +152,18 @@ class _StudentViewState extends State<StudentView> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _showJoinSubjectDialog(context),
-                    icon: const Icon(Icons.add_circle_outline, size: 16),
-                    label: const Text('Join Subject'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0D9488),
-                      side: const BorderSide(color: Color(0xFF0D9488)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  if (!(widget.state.currentStudent != null && widget.state.courses.isEmpty))
+                    OutlinedButton.icon(
+                      onPressed: () => _showJoinSubjectDialog(context),
+                      icon: const Icon(Icons.add_circle_outline, size: 16),
+                      label: const Text('Join Subject'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF0D9488),
+                        side: const BorderSide(color: Color(0xFF0D9488)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
-                  ),
                   if (widget.state.currentStudent == null && widget.state.students.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -395,7 +396,6 @@ class _StudentViewState extends State<StudentView> {
                       child: Column(
                         children: [
                           pendingDeadlines,
-                          _buildJoinSectionCard(context),
                         ],
                       ),
                     ),
@@ -408,7 +408,6 @@ class _StudentViewState extends State<StudentView> {
                     classUpdates,
                     const SizedBox(height: 24),
                     pendingDeadlines,
-                    _buildJoinSectionCard(context),
                   ],
                 );
               }
