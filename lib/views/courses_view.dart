@@ -528,19 +528,20 @@ class _CoursesViewState extends State<CoursesView> {
                             }
                           },
                           itemBuilder: (context) => [
-                            PopupMenuItem(
-                              value: 'schedule',
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.schedule, size: 16, color: Color(0xFF0D9488)),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Edit LEC / LAB Time',
-                                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
-                                  ),
-                                ],
+                            if (!widget.state.isProgramHead)
+                              PopupMenuItem(
+                                value: 'schedule',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.schedule, size: 16, color: Color(0xFF0D9488)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Edit LEC / LAB Time',
+                                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
                             if (widget.state.isProgramHead) ...[
                               PopupMenuItem(
                                 value: course.isArchived ? 'unarchive' : 'archive',
