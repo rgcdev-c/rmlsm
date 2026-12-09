@@ -355,6 +355,19 @@ class _MainAppShellState extends State<MainAppShell> {
                           : _stateController.currentStudent?.email,
                       onLogout: () => _stateController.logout(),
                       notifications: _stateController.headerNotifications,
+                      unreadCount: _stateController.unreadNotificationCount,
+                      isNotificationRead: _stateController.isNotificationRead,
+                      onMarkAllRead: _stateController.markAllNotificationsRead,
+                      onNotificationTap: (item) {
+                        _stateController.markNotificationRead(item.id);
+                        if (item.sectionId.isNotEmpty &&
+                            item.sectionId != _stateController.activeSectionId) {
+                          _stateController.setActiveSection(item.sectionId);
+                        }
+                        if (item.route.isNotEmpty) {
+                          _stateController.navigateTo(item.route);
+                        }
+                      },
                       // Only show the subject switcher on screens scoped to a single course.
                       onCourseChanged: const {
                         'workspace',

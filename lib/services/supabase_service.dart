@@ -477,6 +477,15 @@ class SupabaseService {
     }
   }
 
+  Future<void> deleteSection(String sectionId) async {
+    if (!_initialized || sectionId.isEmpty) return;
+    try {
+      await _client.from('sections').delete().eq('id', sectionId);
+    } catch (e) {
+      debugPrint('Error deleting section from Supabase: $e');
+    }
+  }
+
   Future<void> upsertStudent(Student student) async {
     if (!_initialized) throw StateError('Supabase is not initialized');
     try {

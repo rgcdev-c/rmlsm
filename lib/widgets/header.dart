@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/gradebook_models.dart';
+import '../state/app_state.dart';
 
 class HeaderWidget extends StatelessWidget {
   final String title;
@@ -16,7 +17,11 @@ class HeaderWidget extends StatelessWidget {
   final String? userName;
   final String? userEmail;
   final VoidCallback? onLogout;
-  final List<({String title, String body, String time})> notifications;
+  final List<HeaderNotification> notifications;
+  final int unreadCount;
+  final bool Function(String id)? isNotificationRead;
+  final Function(HeaderNotification)? onNotificationTap;
+  final VoidCallback? onMarkAllRead;
 
   const HeaderWidget({
     Key? key,
@@ -34,6 +39,10 @@ class HeaderWidget extends StatelessWidget {
     this.userEmail,
     this.onLogout,
     this.notifications = const [],
+    this.unreadCount = 0,
+    this.isNotificationRead,
+    this.onNotificationTap,
+    this.onMarkAllRead,
   }) : super(key: key);
 
   @override
@@ -176,16 +185,25 @@ class HeaderWidget extends StatelessWidget {
                       _showNotificationsDialog(context);
                     },
                   ),
-                  if (notifications.isNotEmpty)
+                  if (unreadCount > 0)
                     Positioned(
-                      right: 8,
-                      top: 8,
+                      right: 4,
+                      top: 4,
                       child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          unreadCount > 9 ? '9+' : '$unreadCount',
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -230,11 +248,28 @@ class HeaderWidget extends StatelessWidget {
   void _showNotificationsDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogCtx) {
         return AlertDialog(
-          title: Text('Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+              if (unreadCount > 0 && onMarkAllRead != null)
+                TextButton(
+                  onPressed: () {
+                    onMarkAllRead!();
+                    Navigator.of(dialogCtx).pop();
+                  },
+                  child: const Text(
+                    'Mark all read',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF0D9488)),
+                  ),
+                ),
+            ],
+          ),
           content: SizedBox(
-            width: 380,
+            width: 420,
             child: notifications.isEmpty
                 ? Text(
                     'No notifications yet.',
@@ -245,11 +280,11 @@ class HeaderWidget extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (var i = 0; i < notifications.length; i++) ...[
-                          if (i > 0) const Divider(height: 16),
+                          if (i > 0) const Divider(height: 12),
                           _buildNotificationAlert(
-                            notifications[i].title,
-                            notifications[i].body,
-                            notifications[i].time,
+                            dialogCtx,
+                            notifications[i],
+                            unread: !(isNotificationRead?.call(notifications[i].id) ?? false),
                           ),
                         ],
                       ],
@@ -258,7 +293,7 @@ class HeaderWidget extends StatelessWidget {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogCtx).pop(),
               child: const Text('Close', style: TextStyle(color: Color(0xFF0D9488))),
             ),
           ],
@@ -267,29 +302,68 @@ class HeaderWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildNotificationAlert(String title, String desc, String time) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          margin: const EdgeInsets.only(top: 4),
-          decoration: const BoxDecoration(color: Color(0xFF0D9488), shape: BoxShape.circle),
+  Widget _buildNotificationAlert(
+    BuildContext dialogCtx,
+    HeaderNotification item, {
+    required bool unread,
+  }) {
+    final (IconData icon, Color color) = switch (item.kind) {
+      'announcement' => (Icons.campaign_outlined, const Color(0xFF0D9488)),
+      'quiz' => (Icons.quiz_outlined, const Color(0xFF7C3AED)),
+      'activity' => (Icons.assignment_outlined, const Color(0xFF2563EB)),
+      'lesson' => (Icons.menu_book_outlined, const Color(0xFFD97706)),
+      'grade' => (Icons.grade_outlined, const Color(0xFF059669)),
+      _ => (Icons.notifications_outlined, const Color(0xFF475569)),
+    };
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onNotificationTap == null
+          ? null
+          : () {
+              Navigator.of(dialogCtx).pop();
+              onNotificationTap!(item);
+            },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: unread ? const Color(0xFFF0FDFA) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B))),
-              const SizedBox(height: 2),
-              Text(desc, style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: unread ? FontWeight.bold : FontWeight.w600,
+                      color: const Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            ),
+            if (item.time.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(item.time, style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8))),
             ],
-          ),
+          ],
         ),
-        Text(time, style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8))),
-      ],
+      ),
     );
   }
 }

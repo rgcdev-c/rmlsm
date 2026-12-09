@@ -4,6 +4,16 @@ import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/load_assignment_parser.dart';
 
+typedef HeaderNotification = ({
+  String id,
+  String kind,
+  String title,
+  String body,
+  String time,
+  String sectionId,
+  String route,
+});
+
 const String kSuperAdminEmail = 'romarkcacho@grc.edu.ph';
 
 class AppStateController extends ChangeNotifier {
@@ -494,6 +504,79 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteSection(String sectionId) async {
+    final secIdx = _sections.indexWhere((s) => s.id == sectionId);
+    if (secIdx == -1) return;
+    final removed = _sections.removeAt(secIdx);
+
+    await SupabaseService.instance.deleteSection(sectionId);
+
+    // Clean up local records belonging to this section.
+    final removedActIds = _activities
+        .where((a) => a.sectionId == sectionId)
+        .map((a) => a.id)
+        .toSet();
+    _activities.removeWhere((a) => a.sectionId == sectionId);
+    _scores.removeWhere((s) => removedActIds.contains(s.activityId));
+    _attendanceSessions.removeWhere((s) => s.sectionId == sectionId);
+    _lessons.removeWhere((l) => l.sectionId == sectionId);
+    _announcements.removeWhere((a) => a.sectionId == sectionId);
+    for (final set in _studentSectionIds.values) {
+      set.remove(sectionId);
+    }
+    _enrollmentFlags.removeWhere((k, _) => k.endsWith('|$sectionId'));
+
+    // Update or remove the parent course if it was a single-section course clone.
+    final cIdx = _courses.indexWhere((c) => c.id == removed.courseId);
+    if (cIdx != -1) {
+      final course = _courses[cIdx];
+      final remainingInCourse = _sections.where((s) => s.courseId == course.id).toList();
+      final hasSiblingCourse = _courses.any((c) =>
+          c.id != course.id &&
+          !c.isArchived &&
+          c.subject.trim().toLowerCase() == course.subject.trim().toLowerCase());
+      if (remainingInCourse.isEmpty && hasSiblingCourse) {
+        _courses.removeAt(cIdx);
+        await SupabaseService.instance.deleteCourse(course.id);
+        if (_currentTeacher.courseIds.contains(course.id)) {
+          _currentTeacher = _currentTeacher.copyWith(
+            courseIds: _currentTeacher.courseIds.where((id) => id != course.id).toList(),
+          );
+          final tIdx = _teachers.indexWhere((t) => t.id == _currentTeacher.id);
+          if (tIdx != -1) _teachers[tIdx] = _currentTeacher;
+          await SupabaseService.instance.upsertTeacher(_currentTeacher);
+        }
+      } else {
+        final updatedCourse = course.copyWith(
+          section: remainingInCourse.map((s) => s.name).join(', '),
+        );
+        _courses[cIdx] = updatedCourse;
+        await SupabaseService.instance.upsertCourse(updatedCourse);
+      }
+    }
+
+    if (_activeSectionId == sectionId) {
+      final visibleCourses = courses;
+      if (_sections.isNotEmpty) {
+        final fallback = _sections.firstWhere(
+          (s) => visibleCourses.any((c) => c.id == s.courseId),
+          orElse: () => _sections.first,
+        );
+        _activeSectionId = fallback.id;
+        _activeCourseId = fallback.courseId;
+      } else {
+        _activeSectionId = '';
+      }
+    }
+
+    addAuditItem(
+      'SECTION DELETED',
+      'Deleted section ${removed.name} (${removed.inviteCode}).',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+    );
+    notifyListeners();
+  }
+
   /// Imports sections from a parsed Excel load assignment, matching existing
   /// teacher subjects by code or creating new subject courses as needed.
   /// Returns counts of created and updated sections.
@@ -873,38 +956,130 @@ class AppStateController extends ChangeNotifier {
     return _auditLog.where((e) => changeCats.contains(e.category)).take(10).toList();
   }
 
+  // shortcut: read state lives in memory for this session; upgrade to a DB table or SharedPreferences if cross-reload persistence is needed.
+  final Set<String> _readNotificationIds = {};
+
+  bool isNotificationRead(String id) => _readNotificationIds.contains(id);
+
+  void markNotificationRead(String id) {
+    if (_readNotificationIds.add(id)) notifyListeners();
+  }
+
+  void markAllNotificationsRead() {
+    final ids = headerNotifications.map((n) => n.id);
+    final before = _readNotificationIds.length;
+    _readNotificationIds.addAll(ids);
+    if (_readNotificationIds.length != before) notifyListeners();
+  }
+
+  int get unreadNotificationCount =>
+      headerNotifications.where((n) => !_readNotificationIds.contains(n.id)).length;
+
+  String _subjectTagForSection(String sectionId) {
+    final sec = _sections.where((s) => s.id == sectionId);
+    if (sec.isEmpty) return '';
+    final course = _courses.where((c) => c.id == sec.first.courseId);
+    if (course.isEmpty) return sec.first.name;
+    final sub = course.first.subject;
+    return sub.contains(':') ? sub.split(':').first.trim() : sub;
+  }
+
   /// Real notifications shown in the top header bell for the active role.
-  List<({String title, String body, String time})> get headerNotifications {
+  List<HeaderNotification> get headerNotifications {
     if (_activePersona == 'student' || _currentRole == 'student') {
-      final out = <({String title, String body, String time})>[];
-      final anns = List<Announcement>.from(announcements)
+      final out = <HeaderNotification>[];
+      final enrolled = enrolledSectionIdsFor(activeStudentId);
+      if (enrolled.isEmpty && _activeSectionId.isNotEmpty) {
+        enrolled.add(_activeSectionId);
+      }
+
+      // 1. Announcements posted across enrolled sections
+      final anns = _announcements.where((a) => enrolled.contains(a.sectionId)).toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      for (final a in anns.take(5)) {
+      for (final a in anns.take(6)) {
+        final tag = _subjectTagForSection(a.sectionId);
         out.add((
+          id: 'ann:${a.id}',
+          kind: 'announcement',
           title: a.title.isNotEmpty ? a.title : 'Announcement',
-          body: a.content,
+          body: tag.isNotEmpty ? '[$tag] ${a.content}' : a.content,
           time: a.createdAt,
+          sectionId: a.sectionId,
+          route: 'student-view',
         ));
       }
 
-      final hasLab = activeCourse.schedule.contains('LAB:');
-      final mode = enrollmentMode(activeStudentId, _activeSectionId);
-      final pendingActs = activities
-          .where((a) =>
-              a.isPublished &&
-              !a.id.startsWith('att_') &&
-              (!hasLab || (a.isLabActivity ? mode.hasLab : mode.hasLec)) &&
-              !_scores.any((s) => s.studentId == activeStudentId && s.activityId == a.id))
-          .toList()
+      // 2. Published quizzes & activities across enrolled sections (respecting LEC/LAB)
+      final pubActs = _activities.where((a) {
+        if (!a.isPublished || a.id.startsWith('att_') || !enrolled.contains(a.sectionId)) {
+          return false;
+        }
+        final sec = _sections.where((s) => s.id == a.sectionId);
+        final course = sec.isEmpty
+            ? const <Course>[]
+            : _courses.where((c) => c.id == sec.first.courseId);
+        final hasLab = course.isNotEmpty && course.first.schedule.contains('LAB:');
+        if (!hasLab) return true;
+        final mode = enrollmentMode(activeStudentId, a.sectionId);
+        return a.isLabActivity ? mode.hasLab : mode.hasLec;
+      }).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
-      for (final a in pendingActs.take(5)) {
+      for (final a in pubActs.take(8)) {
+        final isQuiz = a.questions.isNotEmpty || a.activityType.toLowerCase().contains('quiz');
+        final graded = _scores.any((s) => s.studentId == activeStudentId && s.activityId == a.id);
+        final tag = _subjectTagForSection(a.sectionId);
+        final dueInfo = a.until != null && a.until!.isNotEmpty ? 'Due ${a.until}' : 'Posted ${a.date}';
         out.add((
-          title: a.title,
-          body: '${a.categoryName} · ${a.until != null && a.until!.isNotEmpty ? 'Due ${a.until}' : 'Posted ${a.date}'}',
+          id: 'act:${a.id}',
+          kind: isQuiz ? 'quiz' : 'activity',
+          title: '${isQuiz ? 'Quiz' : 'Activity'}: ${a.title}',
+          body: '${tag.isNotEmpty ? '[$tag] ' : ''}${a.categoryName} · ${graded ? 'Submitted' : dueInfo}',
           time: a.date,
+          sectionId: a.sectionId,
+          route: 'student-view',
         ));
       }
+
+      // 3. Lessons posted across enrolled sections
+      final secLessons = _lessons.where((l) => enrolled.contains(l.sectionId)).toList().reversed;
+      for (final l in secLessons.take(6)) {
+        final tag = _subjectTagForSection(l.sectionId);
+        final desc = l.description.isNotEmpty ? l.description : 'New lesson available';
+        out.add((
+          id: 'les:${l.id}',
+          kind: 'lesson',
+          title: 'Lesson: ${l.title}',
+          body: tag.isNotEmpty ? '[$tag] $desc' : desc,
+          time: l.duration,
+          sectionId: l.sectionId,
+          route: 'lessons',
+        ));
+      }
+
+      // 4. Posted grades (only when grade visibility is enabled for that course)
+      for (final score in _scores.where((s) => s.studentId == activeStudentId).toList().reversed.take(4)) {
+        final actMatch = _activities.where((a) => a.id == score.activityId && !a.id.startsWith('att_'));
+        if (actMatch.isEmpty) continue;
+        final act = actMatch.first;
+        final secMatch = _sections.where((s) => s.id == act.sectionId);
+        if (secMatch.isEmpty || !gradesVisibleFor(secMatch.first.courseId)) continue;
+        final tag = _subjectTagForSection(act.sectionId);
+        final pts = score.rawScore == score.rawScore.roundToDouble()
+            ? score.rawScore.toInt().toString()
+            : score.rawScore.toStringAsFixed(1);
+        final hps = act.hps == act.hps.roundToDouble() ? act.hps.toInt().toString() : act.hps.toStringAsFixed(1);
+        out.add((
+          id: 'grd:${score.activityId}:$pts',
+          kind: 'grade',
+          title: 'Grade posted: ${act.title}',
+          body: '${tag.isNotEmpty ? '[$tag] ' : ''}Score $pts / $hps',
+          time: act.date,
+          sectionId: act.sectionId,
+          route: 'student-grades',
+        ));
+      }
+
       return out;
     }
 
@@ -913,7 +1088,15 @@ class AppStateController extends ChangeNotifier {
         ? courseChangeNotifications
         : _auditLog.where((e) => !ignored.contains(e.category)).take(10).toList();
     return entries
-        .map((e) => (title: e.category, body: e.description, time: e.timestamp))
+        .map((e) => (
+              id: 'aud:${e.timestamp}:${e.category}:${e.description.hashCode}',
+              kind: 'system',
+              title: e.category,
+              body: e.description,
+              time: e.timestamp,
+              sectionId: '',
+              route: '',
+            ))
         .toList();
   }
 

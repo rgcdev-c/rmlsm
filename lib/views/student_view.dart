@@ -420,8 +420,9 @@ class _StudentViewState extends State<StudentView> {
   }
 
   Widget _buildClassUpdatesPanel() {
-    final items = List<Announcement>.from(widget.state.announcements)
+    final anns = List<Announcement>.from(widget.state.announcements)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final lessons = widget.state.lessons.reversed.toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -447,25 +448,39 @@ class _StudentViewState extends State<StudentView> {
               ),
             ),
           ),
-          if (items.isEmpty)
+          if (anns.isEmpty && lessons.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: Text(
-                'No announcements posted yet.',
+                'No announcements or lessons posted yet.',
                 style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
-              itemBuilder: (_, i) {
-                final a = items[i];
-                final heading = a.title.isNotEmpty ? a.title : a.category;
-                return _buildAnnouncementRow(heading, a.createdAt, a.content);
-              },
+            Column(
+              children: [
+                for (var i = 0; i < anns.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  _buildAnnouncementRow(
+                    anns[i].title.isNotEmpty ? anns[i].title : anns[i].category,
+                    anns[i].createdAt,
+                    anns[i].content,
+                  ),
+                ],
+                for (var i = 0; i < lessons.length; i++) ...[
+                  if (anns.isNotEmpty || i > 0) const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  InkWell(
+                    onTap: () => widget.onNavigate('lessons'),
+                    child: _buildAnnouncementRow(
+                      'Lesson Posted: ${lessons[i].title}',
+                      lessons[i].duration,
+                      lessons[i].description.isNotEmpty
+                          ? lessons[i].description
+                          : 'Tap to open this lesson and its materials.',
+                    ),
+                  ),
+                ],
+              ],
             ),
         ],
       ),

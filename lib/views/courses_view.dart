@@ -765,6 +765,18 @@ class _CoursesViewState extends State<CoursesView> {
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    onTap: () => _confirmDeleteSection(section, course.subject, studentCount),
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(3),
+                                      child: Tooltip(
+                                        message: 'Delete section',
+                                        child: Icon(Icons.delete_outline, size: 15, color: Color(0xFFDC2626)),
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 8),
@@ -834,6 +846,50 @@ class _CoursesViewState extends State<CoursesView> {
           ),
           ],
           const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteSection(Section section, String subject, int studentCount) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          'Delete Section ${section.name}?',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+        ),
+        content: Text(
+          'This will permanently remove Section ${section.name} from "$subject"'
+          '${studentCount > 0 ? ' along with $studentCount enrolled student record${studentCount == 1 ? '' : 's'}' : ''}'
+          ' and its activities, attendance, and grades.',
+          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(dialogCtx).pop();
+              await widget.state.deleteSection(section.id);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Section ${section.name} deleted.'),
+                    backgroundColor: const Color(0xFFDC2626),
+                  ),
+                );
+              }
+            },
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
