@@ -2123,6 +2123,47 @@ class AppStateController extends ChangeNotifier {
     return true;
   }
 
+  /// Renames a grading category and migrates matching activities so existing scores stay linked.
+  void renameGradingCategory(
+    String oldName,
+    String newName,
+    GradingPeriod period, {
+    String? subject,
+    bool isLab = false,
+  }) {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || oldName.toLowerCase() == trimmed.toLowerCase()) return;
+
+    if (subject == null && !isLab) {
+      final idx = _categories.indexWhere(
+          (c) => c.name.toLowerCase() == oldName.toLowerCase() && c.period == period);
+      if (idx != -1) {
+        final removed = _categories.removeAt(idx);
+        SupabaseService.instance.deleteGradingCategory(removed.name, period);
+      }
+    }
+
+    final targetPeriod = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;
+    final subjectCourseIds = subject == null
+        ? null
+        : _courses
+            .where((c) => c.subject.toLowerCase() == subject.toLowerCase())
+            .map((c) => c.id)
+            .toSet();
+
+    for (var i = 0; i < _activities.length; i++) {
+      final act = _activities[i];
+      final actPeriod = act.period == GradingPeriod.prelim ? GradingPeriod.midterm : act.period;
+      if (actPeriod != targetPeriod) continue;
+      if (act.categoryName.toLowerCase() != oldName.toLowerCase()) continue;
+      if (subjectCourseIds != null && !subjectCourseIds.contains(act.sectionId)) continue;
+
+      final updated = act.copyWith(categoryName: trimmed);
+      _activities[i] = updated;
+      SupabaseService.instance.upsertActivity(updated);
+    }
+  }
+
   /// All category names known for a period, in template order.
   List<GradingCategory> categoriesForPeriod(GradingPeriod period) {
     final target = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;

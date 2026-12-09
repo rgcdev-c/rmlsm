@@ -114,4 +114,34 @@ void main() {
     // 30 + 0 + 20 + 0 + 5 = 55, so the sheet asks for the missing 10 points.
     expect(find.text('Allocate 10% more to reach a TOTAL CS of 65%.'), findsOneWidget);
   });
+
+  testWidgets('split evenly is removed and editable categories can be renamed', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = await pumpTemplate(tester);
+
+    expect(find.text('Split evenly'), findsNothing);
+
+    // Rename Midterm QUIZ -> Seatwork and save.
+    final quizNameField = find.byWidgetPredicate(
+      (w) => w is TextField && w.controller?.text == 'QUIZ',
+    );
+    expect(quizNameField, findsNWidgets(2));
+    await tester.enterText(quizNameField.first, 'Seatwork');
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('Save & Apply Template'));
+    await tester.tap(find.text('Save & Apply Template'));
+    await tester.pump();
+    await tester.pump();
+
+    final midtermNames = state
+        .categoriesForPeriod(GradingPeriod.midterm)
+        .map((c) => c.name)
+        .toList();
+    expect(midtermNames, contains('Seatwork'));
+    expect(midtermNames, isNot(contains('Quizzes')));
+  });
 }

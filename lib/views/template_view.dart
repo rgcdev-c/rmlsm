@@ -40,18 +40,24 @@ const Map<String, String> _kSheetLabels = {
 
 /// Editable draft of one grading category.
 class _DraftCategory {
-  final String name;
+  final String originalName;
+  String name;
   final GradingPeriod period;
   double percent;
 
-  _DraftCategory({required this.name, required this.period, required this.percent});
+  _DraftCategory({
+    required this.name,
+    required this.period,
+    required this.percent,
+    String? originalName,
+  }) : originalName = originalName ?? name;
 
-  bool get isExam => isExamCategory(name);
+  bool get isExam => isExamCategory(originalName);
 
   /// True for the blue cells: Attendance and the term examinations.
-  bool get isFixed => isFixedWeightCategory(name);
+  bool get isFixed => isFixedWeightCategory(originalName);
 
-  String get key => '$name|${period.name}';
+  String get key => '$originalName|${period.name}';
 }
 
 /// Editable draft of one transmutation band.
@@ -89,6 +95,7 @@ class _TemplateViewState extends State<TemplateView> {
   final List<_DraftCategory> _drafts = [];
   final List<_DraftRule> _rules = [];
   final Map<String, TextEditingController> _weightCtrls = {};
+  final Map<String, TextEditingController> _nameCtrls = {};
 
   GradingSettings _settings = kDefaultGradingSettings;
 
@@ -143,6 +150,9 @@ class _TemplateViewState extends State<TemplateView> {
   void dispose() {
     widget.state.removeListener(_onStateChanged);
     for (final c in _weightCtrls.values) {
+      c.dispose();
+    }
+    for (final c in _nameCtrls.values) {
       c.dispose();
     }
     super.dispose();
@@ -222,6 +232,7 @@ class _TemplateViewState extends State<TemplateView> {
 
     for (final d in _drafts) {
       _ctrl(d).text = _fmt(d.percent);
+      _nameCtrl(d).text = _labelOf(d.name);
     }
 
     _loadedSignature = _signature();
@@ -230,6 +241,9 @@ class _TemplateViewState extends State<TemplateView> {
 
   TextEditingController _ctrl(_DraftCategory d) =>
       _weightCtrls.putIfAbsent(d.key, () => TextEditingController(text: _fmt(d.percent)));
+
+  TextEditingController _nameCtrl(_DraftCategory d) =>
+      _nameCtrls.putIfAbsent(d.key, () => TextEditingController(text: _labelOf(d.name)));
 
   // ------------------------------------------------------------- SHEET MATH ---
 
@@ -250,8 +264,8 @@ class _TemplateViewState extends State<TemplateView> {
   List<_DraftCategory> _sorted(Iterable<_DraftCategory> src) {
     final list = src.toList();
     list.sort((a, b) {
-      final byOrder = _orderOf(a.name).compareTo(_orderOf(b.name));
-      return byOrder != 0 ? byOrder : a.name.compareTo(b.name);
+      final byOrder = _orderOf(a.originalName).compareTo(_orderOf(b.originalName));
+      return byOrder != 0 ? byOrder : a.originalName.compareTo(b.originalName);
     });
     return list;
   }
@@ -332,16 +346,48 @@ class _TemplateViewState extends State<TemplateView> {
       }
     }
 
+    for (final p in _periods) {
+      final seenNames = <String>{};
+      for (final d in _drafts.where((x) => x.period == p)) {
+        final trimmed = d.name.trim();
+        if (trimmed.isEmpty) {
+          _toast('${_periodName(p)} has a category with an empty name.', error: true);
+          return;
+        }
+        if (!d.isFixed && (isExamCategory(trimmed) || isFixedWeightCategory(trimmed))) {
+          _toast('"$trimmed" is reserved for a fixed category.', error: true);
+          return;
+        }
+        if (!seenNames.add(trimmed.toLowerCase())) {
+          _toast('Duplicate category "$trimmed" in ${_periodName(p)}.', error: true);
+          return;
+        }
+      }
+    }
+
     final invalid = _rules.where((r) => r.max < r.min).toList();
     if (invalid.isNotEmpty) {
       _toast('Every grade band needs a maximum at or above its minimum.', error: true);
       return;
     }
 
-    final updatedCats = _drafts
-        .map((d) => GradingCategory(name: d.name, weight: d.percent / 100.0, period: d.period))
-        .toList();
     final subj = _resolvedSubject();
+    for (final d in _drafts) {
+      final trimmed = d.name.trim();
+      if (trimmed.toLowerCase() != d.originalName.toLowerCase()) {
+        widget.state.renameGradingCategory(
+          d.originalName,
+          trimmed,
+          d.period,
+          subject: subj,
+          isLab: _isLabTemplate,
+        );
+      }
+    }
+
+    final updatedCats = _drafts
+        .map((d) => GradingCategory(name: d.name.trim(), weight: d.percent / 100.0, period: d.period))
+        .toList();
     if (subj != null) {
       widget.state.saveSubjectGradingTemplate(subj, updatedCats, isLab: _isLabTemplate);
     } else if (_isLabTemplate) {
@@ -354,9 +400,8 @@ class _TemplateViewState extends State<TemplateView> {
     await widget.state.saveEquivalentRules(_rules.map((r) => r.toRule()).toList());
 
     if (!mounted) return;
-    // The drafts are now the saved truth, so a refresh may sync over them again.
-    _dirty = false;
-    _loadedSignature = _signature();
+    // The drafts are now the saved truth, so re-sync originalName and allow future refreshes.
+    setState(_loadFromState);
     final sheetName = _isLabTemplate ? 'LAB' : 'LEC';
     _toast(
       subj != null
@@ -387,43 +432,10 @@ class _TemplateViewState extends State<TemplateView> {
             )));
       for (final d in _drafts) {
         _ctrl(d).text = _fmt(d.percent);
+        _nameCtrl(d).text = _labelOf(d.name);
       }
     });
     _toast('Restored the standard template. Press Save & Apply to commit.');
-  }
-
-  /// Splits the adjustable share of class standing evenly — the quickest way
-  /// back to a balanced TOTAL CS after a category has been added or zeroed.
-  void _evenSplit(GradingPeriod p) {
-    final rows = _classStanding(p);
-    final adjustable = rows.where(_isEditable).toList();
-    if (adjustable.isEmpty) {
-      _toast('This period has no adjustable class-standing categories.', error: true);
-      return;
-    }
-
-    final fixed = _sum(rows.where((d) => !_isEditable(d)));
-    final pool = _csTarget(p) - fixed;
-    if (pool < 0) {
-      _toast(
-        'The fixed weights already exceed TOTAL CS — press Restore Defaults.',
-        error: true,
-      );
-      return;
-    }
-
-    setState(() {
-      _dirty = true;
-      final each = (pool / adjustable.length * 10).floorToDouble() / 10;
-      for (final d in adjustable) {
-        d.percent = each;
-      }
-      // Rounding leftovers land on the first row so the column still sums exactly.
-      adjustable.first.percent += pool - each * adjustable.length;
-      for (final d in adjustable) {
-        _ctrl(d).text = _fmt(d.percent);
-      }
-    });
   }
 
   void _showAddCategoryDialog(GradingPeriod period) {
@@ -489,6 +501,7 @@ class _TemplateViewState extends State<TemplateView> {
                 final d = _DraftCategory(name: name, period: period, percent: w);
                 _drafts.add(d);
                 _ctrl(d).text = _fmt(w);
+                _nameCtrl(d).text = _labelOf(name);
                 _dirty = true;
               });
               Navigator.pop(context);
@@ -504,11 +517,12 @@ class _TemplateViewState extends State<TemplateView> {
     setState(() {
       _drafts.removeWhere((x) => x.key == d.key);
       _weightCtrls.remove(d.key)?.dispose();
+      _nameCtrls.remove(d.key)?.dispose();
       _dirty = true;
     });
     // Removal is committed to the database on save; do it eagerly so the
     // category cannot reappear from a background refresh.
-    widget.state.deleteGradingCategory(d.name, d.period);
+    widget.state.deleteGradingCategory(d.originalName, d.period);
   }
 
   void _toast(String msg, {bool error = false}) {
@@ -905,21 +919,14 @@ class _TemplateViewState extends State<TemplateView> {
         const SizedBox(height: 8),
         _balanceHint(period, csTotal, target),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            TextButton.icon(
-              onPressed: () => _showAddCategoryDialog(period),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add category'),
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
-            ),
-            TextButton.icon(
-              onPressed: () => _evenSplit(period),
-              icon: const Icon(Icons.balance, size: 16),
-              label: const Text('Split evenly'),
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _showAddCategoryDialog(period),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Add category'),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+          ),
         ),
         const SizedBox(height: 16),
         _blockLabel(_examBlockName(period)),
@@ -1043,14 +1050,41 @@ class _TemplateViewState extends State<TemplateView> {
       label: Row(
         children: [
           Expanded(
-            child: Text(
-              _labelOf(d.name),
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
+            child: removable
+                ? TextField(
+                    controller: _nameCtrl(d),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0D9488)),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(vertical: 4),
+                      suffixIcon: Icon(Icons.edit_outlined, size: 13, color: Color(0xFF94A3B8)),
+                      suffixIconConstraints: BoxConstraints(minWidth: 20, minHeight: 20),
+                    ),
+                    onChanged: (v) {
+                      final trimmed = v.trim();
+                      // Keep the stored name (e.g. "Quizzes") unchanged when the label matches it.
+                      d.name = trimmed.toLowerCase() == _labelOf(d.originalName).toLowerCase()
+                          ? d.originalName
+                          : trimmed;
+                      _dirty = true;
+                    },
+                  )
+                : Text(
+                    _labelOf(d.name),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
           ),
           // Only the blue cells carry a lock; every other row takes input.
           if (d.isFixed)

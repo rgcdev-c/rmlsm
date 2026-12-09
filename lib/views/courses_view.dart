@@ -511,39 +511,23 @@ class _CoursesViewState extends State<CoursesView> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert, color: Colors.white, size: 18),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 170),
-                          tooltip: 'Course Options',
-                          onSelected: (val) {
-                            if (val == 'schedule') {
-                              _showEditScheduleModal(context, course);
-                            } else if (val == 'archive') {
-                              _handleArchiveCourse(course);
-                            } else if (val == 'unarchive') {
-                              _handleUnarchiveCourse(course);
-                            } else if (val == 'delete') {
-                              _handleDeleteCourse(course);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            if (!widget.state.isProgramHead)
-                              PopupMenuItem(
-                                value: 'schedule',
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.schedule, size: 16, color: Color(0xFF0D9488)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Edit LEC / LAB Time',
-                                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (widget.state.isProgramHead) ...[
+                        if (widget.state.isProgramHead) ...[
+                          const SizedBox(width: 4),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, color: Colors.white, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 170),
+                            tooltip: 'Course Options',
+                            onSelected: (val) {
+                              if (val == 'archive') {
+                                _handleArchiveCourse(course);
+                              } else if (val == 'unarchive') {
+                                _handleUnarchiveCourse(course);
+                              } else if (val == 'delete') {
+                                _handleDeleteCourse(course);
+                              }
+                            },
+                            itemBuilder: (context) => [
                               PopupMenuItem(
                                 value: course.isArchived ? 'unarchive' : 'archive',
                                 child: Row(
@@ -579,8 +563,8 @@ class _CoursesViewState extends State<CoursesView> {
                                 ),
                               ),
                             ],
-                          ],
-                        ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -594,39 +578,6 @@ class _CoursesViewState extends State<CoursesView> {
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  group.length > 1
-                      ? '${courseSections.length} sections · see schedule per section below'
-                      : course.schedule,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: const Color(0xFFCBD5E1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Course overall invite code
-          Container(
-            color: const Color(0xFFF1F5F9),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Global Join Code:',
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF475569), fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  course.inviteCode,
-                  style: GoogleFonts.robotoMono(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
                   ),
                 ),
               ],
