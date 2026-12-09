@@ -354,6 +354,7 @@ class _MainAppShellState extends State<MainAppShell> {
                           ? _stateController.currentTeacher.email
                           : _stateController.currentStudent?.email,
                       onLogout: () => _stateController.logout(),
+                      notifications: _stateController.headerNotifications,
                       // Only show the subject switcher on screens scoped to a single course.
                       onCourseChanged: const {
                         'workspace',

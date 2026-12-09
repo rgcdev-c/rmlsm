@@ -873,6 +873,50 @@ class AppStateController extends ChangeNotifier {
     return _auditLog.where((e) => changeCats.contains(e.category)).take(10).toList();
   }
 
+  /// Real notifications shown in the top header bell for the active role.
+  List<({String title, String body, String time})> get headerNotifications {
+    if (_activePersona == 'student' || _currentRole == 'student') {
+      final out = <({String title, String body, String time})>[];
+      final anns = List<Announcement>.from(announcements)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      for (final a in anns.take(5)) {
+        out.add((
+          title: a.title.isNotEmpty ? a.title : 'Announcement',
+          body: a.content,
+          time: a.createdAt,
+        ));
+      }
+
+      final hasLab = activeCourse.schedule.contains('LAB:');
+      final mode = enrollmentMode(activeStudentId, _activeSectionId);
+      final pendingActs = activities
+          .where((a) =>
+              a.isPublished &&
+              !a.id.startsWith('att_') &&
+              (!hasLab || (a.isLabActivity ? mode.hasLab : mode.hasLec)) &&
+              !_scores.any((s) => s.studentId == activeStudentId && s.activityId == a.id))
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+      for (final a in pendingActs.take(5)) {
+        out.add((
+          title: a.title,
+          body: '${a.categoryName} · ${a.until != null && a.until!.isNotEmpty ? 'Due ${a.until}' : 'Posted ${a.date}'}',
+          time: a.date,
+        ));
+      }
+      return out;
+    }
+
+    const ignored = {'TEACHER SIGN IN', 'STUDENT SIGN IN', 'COURSE SWAPPED', 'SECTION SWAPPED'};
+    final entries = (isProgramHead || isSuperAdmin)
+        ? courseChangeNotifications
+        : _auditLog.where((e) => !ignored.contains(e.category)).take(10).toList();
+    return entries
+        .map((e) => (title: e.category, body: e.description, time: e.timestamp))
+        .toList();
+  }
+
   /// Super Admin: switch the active school term and archive all active courses
   /// while keeping their lessons, quizzes, activities, and historical grades intact.
   Future<int> changeSchoolTerm(String semester, String schoolYear) async {

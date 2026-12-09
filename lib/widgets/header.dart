@@ -16,6 +16,7 @@ class HeaderWidget extends StatelessWidget {
   final String? userName;
   final String? userEmail;
   final VoidCallback? onLogout;
+  final List<({String title, String body, String time})> notifications;
 
   const HeaderWidget({
     Key? key,
@@ -32,6 +33,7 @@ class HeaderWidget extends StatelessWidget {
     this.userName,
     this.userEmail,
     this.onLogout,
+    this.notifications = const [],
   }) : super(key: key);
 
   @override
@@ -174,18 +176,19 @@ class HeaderWidget extends StatelessWidget {
                       _showNotificationsDialog(context);
                     },
                   ),
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
-                        shape: BoxShape.circle,
+                  if (notifications.isNotEmpty)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               if (showRolePill) ...[
@@ -230,13 +233,28 @@ class HeaderWidget extends StatelessWidget {
       builder: (context) {
         return AlertDialog(
           title: Text('Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildNotificationAlert('Quiz 2 submission uploaded', 'Aldrin L. Alcantara uploaded Math Assignment 2 pdf.', '10m ago'),
-              const Divider(height: 16),
-              _buildNotificationAlert('Grades updated', 'Grade sheet recalculated for $subjectCode.', '1h ago'),
-            ],
+          content: SizedBox(
+            width: 380,
+            child: notifications.isEmpty
+                ? Text(
+                    'No notifications yet.',
+                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < notifications.length; i++) ...[
+                          if (i > 0) const Divider(height: 16),
+                          _buildNotificationAlert(
+                            notifications[i].title,
+                            notifications[i].body,
+                            notifications[i].time,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
           ),
           actions: [
             TextButton(

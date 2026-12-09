@@ -420,6 +420,9 @@ class _StudentViewState extends State<StudentView> {
   }
 
   Widget _buildClassUpdatesPanel() {
+    final items = List<Announcement>.from(widget.state.announcements)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -430,6 +433,7 @@ class _StudentViewState extends State<StudentView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -443,15 +447,26 @@ class _StudentViewState extends State<StudentView> {
               ),
             ),
           ),
-          ListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _buildAnnouncementRow('Prof. Margaret C.', '2h ago', 'Discrete Mathematics midterm weights templates have been verified. Quiz 2 submissions graded and uploaded. Please view My Grading Breakdown.'),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
-              _buildAnnouncementRow('Prof. Margaret C.', '1d ago', 'I have posted Study Sheet slides for Week 3 Propositional Calculus. Please download PDFs before Wednesday class.'),
-            ],
-          ),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No announcements posted yet.',
+                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              itemBuilder: (_, i) {
+                final a = items[i];
+                final heading = a.title.isNotEmpty ? a.title : a.category;
+                return _buildAnnouncementRow(heading, a.createdAt, a.content);
+              },
+            ),
         ],
       ),
     );
