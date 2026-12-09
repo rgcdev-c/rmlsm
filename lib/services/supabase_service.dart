@@ -154,22 +154,42 @@ class SupabaseService {
     }
   }
 
-  Future<void> upsertEnrollment(
+  Future<bool> upsertEnrollment(
     String studentId,
     String sectionId, {
     bool hasLec = true,
     bool hasLab = true,
   }) async {
-    if (!_initialized || studentId.isEmpty || sectionId.isEmpty) return;
+    if (!_initialized || studentId.isEmpty || sectionId.isEmpty) return true;
     try {
-      await _client.from('student_enrollments').upsert({
-        'student_id': studentId,
-        'section_id': sectionId,
-        'has_lec': hasLec,
-        'has_lab': hasLab,
-      });
+      await _client.from('student_enrollments').upsert(
+        {
+          'student_id': studentId,
+          'section_id': sectionId,
+          'has_lec': hasLec,
+          'has_lab': hasLab,
+        },
+        onConflict: 'student_id,section_id',
+      );
+      return true;
     } catch (e) {
       debugPrint('Error upserting student enrollment: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteEnrollment(String studentId, String sectionId) async {
+    if (!_initialized || studentId.isEmpty || sectionId.isEmpty) return true;
+    try {
+      await _client
+          .from('student_enrollments')
+          .delete()
+          .eq('student_id', studentId)
+          .eq('section_id', sectionId);
+      return true;
+    } catch (e) {
+      debugPrint('Error deleting student enrollment: $e');
+      return false;
     }
   }
 

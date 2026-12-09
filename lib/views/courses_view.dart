@@ -783,9 +783,25 @@ class _CoursesViewState extends State<CoursesView> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    '$studentCount enrolled student${studentCount == 1 ? '' : 's'}',
-                                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                                  InkWell(
+                                    onTap: studentCount == 0
+                                        ? null
+                                        : () => _showSectionRosterDialog(section, course.subject),
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 2),
+                                      child: Text(
+                                        '$studentCount enrolled student${studentCount == 1 ? '' : 's'}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          color: studentCount > 0
+                                              ? const Color(0xFF0D9488)
+                                              : const Color(0xFF64748B),
+                                          fontWeight: studentCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                                          decoration: studentCount > 0 ? TextDecoration.underline : null,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   Row(
                                     children: [
@@ -847,6 +863,80 @@ class _CoursesViewState extends State<CoursesView> {
           ],
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+
+  void _showSectionRosterDialog(Section section, String subject) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final roster = widget.state.studentsInSection(section.id);
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            title: Text(
+              'Section ${section.name} Roster (${roster.length})',
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            content: SizedBox(
+              width: 440,
+              height: 360,
+              child: roster.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No students enrolled in this section.',
+                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: roster.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      itemBuilder: (_, i) {
+                        final s = roster[i];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          title: Text(
+                            s.name,
+                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            s.studentId,
+                            style: GoogleFonts.robotoMono(fontSize: 11, color: const Color(0xFF64748B)),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove from section',
+                            icon: const Icon(Icons.person_remove_outlined, size: 18, color: Color(0xFFDC2626)),
+                            onPressed: () async {
+                              final ok = await widget.state.unenrollStudentFromSection(s.studentId, section.id);
+                              if (dialogCtx.mounted) setDialogState(() {});
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ok
+                                          ? 'Removed ${s.name} from Section ${section.name}.'
+                                          : 'Could not remove student.',
+                                    ),
+                                    backgroundColor: ok ? const Color(0xFF0D9488) : const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

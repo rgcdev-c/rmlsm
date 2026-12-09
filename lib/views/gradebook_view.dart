@@ -767,12 +767,19 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         ['${i + 1}', s.studentId, s.name],
         i.isEven ? Colors.white : const Color(0xFFFCFDFE),
         isCompact: isCompact,
+        student: s,
       ));
     }
     return rows;
   }
 
-  Widget _frozenRow(List<String> values, Color bg, {bool bold = false, bool isCompact = false}) {
+  Widget _frozenRow(
+    List<String> values,
+    Color bg, {
+    bool bold = false,
+    bool isCompact = false,
+    Student? student,
+  }) {
     // Label rows only carry a caption; student rows carry no/id/name.
     final no = values.length == 3 ? values[0] : values[0];
     final id = values.length == 3 ? values[1] : '';
@@ -828,6 +835,67 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                 ),
               ),
             ),
+          ),
+          if (student != null && widget.state.currentRole != 'student')
+            Tooltip(
+              message: 'Remove from section',
+              child: InkWell(
+                onTap: () => _confirmUnenrollStudent(student),
+                borderRadius: BorderRadius.circular(4),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Icon(Icons.person_remove_outlined, size: 14, color: Color(0xFF94A3B8)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmUnenrollStudent(Student student) {
+    final secId = widget.state.activeSectionId;
+    final secName = widget.state.activeSection.name;
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          'Remove Student from Section $secName?',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Remove ${student.name} (${student.studentId}) from Section $secName of ${widget.state.activeCourse.subject}?\n\n'
+          'Their account and other enrolled subjects will not be affected.',
+          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(dialogCtx).pop();
+              final ok = await widget.state.unenrollStudentFromSection(student.studentId, secId);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? 'Removed ${student.name} from Section $secName.'
+                          : 'Could not remove student. Please try again.',
+                    ),
+                    backgroundColor: ok ? const Color(0xFF0D9488) : const Color(0xFFDC2626),
+                  ),
+                );
+              }
+            },
+            child: const Text('Remove'),
           ),
         ],
       ),

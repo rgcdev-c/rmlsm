@@ -27,6 +27,7 @@ class AppStateController extends ChangeNotifier {
   bool _isAuthenticated = false;
   bool _isRefreshing = false;
   Timer? _realtimeDebounce;
+  Timer? _livePollTimer;
   String? _currentStudentId;
   Student? _currentStudent;
   String? _previewStudentId;
@@ -308,15 +309,21 @@ class AppStateController extends ChangeNotifier {
       _stopRealtimeSync();
       return;
     }
-    if (db.isLiveSubscribed) return;
-    db.subscribeToLiveUpdates(_scheduleRealtimeRefresh);
+    if (!db.isLiveSubscribed) {
+      db.subscribeToLiveUpdates(_scheduleRealtimeRefresh);
+    }
+    _livePollTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_isAuthenticated && _currentRole != 'student' && !_isRefreshing) {
+        refreshAllData(silent: true);
+      }
+    });
   }
 
   void _scheduleRealtimeRefresh() {
     _realtimeDebounce?.cancel();
     _realtimeDebounce = Timer(const Duration(milliseconds: 600), () {
       if (_isAuthenticated && _currentRole != 'student' && !_isRefreshing) {
-        refreshAllData();
+        refreshAllData(silent: true);
       }
     });
   }
@@ -324,6 +331,8 @@ class AppStateController extends ChangeNotifier {
   void _stopRealtimeSync() {
     _realtimeDebounce?.cancel();
     _realtimeDebounce = null;
+    _livePollTimer?.cancel();
+    _livePollTimer = null;
     SupabaseService.instance.unsubscribeFromLiveUpdates();
   }
 
@@ -868,6 +877,51 @@ class AppStateController extends ChangeNotifier {
   /// Distinct students enrolled in [sectionId] (primary section or join-code enrollment).
   int studentCountForSection(String sectionId) => studentCountForSections([sectionId]);
 
+  /// All students enrolled in [sectionId] (primary section or join-code enrollment).
+  List<Student> studentsInSection(String sectionId) =>
+      List.unmodifiable(_students.where((s) => isStudentInSection(s.studentId, sectionId)));
+
+  /// Removes a student from [sectionId] without deleting their account or other subjects.
+  Future<bool> unenrollStudentFromSection(String studentId, String sectionId) async {
+    if (_currentRole == 'student' || studentId.isEmpty || sectionId.isEmpty) return false;
+    final ok = await SupabaseService.instance.deleteEnrollment(studentId, sectionId);
+    if (!ok) return false;
+
+    _studentSectionIds[studentId]?.remove(sectionId);
+    _enrollmentFlags.remove(_enrollKey(studentId, sectionId));
+
+    final sIdx = _students.indexWhere((s) => s.studentId == studentId);
+    String studentName = studentId;
+    if (sIdx != -1) {
+      final s = _students[sIdx];
+      studentName = s.name;
+      if (s.sectionId == sectionId) {
+        final updated = Student(
+          studentId: s.studentId,
+          name: s.name,
+          email: s.email,
+          inviteCodeUsed: '',
+          sectionId: '',
+          firstName: s.firstName,
+          lastName: s.lastName,
+        );
+        _students[sIdx] = updated;
+        await SupabaseService.instance.upsertStudent(updated);
+      }
+    }
+
+    final secMatch = _sections.where((s) => s.id == sectionId);
+    final secName = secMatch.isNotEmpty ? secMatch.first.name : sectionId;
+    addAuditItem(
+      'STUDENT UNENROLLED',
+      'Removed $studentName ($studentId) from Section $secName.',
+      _currentTeacher.name,
+      targetStudent: studentName,
+    );
+    notifyListeners();
+    return true;
+  }
+
   /// Distinct students enrolled in any of [sectionIds].
   int studentCountForSections(Iterable<String> sectionIds) {
     final target = sectionIds.where((id) => id.isNotEmpty).toSet();
@@ -948,12 +1002,15 @@ class AppStateController extends ChangeNotifier {
       return null;
     }
 
-    await SupabaseService.instance.upsertEnrollment(
+    final saved = await SupabaseService.instance.upsertEnrollment(
       studentId,
       section.id,
       hasLec: newHasLec,
       hasLab: newHasLab,
     );
+    if (!saved) {
+      return 'Could not save enrollment to the server. Please try again.';
+    }
     _studentSectionIds.putIfAbsent(studentId, () => {}).add(section.id);
     _enrollmentFlags[_enrollKey(studentId, section.id)] = (hasLec: newHasLec, hasLab: newHasLab);
     if (_currentStudent != null && _currentStudent!.sectionId.isEmpty) {
@@ -1791,11 +1848,11 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshAllData() async {
+  Future<void> refreshAllData({bool silent = false}) async {
     final db = SupabaseService.instance;
     if (!db.isConfigured) return;
     _isRefreshing = true;
-    notifyListeners();
+    if (!silent) notifyListeners();
     try {
       // Pass 1: resolve auth role + small shared metadata in parallel.
       final sUser = db.currentUser;
