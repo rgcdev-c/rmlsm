@@ -17,6 +17,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `008_activity_audit_and_grade_scale.sql`
   - `009_template_alignment.sql`
   - `010_enable_rls_and_lock_storage.sql` — role-based RLS on all tables + auth-only storage writes
+  - `011_dual_sched_id_and_lec_lab_enrollment.sql` — `sections.lab_invite_code` and `student_enrollments` `has_lec`/`has_lab` flags + update RLS policy
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 

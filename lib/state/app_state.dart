@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/gradebook_models.dart';
 import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
+import '../services/load_assignment_parser.dart';
 
 const String kSuperAdminEmail = 'romarkcacho@grc.edu.ph';
 
@@ -458,12 +459,14 @@ class AppStateController extends ChangeNotifier {
     required String name,
     required String courseId,
     required String inviteCode,
+    String labInviteCode = '',
   }) async {
     final newSection = Section(
       id: id,
       name: name,
       courseId: courseId,
       inviteCode: inviteCode,
+      labInviteCode: labInviteCode,
     );
 
     _sections.add(newSection);
@@ -489,6 +492,141 @@ class AppStateController extends ChangeNotifier {
     );
 
     notifyListeners();
+  }
+
+  /// Imports sections from a parsed Excel load assignment, matching existing
+  /// teacher subjects by code or creating new subject courses as needed.
+  /// Returns counts of created and updated sections.
+  Future<({int created, int updated})> importLoadAssignmentSections(
+    List<ParsedLoadSection> entries,
+  ) async {
+    int created = 0;
+    int updated = 0;
+    final teacherCourseIds = _currentTeacher.courseIds.toSet();
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    var seq = 0;
+
+    Course? findSubjectCourse(ParsedLoadSection e) {
+      final codeUpper = e.subjectCode.toUpperCase();
+      final displayUpper = e.displaySubject.toUpperCase();
+      for (final c in _courses) {
+        if (c.isArchived) continue;
+        if (teacherCourseIds.isNotEmpty && !teacherCourseIds.contains(c.id)) continue;
+        final subUpper = c.subject.trim().toUpperCase();
+        if (subUpper == displayUpper ||
+            subUpper == codeUpper ||
+            subUpper.startsWith('$codeUpper:') ||
+            subUpper.startsWith('$codeUpper ')) {
+          return c;
+        }
+      }
+      return null;
+    }
+
+    for (final entry in entries) {
+      final lecCode = entry.primarySchedId;
+      final labCode = entry.lecSchedId.isNotEmpty ? entry.labSchedId : '';
+      final schedule = entry.combinedSchedule;
+
+      final existingBase = findSubjectCourse(entry);
+      final subjectName = existingBase?.subject ?? entry.displaySubject;
+      final semester = existingBase?.semester ?? '2nd Semester';
+      final schoolYear = existingBase?.schoolYear ?? '2026-2027';
+
+      // Check if this teacher already has this section under the same subject.
+      final sameSubjectCourses = _courses
+          .where((c) =>
+              !c.isArchived &&
+              c.subject.trim().toLowerCase() == subjectName.trim().toLowerCase() &&
+              (teacherCourseIds.isEmpty || teacherCourseIds.contains(c.id)))
+          .map((c) => c.id)
+          .toSet();
+
+      final existingSecIdx = _sections.indexWhere((s) =>
+          sameSubjectCourses.contains(s.courseId) &&
+          s.name.trim().toLowerCase() == entry.sectionName.trim().toLowerCase());
+
+      if (existingSecIdx != -1) {
+        final oldSec = _sections[existingSecIdx];
+        final updatedSec = Section(
+          id: oldSec.id,
+          name: oldSec.name,
+          courseId: oldSec.courseId,
+          inviteCode: lecCode.isNotEmpty ? lecCode : oldSec.inviteCode,
+          labInviteCode: labCode.isNotEmpty ? labCode : oldSec.labInviteCode,
+        );
+        _sections[existingSecIdx] = updatedSec;
+        await SupabaseService.instance.upsertSection(updatedSec);
+
+        if (schedule.isNotEmpty) {
+          final cIdx = _courses.indexWhere((c) => c.id == oldSec.courseId);
+          if (cIdx != -1) {
+            final updatedCourse = _courses[cIdx].copyWith(schedule: schedule);
+            _courses[cIdx] = updatedCourse;
+            await SupabaseService.instance.upsertCourse(updatedCourse);
+          }
+        }
+        updated++;
+        continue;
+      }
+
+      // Create a per-section course so each section keeps its own LEC/LAB schedule cleanly.
+      final slug = entry.subjectCode.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final secSlug = entry.sectionName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final newCourseId = '${slug}_${secSlug}_${nowMs}_${seq++}';
+      final newSectionId = 'sec_${newCourseId}';
+
+      final newCourse = Course(
+        id: newCourseId,
+        subject: subjectName,
+        section: entry.sectionName,
+        semester: semester,
+        schoolYear: schoolYear,
+        schedule: schedule,
+        inviteCode: lecCode.isNotEmpty ? lecCode : '${entry.subjectCode}-${entry.sectionName}',
+        enrolledStudentIds: [],
+        modules: existingBase?.modules ?? const [],
+        lessons: existingBase?.lessons ?? const [],
+        attendanceSessions: const [],
+        activities: const [],
+        gradeTemplate: existingBase?.gradeTemplate ??
+            const GradeTemplate(id: 'default', name: 'Standard Weights', categories: [], rules: []),
+      );
+
+      _courses.add(newCourse);
+      await SupabaseService.instance.upsertCourse(newCourse);
+
+      if (_currentTeacher.id.isNotEmpty && !_currentTeacher.courseIds.contains(newCourseId)) {
+        _currentTeacher = _currentTeacher.copyWith(
+          courseIds: [..._currentTeacher.courseIds, newCourseId],
+        );
+        teacherCourseIds.add(newCourseId);
+        final tIdx = _teachers.indexWhere((t) => t.id == _currentTeacher.id);
+        if (tIdx != -1) _teachers[tIdx] = _currentTeacher;
+        await SupabaseService.instance.upsertTeacher(_currentTeacher);
+      }
+
+      final newSection = Section(
+        id: newSectionId,
+        name: entry.sectionName,
+        courseId: newCourseId,
+        inviteCode: lecCode.isNotEmpty ? lecCode : '${entry.subjectCode}-${entry.sectionName}',
+        labInviteCode: labCode,
+      );
+      _sections.add(newSection);
+      await SupabaseService.instance.upsertSection(newSection);
+      created++;
+    }
+
+    if (created > 0 || updated > 0) {
+      addAuditItem(
+        'LOAD IMPORTED',
+        'Imported $created new and $updated updated section(s) from Excel load assignment.',
+        _currentTeacher.name,
+      );
+      notifyListeners();
+    }
+    return (created: created, updated: updated);
   }
 
   // Core Gradebook Data Registers
@@ -585,6 +723,24 @@ class AppStateController extends ChangeNotifier {
   // Multi-subject student enrollments: studentId -> set of enrolled sectionIds.
   final Map<String, Set<String>> _studentSectionIds = {};
 
+  /// Per-(student, section) LEC/LAB enrollment flags. Missing entries default to both true.
+  final Map<String, ({bool hasLec, bool hasLab})> _enrollmentFlags = {};
+
+  static String _enrollKey(String studentId, String sectionId) => '$studentId|$sectionId';
+
+  ({bool hasLec, bool hasLab}) enrollmentMode(String studentId, String sectionId) =>
+      _enrollmentFlags[_enrollKey(studentId, sectionId)] ?? (hasLec: true, hasLab: true);
+
+  bool isStudentEnrolledInSheet(String studentId, String sectionId, {required bool isLab}) {
+    if (!isStudentInSection(studentId, sectionId)) return false;
+    final mode = enrollmentMode(studentId, sectionId);
+    return isLab ? mode.hasLab : mode.hasLec;
+  }
+
+  List<Student> studentsForSheet({required bool isLab}) => List.unmodifiable(
+        _students.where((s) => isStudentEnrolledInSheet(s.studentId, _activeSectionId, isLab: isLab)),
+      );
+
   bool isStudentInSection(String studentId, String sectionId) {
     if (sectionId.isEmpty) return false;
     if (_studentSectionIds[studentId]?.contains(sectionId) == true) return true;
@@ -610,14 +766,17 @@ class AppStateController extends ChangeNotifier {
   /// Allows a signed-in student (or previewed student) to join an additional
   /// subject/section using its section invite code. Returns null on success or
   /// an error message on failure.
-  Future<String?> joinSectionByCode(String rawCode) async {
+  Future<String?> joinSectionByCode(String rawCode, {String? studentIdOverride}) async {
     final code = rawCode.trim().toUpperCase();
     if (code.isEmpty) return 'Please enter a Subject Sched ID.';
-    final studentId = activeStudentId;
+    final studentId = studentIdOverride ?? activeStudentId;
     if (studentId.isEmpty) return 'No active student account found.';
 
     final matches = _sections.where(
-      (s) => s.inviteCode.trim().toUpperCase() == code || s.id.trim().toUpperCase() == code,
+      (s) =>
+          s.inviteCode.trim().toUpperCase() == code ||
+          (s.labInviteCode.trim().isNotEmpty && s.labInviteCode.trim().toUpperCase() == code) ||
+          s.id.trim().toUpperCase() == code,
     );
     if (matches.isEmpty) {
       return 'Subject Sched ID "$rawCode" not found. Check the code from your professor.';
@@ -627,15 +786,33 @@ class AppStateController extends ChangeNotifier {
     if (courseIdx != -1 && _courses[courseIdx].isArchived) {
       return 'That subject is archived and no longer accepting enrollments.';
     }
-    if (isStudentInSection(studentId, section.id)) {
+
+    final hasSeparateLabCode = section.labInviteCode.trim().isNotEmpty;
+    final matchedLab = hasSeparateLabCode && section.labInviteCode.trim().toUpperCase() == code;
+    final matchedLec = !matchedLab;
+
+    final alreadyEnrolled = isStudentInSection(studentId, section.id);
+    final prev = alreadyEnrolled
+        ? enrollmentMode(studentId, section.id)
+        : (hasLec: false, hasLab: false);
+    final bool newHasLec = hasSeparateLabCode ? (prev.hasLec || matchedLec) : true;
+    final bool newHasLab = hasSeparateLabCode ? (prev.hasLab || matchedLab) : true;
+
+    if (alreadyEnrolled && prev.hasLec == newHasLec && prev.hasLab == newHasLab) {
       _activeCourseId = section.courseId;
       _activeSectionId = section.id;
       await refreshAllData();
       return null;
     }
 
-    await SupabaseService.instance.upsertEnrollment(studentId, section.id);
+    await SupabaseService.instance.upsertEnrollment(
+      studentId,
+      section.id,
+      hasLec: newHasLec,
+      hasLab: newHasLab,
+    );
     _studentSectionIds.putIfAbsent(studentId, () => {}).add(section.id);
+    _enrollmentFlags[_enrollKey(studentId, section.id)] = (hasLec: newHasLec, hasLab: newHasLab);
     if (_currentStudent != null && _currentStudent!.sectionId.isEmpty) {
       final updated = Student(
         studentId: _currentStudent!.studentId,
@@ -758,29 +935,42 @@ class AppStateController extends ChangeNotifier {
     final id = raw.trim();
     if (!RegExp(r'^\d{5}$').hasMatch(id)) return 'Sched ID must be exactly 5 numbers.';
     final taken = _sections.any((s) =>
-        s.id != exceptSectionId && s.inviteCode.trim().toUpperCase() == id);
+        s.id != exceptSectionId &&
+        (s.inviteCode.trim().toUpperCase() == id || s.labInviteCode.trim().toUpperCase() == id));
     return taken ? 'Sched ID $id is already used by another section.' : null;
   }
 
-  /// Program Head / Super Admin: change the 5-digit Sched ID students use to enroll.
-  Future<String?> updateSectionSchedId(String sectionId, String raw) async {
+  /// Program Head / Super Admin: change the 5-digit LEC (and optional LAB) Sched IDs.
+  Future<String?> updateSectionSchedId(
+    String sectionId,
+    String raw, {
+    String? labRaw,
+  }) async {
     if (!isSuperAdmin && !isProgramHead) return 'Not authorized.';
     final idx = _sections.indexWhere((s) => s.id == sectionId);
     if (idx == -1) return 'Section not found.';
     final err = validateSchedId(raw, exceptSectionId: sectionId);
     if (err != null) return err;
+    final labTrim = labRaw?.trim();
+    if (labTrim != null && labTrim.isNotEmpty) {
+      if (labTrim == raw.trim()) return 'LEC and LAB Sched IDs must be different.';
+      final labErr = validateSchedId(labTrim, exceptSectionId: sectionId);
+      if (labErr != null) return labErr;
+    }
     final old = _sections[idx];
     final updated = Section(
       id: old.id,
       name: old.name,
       courseId: old.courseId,
       inviteCode: raw.trim(),
+      labInviteCode: labTrim ?? old.labInviteCode,
     );
     await SupabaseService.instance.upsertSection(updated);
     _sections[idx] = updated;
     addAuditItem(
       'SCHED ID SET',
-      'Section ${old.name} (${old.courseId}) Sched ID set to ${raw.trim()}.',
+      'Section ${old.name} (${old.courseId}) Sched ID set to ${raw.trim()}'
+          '${updated.labInviteCode.isNotEmpty ? ' (LAB: ${updated.labInviteCode})' : ''}.',
       _currentTeacher.name,
       previousValue: old.inviteCode,
       newValue: raw.trim(),
@@ -1490,10 +1680,13 @@ class AppStateController extends ChangeNotifier {
       final dbAnnouncements = scoped[4] as List<Announcement>;
       final dbReplies = scoped[5] as List<DiscussionReply>;
       final dbAudit = scoped[6] as List<AuditLogEntry>;
-      final dbEnrollments = scoped[7] as List<({String studentId, String sectionId})>;
+      final dbEnrollments =
+          scoped[7] as List<({String studentId, String sectionId, bool hasLec, bool hasLab})>;
 
       for (final e in dbEnrollments) {
         _studentSectionIds.putIfAbsent(e.studentId, () => {}).add(e.sectionId);
+        _enrollmentFlags[_enrollKey(e.studentId, e.sectionId)] =
+            (hasLec: e.hasLec, hasLab: e.hasLab);
       }
       if (authStudent != null && _activeSectionId.isEmpty) {
         final enrolled = enrolledSectionIdsFor(authStudent.studentId);
@@ -2320,8 +2513,12 @@ class AppStateController extends ChangeNotifier {
   bool joinCourseWithInviteCode(String studentId, String inviteCode) {
     final sanitizedCode = inviteCode.trim().toUpperCase();
 
-    // Check if inviteCode matches any Section invite code first!
-    final secIdx = _sections.indexWhere((s) => s.inviteCode.toUpperCase() == sanitizedCode);
+    // Check if inviteCode matches any Section LEC or LAB invite code first!
+    final secIdx = _sections.indexWhere(
+      (s) =>
+          s.inviteCode.toUpperCase() == sanitizedCode ||
+          (s.labInviteCode.isNotEmpty && s.labInviteCode.toUpperCase() == sanitizedCode),
+    );
     if (secIdx != -1) {
       final section = _sections[secIdx];
       final courseIdx = _courses.indexWhere((c) => c.id == section.courseId);

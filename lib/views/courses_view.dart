@@ -1,8 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import '../services/load_assignment_parser.dart';
 import '../widgets/schedule_picker.dart';
 
 class CoursesView extends StatefulWidget {
@@ -313,16 +315,19 @@ class _CoursesViewState extends State<CoursesView> {
               ),
             )
           else if (isTeacher)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+            ElevatedButton.icon(
+              onPressed: _handleImportLoadExcel,
+              icon: const Icon(Icons.upload_file_outlined, size: 18),
+              label: Text(
+                'Import Load (.xlsx)',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold),
               ),
-              child: Text(
-                'Subjects are created & assigned by Program Head',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
         ],
@@ -680,20 +685,43 @@ class _CoursesViewState extends State<CoursesView> {
                                       ),
                                     ],
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      'Code: ${section.inviteCode}',
-                                      style: GoogleFonts.robotoMono(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF475569),
+                                  Wrap(
+                                    spacing: 4,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF1F5F9),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          section.labInviteCode.isNotEmpty
+                                              ? 'LEC: ${section.inviteCode}'
+                                              : 'Code: ${section.inviteCode}',
+                                          style: GoogleFonts.robotoMono(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF475569),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      if (section.labInviteCode.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFCCFBF1),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            'LAB: ${section.labInviteCode}',
+                                            style: GoogleFonts.robotoMono(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF0F766E),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -815,31 +843,56 @@ class _CoursesViewState extends State<CoursesView> {
     final ctrl = TextEditingController(
       text: RegExp(r'^\d{5}$').hasMatch(section.inviteCode) ? section.inviteCode : '',
     );
+    final labCtrl = TextEditingController(
+      text: RegExp(r'^\d{5}$').hasMatch(section.labInviteCode) ? section.labInviteCode : '',
+    );
     String? error;
     showDialog(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
           title: Text('Sched ID — Section ${section.name}'),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(5),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'LEC Sched ID (5 numbers)',
+                  helperText: 'Students type this to enroll in LEC.',
+                  errorText: error,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: labCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'LAB Sched ID (optional, 5 numbers)',
+                  helperText: 'Leave blank for LEC-only subjects.',
+                ),
+              ),
             ],
-            decoration: InputDecoration(
-              labelText: 'Sched ID (5 numbers)',
-              helperText: 'Students type this to enroll in this section.',
-              errorText: error,
-            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final err = await widget.state.updateSectionSchedId(section.id, ctrl.text);
+                final err = await widget.state.updateSectionSchedId(
+                  section.id,
+                  ctrl.text,
+                  labRaw: labCtrl.text,
+                );
                 if (err != null) {
                   setDialogState(() => error = err);
                 } else if (dialogCtx.mounted) {
@@ -851,7 +904,150 @@ class _CoursesViewState extends State<CoursesView> {
           ],
         ),
       ),
-    ).then((_) => Future.delayed(const Duration(milliseconds: 300), ctrl.dispose));
+    ).then((_) => Future.delayed(const Duration(milliseconds: 300), () {
+          ctrl.dispose();
+          labCtrl.dispose();
+        }));
+  }
+
+  Future<void> _handleImportLoadExcel() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['xlsx'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final bytes = picked.files.first.bytes;
+    if (bytes == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not read the selected Excel file.'), backgroundColor: Colors.red),
+        );
+      }
+      return;
+    }
+
+    List<ParsedLoadSection> parsed;
+    try {
+      parsed = LoadAssignmentParser.parseBytes(bytes);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to parse Excel file: $e'), backgroundColor: Colors.red),
+        );
+      }
+      return;
+    }
+
+    if (parsed.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No sections found in this Excel sheet. Check that it has the load timetable or Subject/Section columns.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    final selected = List<bool>.filled(parsed.length, true);
+    bool importing = false;
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final count = selected.where((v) => v).length;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              'Import Sections from Load Assignment',
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            content: SizedBox(
+              width: 620,
+              height: 420,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Found ${parsed.length} section(s). Uncheck any you want to skip — existing sections with the same name will update their Sched IDs and time.',
+                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: parsed.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      itemBuilder: (_, i) {
+                        final item = parsed[i];
+                        return CheckboxListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          activeColor: const Color(0xFF0D9488),
+                          value: selected[i],
+                          onChanged: importing
+                              ? null
+                              : (v) => setDialogState(() => selected[i] = v ?? false),
+                          title: Text(
+                            '${item.displaySubject} — ${item.sectionName}',
+                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (item.lecSchedId.isNotEmpty) 'LEC ID: ${item.lecSchedId}',
+                              if (item.labSchedId.isNotEmpty) 'LAB ID: ${item.labSchedId}',
+                              if (item.combinedSchedule.isNotEmpty) item.combinedSchedule,
+                            ].join(' · '),
+                            style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: importing ? null : () => Navigator.pop(dialogCtx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: importing || count == 0
+                    ? null
+                    : () async {
+                        setDialogState(() => importing = true);
+                        final chosen = [
+                          for (var i = 0; i < parsed.length; i++)
+                            if (selected[i]) parsed[i],
+                        ];
+                        final res = await widget.state.importLoadAssignmentSections(chosen);
+                        if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Imported ${res.created} new and ${res.updated} updated section(s).',
+                              ),
+                              backgroundColor: const Color(0xFF0D9488),
+                            ),
+                          );
+                        }
+                      },
+                child: Text(importing ? 'Importing…' : 'Import $count Section${count == 1 ? '' : 's'}'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   List<Widget> _buildProgramHeadAssignedTeachers(Course masterCourse) {
@@ -1641,6 +1837,7 @@ class _CoursesViewState extends State<CoursesView> {
     final formKey = GlobalKey<FormState>();
     final sectionNameController = TextEditingController();
     final inviteCodeController = TextEditingController();
+    final labInviteCodeController = TextEditingController();
 
     // Auto-update section invite code when typing section name
     sectionNameController.addListener(() {
@@ -1672,8 +1869,13 @@ class _CoursesViewState extends State<CoursesView> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: inviteCodeController,
-                  decoration: const InputDecoration(labelText: 'Section Join Invite Code'),
+                  decoration: const InputDecoration(labelText: 'LEC Sched ID / Join Code'),
                   validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: labInviteCodeController,
+                  decoration: const InputDecoration(labelText: 'LAB Sched ID (optional)'),
                 ),
               ],
             ),
@@ -1694,6 +1896,7 @@ class _CoursesViewState extends State<CoursesView> {
                     name: sectionName,
                     courseId: courseId,
                     inviteCode: inviteCodeController.text.trim().toUpperCase(),
+                    labInviteCode: labInviteCodeController.text.trim().toUpperCase(),
                   );
 
                   Navigator.of(context).pop();

@@ -127,13 +127,13 @@ class SupabaseService {
     }
   }
 
-  Future<List<({String studentId, String sectionId})>> getEnrollments({
+  Future<List<({String studentId, String sectionId, bool hasLec, bool hasLab})>> getEnrollments({
     String? studentId,
     String? sectionId,
   }) async {
     if (!_initialized) return [];
     try {
-      var query = _client.from('student_enrollments').select('student_id, section_id');
+      var query = _client.from('student_enrollments').select('student_id, section_id, has_lec, has_lab');
       if (studentId != null && studentId.isNotEmpty) {
         query = query.eq('student_id', studentId);
       } else if (sectionId != null && sectionId.isNotEmpty) {
@@ -144,6 +144,8 @@ class SupabaseService {
           .map((row) => (
                 studentId: row['student_id'] as String,
                 sectionId: row['section_id'] as String,
+                hasLec: (row['has_lec'] as bool?) ?? true,
+                hasLab: (row['has_lab'] as bool?) ?? true,
               ))
           .toList();
     } catch (e) {
@@ -152,12 +154,19 @@ class SupabaseService {
     }
   }
 
-  Future<void> upsertEnrollment(String studentId, String sectionId) async {
+  Future<void> upsertEnrollment(
+    String studentId,
+    String sectionId, {
+    bool hasLec = true,
+    bool hasLab = true,
+  }) async {
     if (!_initialized || studentId.isEmpty || sectionId.isEmpty) return;
     try {
       await _client.from('student_enrollments').upsert({
         'student_id': studentId,
         'section_id': sectionId,
+        'has_lec': hasLec,
+        'has_lab': hasLab,
       });
     } catch (e) {
       debugPrint('Error upserting student enrollment: $e');
@@ -461,6 +470,7 @@ class SupabaseService {
         'name': section.name,
         'course_id': section.courseId,
         'invite_code': section.inviteCode,
+        'lab_invite_code': section.labInviteCode,
       });
     } catch (e) {
       debugPrint('Error upserting section: $e');

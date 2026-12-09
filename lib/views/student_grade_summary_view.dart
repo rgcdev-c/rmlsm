@@ -36,13 +36,15 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
       (s) => s.studentId == activeStudentId,
       orElse: () => widget.state.currentStudent ?? const Student(studentId: '2026-0001', name: 'Student'),
     );
-    final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
-    final useLab = hasLab && _isLabSheet;
+    final courseHasLab = widget.state.activeCourse.schedule.contains('LAB:');
+    final mode = widget.state.enrollmentMode(activeStudentId, widget.state.activeSectionId);
+    final showToggle = courseHasLab && mode.hasLec && mode.hasLab;
+    final useLab = courseHasLab && (!mode.hasLec || (mode.hasLab && _isLabSheet));
     final sheetCategories = widget.state.templateForSubject(
       widget.state.activeCourse.subject,
       isLab: useLab,
     );
-    final sheetActivities = hasLab
+    final sheetActivities = courseHasLab
         ? widget.state.activities
             .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
             .toList()
@@ -84,7 +86,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (hasLab) ...[
+          if (showToggle) ...[
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(

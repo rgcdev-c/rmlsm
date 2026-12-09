@@ -99,12 +99,14 @@ class Section {
   final String name;
   final String courseId;
   final String inviteCode;
+  final String labInviteCode;
 
   const Section({
     required this.id,
     required this.name,
     required this.courseId,
     this.inviteCode = '',
+    this.labInviteCode = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -112,6 +114,7 @@ class Section {
         'name': name,
         'courseId': courseId,
         'inviteCode': inviteCode,
+        'labInviteCode': labInviteCode,
       };
 
   factory Section.fromJson(Map<String, dynamic> json) => Section(
@@ -119,6 +122,7 @@ class Section {
         name: json['name'] as String,
         courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
         inviteCode: (json['invite_code'] ?? json['inviteCode'] ?? '') as String,
+        labInviteCode: (json['lab_invite_code'] ?? json['labInviteCode'] ?? '') as String,
       );
 }
 

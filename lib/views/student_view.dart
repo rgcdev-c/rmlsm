@@ -571,8 +571,12 @@ class _StudentViewState extends State<StudentView> {
 
   Widget _buildPendingDeadlinesCard() {
     final String activeStudentId = widget.state.activeStudentId;
+    final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
+    final mode = widget.state.enrollmentMode(activeStudentId, widget.state.activeSectionId);
     final activeActivities = widget.state.activities
-        .where((a) => a.sectionId == widget.state.activeSectionId)
+        .where((a) =>
+            a.sectionId == widget.state.activeSectionId &&
+            (!hasLab || (a.isLabActivity ? mode.hasLab : mode.hasLec)))
         .toList();
 
     return Container(

@@ -70,6 +70,11 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   late TabController _tabController;
   bool _isLabSheet = false;
 
+  List<Student> get _sheetStudents {
+    final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
+    return hasLab ? widget.state.studentsForSheet(isLab: _isLabSheet) : widget.state.students;
+  }
+
   // One pair of horizontal controllers per sheet keeps the frozen header row
   // aligned with the horizontally scrolling body.
   final Map<GradingPeriod, ScrollController> _headerCtrls = {};
@@ -509,7 +514,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
               Text(
                 '${widget.state.activeCourse.subject} · Section ${widget.state.activeSection.name}'
                 '${widget.state.activeCourse.schedule.contains('LAB:') ? (_isLabSheet ? ' · LAB Sheet' : ' · LEC Sheet') : ''} · '
-                '${widget.state.students.length} students enrolled',
+                '${_sheetStudents.length} students enrolled',
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -664,7 +669,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
 
   Widget _buildSheet(GradingPeriod period, bool isCompact) {
     final model = _buildModel(period);
-    final students = widget.state.students;
+    final students = _sheetStudents;
     final frozenW = isCompact ? 148.0 : _frozenWidth;
 
     if (model.categories.isEmpty) {
@@ -1250,7 +1255,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     rows..add(hpsRow)..add(dateRow);
 
     var i = 1;
-    for (final stud in widget.state.students) {
+    for (final stud in _sheetStudents) {
       final c = _computeFor(stud, period);
       final row = <String>[i.toString(), stud.studentId, stud.name];
       for (final col in model.columns) {
@@ -1306,7 +1311,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       _tabController.index == 0 ? GradingPeriod.midterm : GradingPeriod.finalPeriod;
 
   void _exportCurrentSheet() {
-    if (widget.state.students.isEmpty) {
+    if (_sheetStudents.isEmpty) {
       _toast('Nothing to export — this section has no students yet.', error: true);
       return;
     }
@@ -1326,7 +1331,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       widget.state.addAuditItem(
         'GRADEBOOK EXPORTED',
         'Exported the ${label == 'midterm' ? 'Midterm' : 'Final Term'} class record '
-            'for ${widget.state.students.length} students as CSV.',
+            'for ${_sheetStudents.length} students as CSV.',
         widget.state.currentTeacher.name,
         newValue: '$name.csv',
         sourceLabel: 'Gradebook',
@@ -1338,7 +1343,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   }
 
   void _printCurrentSheet() {
-    if (widget.state.students.isEmpty) {
+    if (_sheetStudents.isEmpty) {
       _toast('Nothing to print — this section has no students yet.', error: true);
       return;
     }
@@ -1391,7 +1396,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     widget.state.addAuditItem(
       'GRADEBOOK SAVED',
       'Recomputed and saved the ${_currentPeriod == GradingPeriod.midterm ? 'Midterm' : 'Final Term'} '
-          'class record for ${widget.state.students.length} students.',
+          'class record for ${_sheetStudents.length} students.',
       widget.state.currentTeacher.name,
       sourceLabel: 'Gradebook',
     );
