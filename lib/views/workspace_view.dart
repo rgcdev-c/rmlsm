@@ -1278,7 +1278,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           ),
           const SizedBox(height: 16),
           ...sections.map((sec) {
-            final int count = widget.state.allStudents.where((s) => s.sectionId == sec.id).length;
+            final int count = widget.state.studentCountForSection(sec.id);
             final bool isActive = widget.state.activeSectionId == sec.id;
 
             return InkWell(

@@ -647,7 +647,7 @@ class _CoursesViewState extends State<CoursesView> {
                     itemBuilder: (context, index) {
                       final section = courseSections[index];
                       final sectionCourse = courseById[section.courseId] ?? course;
-                      final studentCount = widget.state.allStudents.where((s) => s.sectionId == section.id).length;
+                      final studentCount = widget.state.studentCountForSection(section.id);
 
                       return Card(
                         elevation: 0,

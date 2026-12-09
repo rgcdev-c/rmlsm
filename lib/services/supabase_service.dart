@@ -996,4 +996,48 @@ class SupabaseService {
       debugPrint('Error deleting discussion reply: $e');
     }
   }
+
+  // --- REALTIME LIVE SYNC (TEACHER / PROGRAM HEAD) ---
+
+  RealtimeChannel? _liveChannel;
+
+  bool get isLiveSubscribed => _liveChannel != null;
+
+  void subscribeToLiveUpdates(VoidCallback onChange) {
+    if (!_initialized || _liveChannel != null) return;
+    final channel = _client.channel('ccs-lms-live');
+    const tables = [
+      'student_enrollments',
+      'students',
+      'grade_records',
+      'activities',
+      'lessons',
+      'announcements',
+      'attendance_sessions',
+      'attendance_records',
+      'courses',
+      'sections',
+      'discussion_replies',
+      'audit_logs',
+    ];
+    for (final table in tables) {
+      channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) => onChange(),
+      );
+    }
+    _liveChannel = channel.subscribe();
+  }
+
+  Future<void> unsubscribeFromLiveUpdates() async {
+    final ch = _liveChannel;
+    _liveChannel = null;
+    if (ch != null) {
+      try {
+        await _client.removeChannel(ch);
+      } catch (_) {}
+    }
+  }
 }

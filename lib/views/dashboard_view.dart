@@ -12,7 +12,7 @@ class DashboardView extends StatelessWidget {
 
   int get _totalCourses => state.courses.length;
 
-  int get _totalEnrolled => state.allStudents.length;
+  int get _totalEnrolled => state.totalEnrolledStudents;
 
 
   double get _overallClassAverage {
@@ -531,7 +531,7 @@ class DashboardView extends StatelessWidget {
 
   Widget _buildCourseItem(dynamic course) {
     final sections = state.sections.where((s) => s.courseId == course.id).toList();
-    final enrolled = state.allStudents.where((s) => sections.any((sec) => sec.id == s.sectionId)).length;
+    final enrolled = state.studentCountForSections(sections.map((s) => s.id));
     final activities = state.allActivities.where((a) => sections.any((sec) => sec.id == a.sectionId)).length;
     final sectionLabel = sections.length == 1
         ? '${sections.length} section'

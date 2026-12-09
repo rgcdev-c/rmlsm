@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/gradebook_models.dart';
 import '../services/supabase_service.dart';
@@ -25,6 +26,7 @@ class AppStateController extends ChangeNotifier {
 
   bool _isAuthenticated = false;
   bool _isRefreshing = false;
+  Timer? _realtimeDebounce;
   String? _currentStudentId;
   Student? _currentStudent;
   String? _previewStudentId;
@@ -291,11 +293,44 @@ class AppStateController extends ChangeNotifier {
     _previewStudentId = null;
     _currentRoute = 'dashboard';
     _currentRole = 'teacher';
-    
+
+    _stopRealtimeSync();
+
     // Also sign out globally from Supabase to prevent instant auto-relogin loops
     await SupabaseService.instance.signOut();
     
     notifyListeners();
+  }
+
+  void _ensureRealtimeSync() {
+    final db = SupabaseService.instance;
+    if (!_isAuthenticated || _currentRole == 'student') {
+      _stopRealtimeSync();
+      return;
+    }
+    if (db.isLiveSubscribed) return;
+    db.subscribeToLiveUpdates(_scheduleRealtimeRefresh);
+  }
+
+  void _scheduleRealtimeRefresh() {
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = Timer(const Duration(milliseconds: 600), () {
+      if (_isAuthenticated && _currentRole != 'student' && !_isRefreshing) {
+        refreshAllData();
+      }
+    });
+  }
+
+  void _stopRealtimeSync() {
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = null;
+    SupabaseService.instance.unsubscribeFromLiveUpdates();
+  }
+
+  @override
+  void dispose() {
+    _stopRealtimeSync();
+    super.dispose();
   }
 
   Future<void> addCourse({
@@ -828,6 +863,31 @@ class AppStateController extends ChangeNotifier {
     if (sectionId.isEmpty) return false;
     if (_studentSectionIds[studentId]?.contains(sectionId) == true) return true;
     return _students.any((s) => s.studentId == studentId && s.sectionId == sectionId);
+  }
+
+  /// Distinct students enrolled in [sectionId] (primary section or join-code enrollment).
+  int studentCountForSection(String sectionId) => studentCountForSections([sectionId]);
+
+  /// Distinct students enrolled in any of [sectionIds].
+  int studentCountForSections(Iterable<String> sectionIds) {
+    final target = sectionIds.where((id) => id.isNotEmpty).toSet();
+    if (target.isEmpty) return 0;
+    final ids = <String>{};
+    for (final s in _students) {
+      if (target.contains(s.sectionId)) ids.add(s.studentId);
+    }
+    for (final entry in _studentSectionIds.entries) {
+      if (entry.value.any(target.contains)) ids.add(entry.key);
+    }
+    return ids.length;
+  }
+
+  /// Distinct students enrolled across all of the current user's visible courses.
+  int get totalEnrolledStudents {
+    final visibleCourseIds = courses.map((c) => c.id).toSet();
+    final visibleSectionIds =
+        _sections.where((s) => visibleCourseIds.contains(s.courseId)).map((s) => s.id);
+    return studentCountForSections(visibleSectionIds);
   }
 
   /// All section IDs the given student is enrolled in (primary + join-code sections).
@@ -1881,10 +1941,10 @@ class AppStateController extends ChangeNotifier {
       }
 
       // Pass 2: fetch section/student-scoped records in parallel (avoids 1,000-row cap).
-      // Super Admin in system-admin persona loads all students across sections for account management.
+      // Staff load all students & enrollments so dashboard/course counts stay accurate across every section.
       final scopedStudentId = authStudent?.studentId;
       final scopedSectionId = _activeSectionId.isNotEmpty ? _activeSectionId : null;
-      final studentFilterSection = _activePersona == 'super_admin' ? null : scopedSectionId;
+      final studentFilterSection = authStudent == null ? null : scopedSectionId;
 
       final scoped = await Future.wait([
         db.getStudents(sectionId: studentFilterSection),
@@ -1896,7 +1956,7 @@ class AppStateController extends ChangeNotifier {
         if (authStudent == null) db.getAuditLogs(limit: 200) else Future.value(<AuditLogEntry>[]),
         db.getEnrollments(
           studentId: scopedStudentId,
-          sectionId: scopedStudentId == null ? scopedSectionId : null,
+          sectionId: null,
         ),
       ]);
 
@@ -1910,6 +1970,8 @@ class AppStateController extends ChangeNotifier {
       final dbEnrollments =
           scoped[7] as List<({String studentId, String sectionId, bool hasLec, bool hasLab})>;
 
+      _studentSectionIds.clear();
+      _enrollmentFlags.clear();
       for (final e in dbEnrollments) {
         _studentSectionIds.putIfAbsent(e.studentId, () => {}).add(e.sectionId);
         _enrollmentFlags[_enrollKey(e.studentId, e.sectionId)] =
@@ -1961,6 +2023,7 @@ class AppStateController extends ChangeNotifier {
       debugPrint('Error refreshing database data: $e');
     } finally {
       _isRefreshing = false;
+      _ensureRealtimeSync();
       notifyListeners();
     }
   }
