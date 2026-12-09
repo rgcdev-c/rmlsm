@@ -19,3 +19,4 @@ Part of [[Home]].
 - `assignment_conflict_test.dart`
 - `template_view_test.dart`
 - `sched_id_test.dart` — Sched ID must be exactly 5 numbers
+- `student_pagination_test.dart` — student list pagination slicing and bounds clamping

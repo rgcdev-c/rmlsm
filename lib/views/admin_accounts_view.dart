@@ -3,6 +3,26 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
 
+/// Slices [all] into a single page, clamping [requestedPage] into valid bounds.
+({List<T> items, int page, int totalPages, int startIndex, int endIndex})
+    paginateItems<T>(List<T> all, int requestedPage, int pageSize) {
+  assert(pageSize > 0);
+  if (all.isEmpty) {
+    return (items: <T>[], page: 0, totalPages: 1, startIndex: 0, endIndex: 0);
+  }
+  final totalPages = (all.length + pageSize - 1) ~/ pageSize;
+  final page = requestedPage.clamp(0, totalPages - 1);
+  final startIndex = page * pageSize;
+  final endIndex = (startIndex + pageSize).clamp(0, all.length);
+  return (
+    items: all.sublist(startIndex, endIndex),
+    page: page,
+    totalPages: totalPages,
+    startIndex: startIndex,
+    endIndex: endIndex,
+  );
+}
+
 class AdminAccountsView extends StatefulWidget {
   final AppStateController state;
 
@@ -13,7 +33,9 @@ class AdminAccountsView extends StatefulWidget {
 }
 
 class _AdminAccountsViewState extends State<AdminAccountsView> {
+  static const int _studentsPerPage = 10;
   String _studentQuery = '';
+  int _studentPage = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +149,10 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                   width: 240,
                   height: 36,
                   child: TextField(
-                    onChanged: (v) => setState(() => _studentQuery = v),
+                    onChanged: (v) => setState(() {
+                      _studentQuery = v;
+                      _studentPage = 0;
+                    }),
                     style: GoogleFonts.inter(fontSize: 13),
                     decoration: InputDecoration(
                       hintText: 'Search name, ID, email...',
@@ -137,14 +162,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                     ),
                   ),
                 ),
-                child: filteredStudents.isEmpty
-                    ? Text(
-                        'No matching student accounts.',
-                        style: GoogleFonts.inter(color: const Color(0xFF64748B)),
-                      )
-                    : Column(
-                        children: filteredStudents.map((s) => _studentRow(context, s)).toList(),
-                      ),
+                child: _buildStudentList(context, filteredStudents, isMobile),
               ),
             ],
           ),
@@ -170,31 +188,34 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.outfit(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-              if (trailing != null) trailing,
-            ],
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+                if (trailing != null) trailing,
+              ],
+            ),
           ),
           const Divider(height: 24, color: Color(0xFFE2E8F0)),
           child,
@@ -206,6 +227,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
   Widget _teacherRow(BuildContext context, Teacher teacher) {
     final isSelfAdmin = teacher.email.toLowerCase() == kSuperAdminEmail;
     return Container(
+      width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
@@ -302,91 +324,337 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
     );
   }
 
-  Widget _studentRow(BuildContext context, Student student) {
-    final sections = widget.state.sections;
-    final hasSection = sections.any((s) => s.id == student.sectionId);
+  Widget _buildStudentList(
+    BuildContext context,
+    List<Student> filteredStudents,
+    bool isMobile,
+  ) {
+    if (filteredStudents.isEmpty) {
+      return Text(
+        'No matching student accounts.',
+        style: GoogleFonts.inter(color: const Color(0xFF64748B)),
+      );
+    }
 
+    final slice = paginateItems(filteredStudents, _studentPage, _studentsPerPage);
+    final sections = widget.state.sections;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isMobile)
+          ...slice.items.map((s) => _studentMobileCard(context, s, sections))
+        else
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _studentTableHeader(),
+                for (int i = 0; i < slice.items.length; i++)
+                  _studentTableRow(
+                    context,
+                    slice.items[i],
+                    sections,
+                    rowNumber: slice.startIndex + i + 1,
+                    isLast: i == slice.items.length - 1,
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        _paginationBar(
+          start: slice.startIndex + 1,
+          end: slice.endIndex,
+          total: filteredStudents.length,
+          page: slice.page,
+          totalPages: slice.totalPages,
+        ),
+      ],
+    );
+  }
+
+  Widget _studentTableHeader() {
+    final headerStyle = GoogleFonts.inter(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.4,
+      color: const Color(0xFF64748B),
+    );
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF8FAFC),
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: Row(
+        children: [
+          SizedBox(width: 40, child: Text('#', style: headerStyle)),
+          Expanded(flex: 3, child: Text('STUDENT', style: headerStyle)),
+          Expanded(flex: 2, child: Text('STUDENT ID', style: headerStyle)),
+          SizedBox(width: 220, child: Text('SECTION', style: headerStyle)),
+          SizedBox(
+            width: 60,
+            child: Text('ACTION', textAlign: TextAlign.center, style: headerStyle),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _studentTableRow(
+    BuildContext context,
+    Student student,
+    List<Section> sections, {
+    required int rowNumber,
+    required bool isLast,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: rowNumber.isEven ? const Color(0xFFFCFDFF) : Colors.white,
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(
+              '$rowNumber',
+              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    student.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    student.email.isNotEmpty ? student.email : 'No email recorded',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Text(
+                student.studentId,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF334155),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 220,
+            child: _sectionDropdown(student, sections),
+          ),
+          SizedBox(
+            width: 60,
+            child: Center(child: _deleteStudentButton(context, student)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _studentMobileCard(
+    BuildContext context,
+    Student student,
+    List<Section> sections,
+  ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${student.name} (${student.studentId})',
-                style: GoogleFonts.inter(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              Text(
-                student.email.isNotEmpty ? student.email : 'No email recorded',
-                style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
-              ),
-            ],
-          ),
           Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              if (sections.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: hasSection ? student.sectionId : null,
-                      hint: Text('Assign section', style: GoogleFonts.inter(fontSize: 12)),
-                      isDense: true,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      student.name,
                       style: GoogleFonts.inter(
-                        fontSize: 12,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF0F172A),
                       ),
-                      items: sections
-                          .map((sec) => DropdownMenuItem(
-                                value: sec.id,
-                                child: Text('${sec.courseId.toUpperCase()} · ${sec.name}'),
-                              ))
-                          .toList(),
-                      onChanged: (secId) {
-                        if (secId != null) {
-                          widget.state.moveStudentToSection(student.studentId, secId);
-                        }
-                      },
                     ),
-                  ),
-                ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Remove student account',
-                icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
-                onPressed: () => _confirmDelete(
-                  context,
-                  title: 'Remove ${student.name}?',
-                  message: 'This removes the student profile and their grade records.',
-                  onConfirm: () => widget.state.deleteStudentAccount(student.studentId),
+                    Text(
+                      '${student.studentId} · ${student.email.isNotEmpty ? student.email : 'No email recorded'}',
+                      style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                    ),
+                  ],
                 ),
               ),
+              _deleteStudentButton(context, student),
             ],
           ),
+          if (sections.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _sectionDropdown(student, sections),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _sectionDropdown(Student student, List<Section> sections) {
+    if (sections.isEmpty) {
+      return Text(
+        'No sections',
+        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
+      );
+    }
+    final hasSection = sections.any((s) => s.id == student.sectionId);
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: hasSection ? student.sectionId : null,
+          hint: Text('Assign section', style: GoogleFonts.inter(fontSize: 12)),
+          isDense: true,
+          isExpanded: true,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF0F172A),
+          ),
+          items: sections
+              .map((sec) => DropdownMenuItem(
+                    value: sec.id,
+                    child: Text(
+                      '${sec.courseId.toUpperCase()} · ${sec.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ))
+              .toList(),
+          onChanged: (secId) {
+            if (secId != null) {
+              widget.state.moveStudentToSection(student.studentId, secId);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _deleteStudentButton(BuildContext context, Student student) {
+    return IconButton(
+      tooltip: 'Remove student account',
+      icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+      onPressed: () => _confirmDelete(
+        context,
+        title: 'Remove ${student.name}?',
+        message: 'This removes the student profile and their grade records.',
+        onConfirm: () => widget.state.deleteStudentAccount(student.studentId),
+      ),
+    );
+  }
+
+  Widget _paginationBar({
+    required int start,
+    required int end,
+    required int total,
+    required int page,
+    required int totalPages,
+  }) {
+    final canPrev = page > 0;
+    final canNext = page < totalPages - 1;
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Showing $start–$end of $total students',
+          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton.icon(
+              onPressed: canPrev ? () => setState(() => _studentPage = page - 1) : null,
+              icon: const Icon(Icons.chevron_left, size: 16),
+              label: const Text('Prev'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: const Size(0, 32),
+                textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'Page ${page + 1} of $totalPages',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF334155),
+                ),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: canNext ? () => setState(() => _studentPage = page + 1) : null,
+              icon: const Icon(Icons.chevron_right, size: 16),
+              iconAlignment: IconAlignment.end,
+              label: const Text('Next'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: const Size(0, 32),
+                textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
