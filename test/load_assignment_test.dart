@@ -120,4 +120,33 @@ void main() {
     expect(state.isStudentEnrolledInSheet('2026-0002', it301.id, isLab: false), isFalse);
     expect(state.isStudentEnrolledInSheet('2026-0002', it301.id, isLab: true), isTrue);
   });
+
+  test('handles Excel TimeCellValue, HH:MM:SS, and ONLINE typo with trailing L', () {
+    final excel = Excel.createExcel();
+    final sheet = excel[excel.getDefaultSheet()!];
+    final headers = ['Time', '', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    for (var c = 0; c < headers.length; c++) {
+      sheet.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 0)).value =
+          TextCellValue(headers[c]);
+    }
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 1)).value =
+        TimeCellValue(hour: 10, minute: 0, second: 0);
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 1)).value =
+        TimeCellValue(hour: 10, minute: 30, second: 0);
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 2)).value =
+        TextCellValue('10:30:00');
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 2)).value =
+        TextCellValue('11:00:00');
+
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: 2)).value =
+        TextCellValue('AMCL\nIT302\n43191\nLAB 3\nMR. CACHO');
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: 1)).value =
+        TextCellValue('AMCL\n43193\nIT302\nONLINE\nMR. CACHO');
+
+    final parsed = LoadAssignmentParser.parseBytes(Uint8List.fromList(excel.encode()!));
+    expect(parsed.length, 1);
+    expect(parsed.first.sectionName, 'IT302');
+    expect(parsed.first.lecSchedId, '43193');
+    expect(parsed.first.labSchedId, '43191');
+  });
 }

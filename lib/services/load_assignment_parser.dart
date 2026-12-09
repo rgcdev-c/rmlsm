@@ -44,6 +44,7 @@ class _RawBlock {
   final String dayAbbr;
   final String timeRange;
   final bool hasLabHint;
+  final bool hasOnlineHint;
 
   _RawBlock({
     required this.rawCode,
@@ -52,6 +53,7 @@ class _RawBlock {
     required this.dayAbbr,
     required this.timeRange,
     required this.hasLabHint,
+    required this.hasOnlineHint,
   });
 }
 
@@ -78,7 +80,7 @@ class LoadAssignmentParser {
 
   static final _schedIdRe = RegExp(r'^\d{5}$');
   static final _sectionRe = RegExp(r'^[A-Z]{2,5}\s?\d{2,4}[A-Z]?$');
-  static final _timeRe = RegExp(r'^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$', caseSensitive: false);
+  static final _timeRe = RegExp(r'^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$', caseSensitive: false);
 
   static List<ParsedLoadSection> parseBytes(Uint8List bytes) {
     final excel = Excel.decodeBytes(bytes);
@@ -98,9 +100,22 @@ class LoadAssignmentParser {
   static String _cellStr(Data? cell) {
     final v = cell?.value;
     if (v == null) return '';
+    if (v is TimeCellValue) {
+      return '${v.hour}:${v.minute.toString().padLeft(2, '0')}';
+    }
+    if (v is DateTimeCellValue) {
+      return '${v.hour}:${v.minute.toString().padLeft(2, '0')}';
+    }
     if (v is IntCellValue) return v.value.toString();
     if (v is DoubleCellValue) {
       final d = v.value;
+      // Excel stores bare times as a fraction of a 24-hour day (0 < d < 1).
+      if (d > 0 && d < 1) {
+        final totalMin = (d * 24 * 60).round();
+        final h = totalMin ~/ 60;
+        final m = totalMin % 60;
+        return '$h:${m.toString().padLeft(2, '0')}';
+      }
       return d == d.roundToDouble() ? d.toInt().toString() : d.toString();
     }
     return v.toString().trim();
@@ -190,16 +205,19 @@ class LoadAssignmentParser {
     }
     if (blocks.isEmpty) return const [];
 
-    // 6. Determine which codes are LAB variants (e.g. AMCL when AMC exists, or LAB room hint).
+    // 6. Determine which codes are LAB variants (e.g. AMCL when AMC exists, or any block with LAB room hint).
     final allCodes = blocks.map((b) => b.rawCode).toSet();
+    final labRoomCodes = blocks.where((b) => b.hasLabHint).map((b) => b.rawCode).toSet();
     final grouped = <String, _MutablePair>{};
 
     for (final b in blocks) {
-      final bool isLab = (b.rawCode.endsWith('L') &&
-              b.rawCode.length > 2 &&
-              allCodes.contains(b.rawCode.substring(0, b.rawCode.length - 1))) ||
-          (b.rawCode.endsWith('L') && b.hasLabHint);
-      final baseCode = isLab && b.rawCode.endsWith('L')
+      final bool looksLikeLabCode = b.rawCode.endsWith('L') &&
+          b.rawCode.length > 2 &&
+          (allCodes.contains(b.rawCode.substring(0, b.rawCode.length - 1)) ||
+              labRoomCodes.contains(b.rawCode));
+      // If a block is explicitly ONLINE without a LAB room, treat it as LEC even if typed with trailing 'L'.
+      final bool isLab = looksLikeLabCode && !(b.hasOnlineHint && !b.hasLabHint);
+      final baseCode = looksLikeLabCode
           ? b.rawCode.substring(0, b.rawCode.length - 1)
           : b.rawCode;
 
@@ -259,6 +277,7 @@ class LoadAssignmentParser {
     String schedId = '';
     String section = '';
     bool hasLabHint = false;
+    bool hasOnlineHint = false;
 
     for (var i = 1; i < lines.length; i++) {
       final line = lines[i];
@@ -273,6 +292,7 @@ class LoadAssignmentParser {
         section = upper.replaceAll(' ', '');
       }
       if (upper.startsWith('LAB')) hasLabHint = true;
+      if (upper.contains('ONLINE')) hasOnlineHint = true;
     }
 
     if (section.isEmpty && schedId.isEmpty) return null;
@@ -291,6 +311,7 @@ class LoadAssignmentParser {
       dayAbbr: dayAbbr,
       timeRange: timeRange,
       hasLabHint: hasLabHint,
+      hasOnlineHint: hasOnlineHint,
     );
   }
 
