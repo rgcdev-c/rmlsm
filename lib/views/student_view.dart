@@ -156,7 +156,7 @@ class _StudentViewState extends State<StudentView> {
                     OutlinedButton.icon(
                       onPressed: () => _showJoinSubjectDialog(context),
                       icon: const Icon(Icons.add_circle_outline, size: 16),
-                      label: const Text('Join Subject'),
+                      label: const Text('Input Sched ID'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF0D9488),
                         side: const BorderSide(color: Color(0xFF0D9488)),
