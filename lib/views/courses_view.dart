@@ -21,19 +21,11 @@ class _CoursesViewState extends State<CoursesView> {
   final _inviteCodeController = TextEditingController();
   bool _isSubmittingCode = false;
   int _activeTab = 0; // 0: Active, 1: Archived
-  final Set<String> _expandedSubjects = {};
 
   @override
   void dispose() {
     _inviteCodeController.dispose();
     super.dispose();
-  }
-
-  // Accordion at subject level: one collapsed banner per subject.
-  void _toggleSubject(String subject) {
-    setState(() {
-      if (!_expandedSubjects.remove(subject)) _expandedSubjects.add(subject);
-    });
   }
 
   Future<void> _handleArchiveCourse(Course course) async {
@@ -423,12 +415,31 @@ class _CoursesViewState extends State<CoursesView> {
             ),
           )
         else
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final group in displayedGroups)
-                _buildTeacherCourseCard(group.first, groupedCourses: group),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              int crossAxisCount = 1;
+              if (constraints.maxWidth > 1100) {
+                crossAxisCount = 3;
+              } else if (constraints.maxWidth > 700) {
+                crossAxisCount = 2;
+              }
+
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 24,
+                  mainAxisSpacing: 24,
+                  childAspectRatio: 0.72,
+                ),
+                itemCount: displayedGroups.length,
+                itemBuilder: (context, index) {
+                  final group = displayedGroups[index];
+                  return _buildTeacherCourseCard(group.first, groupedCourses: group);
+                },
+              );
+            },
           ),
       ],
     );
@@ -441,10 +452,8 @@ class _CoursesViewState extends State<CoursesView> {
         widget.state.sections.where((s) => courseById.containsKey(s.courseId)).toList();
     final nonTemplate = rawSections.where((s) => s.name.toLowerCase() != 'template').toList();
     final courseSections = nonTemplate.isNotEmpty ? nonTemplate : rawSections;
-    final isCollapsed = !_expandedSubjects.contains(course.subject);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -561,67 +570,29 @@ class _CoursesViewState extends State<CoursesView> {
                             ],
                           ),
                         ],
-                        const SizedBox(width: 6),
-                        InkWell(
-                          onTap: () => _toggleSubject(course.subject),
-                          child: Icon(
-                            isCollapsed ? Icons.expand_more : Icons.expand_less,
-                            color: const Color(0xFF94A3B8),
-                            size: 20,
-                          ),
-                        ),
                       ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                InkWell(
-                  onTap: () => _toggleSubject(course.subject),
-                  child: Text(
-                    course.subject,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                Text(
+                  course.subject,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
                 ),
-                if (isCollapsed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final sec in courseSections)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Section ${sec.name}',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
               ],
             ),
           ),
 
           // Body: Program Head sees Assigned Teachers; Teacher sees Sections
-          if (!isCollapsed && widget.state.isProgramHead)
+          if (widget.state.isProgramHead)
             ..._buildProgramHeadAssignedTeachers(course)
-          else if (!isCollapsed) ...[
+          else ...[
           // Active Sections Header
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
@@ -657,9 +628,10 @@ class _CoursesViewState extends State<CoursesView> {
             ),
           ),
 
-          // List of sections
-          courseSections.isEmpty
-              ? Center(
+          // List of sections (scrollable viewport)
+          Expanded(
+            child: courseSections.isEmpty
+                ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Text(
@@ -669,10 +641,8 @@ class _CoursesViewState extends State<CoursesView> {
                       ),
                     ),
                   )
-              : ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: courseSections.length,
                     itemBuilder: (context, index) {
                       final section = courseSections[index];
@@ -889,6 +859,7 @@ class _CoursesViewState extends State<CoursesView> {
                       );
                     },
                   ),
+          ),
           ],
           const SizedBox(height: 8),
         ],
