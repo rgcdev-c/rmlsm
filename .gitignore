@@ -55,3 +55,6 @@ run.ps1
 
 # Obsidian
 .obsidian/
+
+# Supabase CLI local state
+supabase/.temp/

@@ -529,6 +529,27 @@ class _LessonsViewState extends State<LessonsView> {
     );
   }
 
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Links live in resource chips and in the description; one opener for both.
+  Future<void> _openResource(String raw) async {
+    final value = raw.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme) {
+      _toast('Opening mock/local resource: $value');
+      return;
+    }
+    var opened = false;
+    try {
+      opened = await canLaunchUrl(uri) &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) _toast('Could not open resource: $value');
+  }
+
   Widget _buildLessonCard(Lesson lesson, bool isTeacher) {
     // Look up linked activity details
     Activity? linkedActivity;
@@ -634,16 +655,31 @@ class _LessonsViewState extends State<LessonsView> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        lesson.description.isNotEmpty
-                            ? lesson.description
-                            : 'No description provided for this lesson module.',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          color: const Color(0xFF475569),
-                          height: 1.4,
-                        ),
-                      ),
+                      // shortcut: only a URL on its own line is clickable; add a URL matcher if inline links show up.
+                      for (final line in (lesson.description.isNotEmpty
+                              ? lesson.description
+                              : 'No description provided for this lesson module.')
+                          .split('\n'))
+                        line.trim().startsWith('http')
+                            ? InkWell(
+                                onTap: () => _openResource(line.trim()),
+                                child: Text(
+                                  line.trim(),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    color: const Color(0xFF0D9488),
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                line,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  color: const Color(0xFF475569),
+                                  height: 1.4,
+                                ),
+                              ),
 
 
                     ],
@@ -711,46 +747,7 @@ class _LessonsViewState extends State<LessonsView> {
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: InkWell(
-                            onTap: () async {
-                              final String urlString = res.trim();
-                              if (urlString.isEmpty) return;
-                              
-                              Uri? uri;
-                              if (urlString.startsWith('http://') || urlString.startsWith('https://')) {
-                                uri = Uri.tryParse(urlString);
-                              } else {
-                                uri = Uri.tryParse(urlString);
-                              }
-
-                              if (uri != null && uri.hasScheme) {
-                                try {
-                                  if (await canLaunchUrl(uri)) {
-                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                  } else {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Could not open resource: $res')),
-                                      );
-                                    }
-                                  }
-                                } catch (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Error opening resource: $e')),
-                                    );
-                                  }
-                                }
-                              } else {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Opening mock/local resource: $res'),
-                                      backgroundColor: const Color(0xFF0D9488),
-                                    ),
-                                  );
-                                }
-                              }
-                            },
+                            onTap: () => _openResource(res),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
