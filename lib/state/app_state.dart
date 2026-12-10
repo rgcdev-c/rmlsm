@@ -2983,15 +2983,34 @@ class AppStateController extends ChangeNotifier {
     SupabaseService.instance.addAuditLog(entry);
   }
 
-  Future<void> addLesson(Lesson lesson) async {
-    _lessons.add(lesson);
-    await SupabaseService.instance.upsertLesson(lesson);
-    
-    addAuditItem(
-      'LESSON CREATED',
-      'Created lesson "${lesson.title}" for section ${lesson.sectionId}.',
-      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
-    );
+  Future<void> addLesson(Lesson lesson, {bool allSections = false}) async {
+    final targets = (allSections && activeCourseSections.length > 1)
+        ? activeCourseSections
+            .map((sec) => Lesson(
+                  id: '${lesson.id}_${sec.id}',
+                  title: lesson.title,
+                  description: lesson.description,
+                  duration: lesson.duration,
+                  resources: lesson.resources,
+                  isCompleted: lesson.isCompleted,
+                  learningObjectives: lesson.learningObjectives,
+                  discussionPrompt: lesson.discussionPrompt,
+                  relatedActivityId: lesson.relatedActivityId,
+                  sectionId: sec.id,
+                  courseId: sec.courseId,
+                ))
+            .toList()
+        : [lesson];
+
+    for (final item in targets) {
+      _lessons.add(item);
+      await SupabaseService.instance.upsertLesson(item);
+      addAuditItem(
+        'LESSON CREATED',
+        'Created lesson "${item.title}" for section ${item.sectionId}.',
+        _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      );
+    }
     _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
     notifyListeners();
   }
@@ -3031,14 +3050,30 @@ class AppStateController extends ChangeNotifier {
 
   // --- ANNOUNCEMENT MUTATORS ---
 
-  Future<void> addAnnouncement(Announcement announcement) async {
-    _announcements.add(announcement);
-    await SupabaseService.instance.upsertAnnouncement(announcement);
-    addAuditItem(
-      'ANNOUNCEMENT CREATED',
-      'Created announcement "${announcement.title}" for section ${announcement.sectionId}.',
-      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
-    );
+  Future<void> addAnnouncement(Announcement announcement, {bool allSections = false}) async {
+    final targets = (allSections && activeCourseSections.length > 1)
+        ? activeCourseSections
+            .map((sec) => Announcement(
+                  id: '${announcement.id}_${sec.id}',
+                  title: announcement.title,
+                  content: announcement.content,
+                  createdAt: announcement.createdAt,
+                  category: announcement.category,
+                  sectionId: sec.id,
+                  courseId: sec.courseId,
+                ))
+            .toList()
+        : [announcement];
+
+    for (final item in targets) {
+      _announcements.add(item);
+      await SupabaseService.instance.upsertAnnouncement(item);
+      addAuditItem(
+        'ANNOUNCEMENT CREATED',
+        'Created announcement "${item.title}" for section ${item.sectionId}.',
+        _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      );
+    }
     notifyListeners();
   }
 

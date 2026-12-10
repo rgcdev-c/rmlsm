@@ -35,6 +35,8 @@ class _LessonsViewState extends State<LessonsView> {
     final durationController = TextEditingController(text: lesson?.duration ?? 'Week 1');
     List<String> attachedFiles = List.from(lesson?.resources ?? []);
     String selectedActivityId = lesson?.relatedActivityId ?? '';
+    bool postToAllSections = false;
+    final multiSectionCount = widget.state.activeCourseSections.length;
 
     showDialog(
       context: context,
@@ -188,6 +190,18 @@ class _LessonsViewState extends State<LessonsView> {
                           });
                         },
                       ),
+                      if (!isEdit && multiSectionCount > 1) ...[
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          value: postToAllSections,
+                          onChanged: (v) => setDialogState(() => postToAllSections = v ?? false),
+                          title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: const Color(0xFF0D9488),
+                          dense: true,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -220,7 +234,7 @@ class _LessonsViewState extends State<LessonsView> {
                     if (isEdit) {
                       await widget.state.updateLesson(newLesson);
                     } else {
-                      await widget.state.addLesson(newLesson);
+                      await widget.state.addLesson(newLesson, allSections: postToAllSections);
                     }
 
                     Navigator.of(context).pop();

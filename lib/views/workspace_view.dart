@@ -141,6 +141,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     final TextEditingController titleController = TextEditingController();
     final TextEditingController contentController = TextEditingController();
     String category = 'General';
+    bool postToAllSections = false;
+    final multiSectionCount = widget.state.activeCourseSections.length;
 
     showDialog(
       context: context,
@@ -194,6 +196,18 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
+                  if (multiSectionCount > 1) ...[
+                    const SizedBox(height: 8),
+                    CheckboxListTile(
+                      value: postToAllSections,
+                      onChanged: (v) => setDialogState(() => postToAllSections = v ?? false),
+                      title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: const Color(0xFF0D9488),
+                      dense: true,
+                    ),
+                  ],
                 ],
               ),
               actions: [
@@ -219,12 +233,14 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         courseId: courseId,
                       );
 
-                      await widget.state.addAnnouncement(ann);
+                      await widget.state.addAnnouncement(ann, allSections: postToAllSections);
                       setState(() {});
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Announcement "${ann.title}" published!'),
+                          content: Text(postToAllSections
+                              ? 'Announcement "${ann.title}" published to all $multiSectionCount sections!'
+                              : 'Announcement "${ann.title}" published!'),
                           backgroundColor: const Color(0xFF0D9488),
                         ),
                       );
@@ -1384,6 +1400,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     if (selectedActivityId != null && !widget.state.activities.any((a) => a.id == selectedActivityId)) {
       selectedActivityId = null;
     }
+    bool postToAllSections = false;
+    final multiSectionCount = widget.state.activeCourseSections.length;
 
     showDialog(
       context: context,
@@ -1528,6 +1546,18 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
+                      if (!isEdit && multiSectionCount > 1) ...[
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          value: postToAllSections,
+                          onChanged: (v) => setDialogState(() => postToAllSections = v ?? false),
+                          title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: const Color(0xFF0D9488),
+                          dense: true,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1564,7 +1594,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     if (isEdit) {
                       await widget.state.updateLesson(newLesson);
                     } else {
-                      await widget.state.addLesson(newLesson);
+                      await widget.state.addLesson(newLesson, allSections: postToAllSections);
                     }
 
                     setState(() {});

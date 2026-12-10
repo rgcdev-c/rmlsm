@@ -21,3 +21,4 @@ Part of [[Home]].
 - `sched_id_test.dart` — Sched ID must be exactly 5 numbers
 - `student_pagination_test.dart` — student list pagination slicing and bounds clamping
 - `load_assignment_test.dart` — Excel load-assignment parsing and LEC/LAB dual Sched ID enrollment
+- `post_all_sections_test.dart` — Posting lessons and announcements to all sections of the active course
