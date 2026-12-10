@@ -739,6 +739,7 @@ class FacultyMonitorView extends StatelessWidget {
         ),
         child: ExpansionTile(
           initiallyExpanded: bySubject.length == 1,
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
           shape: const Border(),
           collapsedShape: const Border(),
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
