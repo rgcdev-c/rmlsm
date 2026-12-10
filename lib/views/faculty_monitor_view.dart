@@ -364,7 +364,7 @@ class FacultyMonitorView extends StatelessWidget {
               style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF94A3B8)),
             )
           else
-            ...ownedCourses.map((c) => _courseRow(context, c)),
+            ..._subjectGroups(context, ownedCourses),
         ],
       ),
     );
@@ -718,7 +718,72 @@ class FacultyMonitorView extends StatelessWidget {
     );
   }
 
-  Widget _courseRow(BuildContext context, Course course, {bool showDeploy = false}) {
+  // One accordion per subject: versions stay inside, all their sections show as labels in the header.
+  List<Widget> _subjectGroups(BuildContext context, List<Course> courses) {
+    final bySubject = <String, List<Course>>{};
+    for (final c in courses) {
+      bySubject.putIfAbsent(c.subject, () => []).add(c);
+    }
+    return bySubject.entries.map((entry) {
+      final versions = entry.value;
+      final sections = [
+        for (final c in versions)
+          ...state.sections.where((s) => s.courseId == c.id),
+      ];
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: ExpansionTile(
+          initiallyExpanded: bySubject.length == 1,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+          title: Text(
+            entry.key,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          subtitle: sections.isEmpty
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: sections
+                        .map((sec) => ActionChip(
+                              label: Text(
+                                sec.name,
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: const Color(0xFFF8FAFC),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              onPressed: () {
+                                state.setActiveSection(sec.id);
+                                onNavigate('gradebook');
+                              },
+                            ))
+                        .toList(),
+                  ),
+                ),
+          children: [
+            for (final c in versions) _courseRow(context, c, showSections: false),
+          ],
+        ),
+      );
+    }).toList();
+  }
+
+  Widget _courseRow(BuildContext context, Course course, {bool showDeploy = false, bool showSections = true}) {
     final courseSections = state.sections.where((s) => s.courseId == course.id).toList();
     final studentCount = course.enrolledStudentIds.length;
     return Container(
@@ -798,7 +863,7 @@ class FacultyMonitorView extends StatelessWidget {
               ),
             ],
           ),
-          if (courseSections.isNotEmpty) ...[
+          if (showSections && courseSections.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
