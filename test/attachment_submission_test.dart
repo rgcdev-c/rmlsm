@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gradecraft/models/gradebook_models.dart';
+import 'package:gradecraft/services/grade_calculation_service.dart';
+import 'package:gradecraft/state/app_state.dart';
+
+void main() {
+  GradeRecord recordFor(AppStateController state, String studentId, String activityId) =>
+      state.scores.singleWhere((s) => s.studentId == studentId && s.activityId == activityId);
+
+  test('turn in stores attachments and survives score-only grading', () {
+    final state = AppStateController();
+    state.submitWork('stu1', 'act1', [
+      'https://drive.example.com/paper.pdf',
+      ' https://youtu.be/x ',
+    ]);
+
+    var record = recordFor(state, 'stu1', 'act1');
+    expect(record.answers.map((a) => a.answerText),
+        ['https://drive.example.com/paper.pdf', 'https://youtu.be/x']);
+    expect(record.answers.every((a) => a.questionId == kAttachmentQuestionId), isTrue);
+
+    // Gradebook/rubric saves pass no answers; they must not wipe attachments.
+    state.saveStudentScore('stu1', 'act1', 80);
+    record = recordFor(state, 'stu1', 'act1');
+    expect(record.rawScore, 80);
+    expect(record.answers.length, 2);
+
+    // Re-turn-in replaces attachments but keeps the posted grade.
+    state.submitWork('stu1', 'act1', ['https://example.com/v2.pdf']);
+    record = recordFor(state, 'stu1', 'act1');
+    expect(record.rawScore, 80);
+    expect(record.answers.single.answerText, 'https://example.com/v2.pdf');
+
+    // Unsubmit after grading keeps the grade, drops the attachments.
+    state.unsubmitWork('stu1', 'act1');
+    record = recordFor(state, 'stu1', 'act1');
+    expect(record.rawScore, 80);
+    expect(record.answers, isEmpty);
+  });
+
+  test('unsubmit of ungraded work removes the record', () {
+    final state = AppStateController();
+    state.submitWork('stu1', 'act1', ['https://example.com/a.pdf']);
+    state.unsubmitWork('stu1', 'act1');
+    expect(state.scores.where((s) => s.studentId == 'stu1'), isEmpty);
+  });
+
+  test('attachment-only work is not a zero before its due date, but counts after', () {
+    Activity act(String date) => Activity(
+          id: 'a1',
+          title: 'a1',
+          categoryName: 'Assignments',
+          hps: 100,
+          date: date,
+          period: GradingPeriod.midterm,
+          sectionId: 'sec1',
+        );
+    final record = GradeRecord(
+      studentId: 'stu1',
+      activityId: 'a1',
+      rawScore: 0,
+      answers: const [
+        QuizSubmissionAnswer(
+            questionId: kAttachmentQuestionId, answerText: 'https://example.com/a.pdf'),
+      ],
+    );
+    CategoryResult run(String date) => GradeCalculationService.calculateCategory(
+          studentId: 'stu1',
+          sectionId: 'sec1',
+          categoryName: 'Assignments',
+          weight: 0.2,
+          period: GradingPeriod.midterm,
+          activities: [act(date)],
+          scores: [record],
+        );
+
+    expect(run('2999-01-15').percentage, isNull);
+    expect(run('2020-01-15').percentage, closeTo(50.0, 0.001));
+  });
+}

@@ -2250,6 +2250,8 @@ class AppStateController extends ChangeNotifier {
     final String previous = existingIdx == -1
         ? '—'
         : '${_trim(_scores[existingIdx].rawScore)}/${_trim(act.hps)}';
+    final existingAnswers =
+        existingIdx == -1 ? const <QuizSubmissionAnswer>[] : _scores[existingIdx].answers;
 
     _scores.removeWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
     final gr = GradeRecord(
@@ -2257,7 +2259,8 @@ class AppStateController extends ChangeNotifier {
       activityId: activityId,
       rawScore: rawScore,
       remarks: remarks,
-      answers: answers,
+      // Score-only saves (gradebook cells, rubric sliders) must not wipe submitted answers/attachments.
+      answers: answers.isNotEmpty ? answers : existingAnswers,
     );
     _scores.add(gr);
     SupabaseService.instance.upsertGradeRecord(gr);
@@ -2273,6 +2276,70 @@ class AppStateController extends ChangeNotifier {
       targetStudent: stud.name,
     );
 
+    notifyListeners();
+  }
+
+  /// Turns in a student's file/link attachments for a non-quiz activity, preserving any grade already posted.
+  void submitWork(String studentId, String activityId, List<String> attachments) {
+    final act = _activities.firstWhere((a) => a.id == activityId,
+        orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
+    final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
+    final existing = idx == -1 ? null : _scores[idx];
+    final values = attachments.where((a) => a.trim().isNotEmpty).map((a) => a.trim()).toList();
+    final record = GradeRecord(
+      studentId: studentId,
+      activityId: activityId,
+      rawScore: existing?.rawScore ?? 0,
+      remarks: existing?.remarks ?? '',
+      answers: [
+        for (final v in values) QuizSubmissionAnswer(questionId: kAttachmentQuestionId, answerText: v),
+      ],
+    );
+    if (idx == -1) {
+      _scores.add(record);
+    } else {
+      _scores[idx] = record;
+    }
+    SupabaseService.instance.upsertGradeRecord(record);
+    addAuditItem(
+      'WORK TURNED IN',
+      'Turned in ${values.length} attachment(s) for "${act.title}".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      sourceId: act.id,
+      sourceLabel: act.title,
+      targetStudent: studentId,
+    );
+    notifyListeners();
+  }
+
+  /// Withdraws turned-in attachments; a teacher-posted grade, if any, stays on the record.
+  void unsubmitWork(String studentId, String activityId) {
+    final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
+    if (idx == -1) return;
+    final existing = _scores[idx];
+    if (existing.rawScore == 0 && existing.remarks.isEmpty) {
+      _scores.removeAt(idx);
+      SupabaseService.instance.deleteGradeRecord(studentId, activityId);
+    } else {
+      final record = GradeRecord(
+        studentId: studentId,
+        activityId: activityId,
+        rawScore: existing.rawScore,
+        remarks: existing.remarks,
+      );
+      _scores[idx] = record;
+      SupabaseService.instance.upsertGradeRecord(record);
+    }
+    final act = _activities.firstWhere((a) => a.id == activityId,
+        orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
+    addAuditItem(
+      'WORK UNSUBMITTED',
+      'Unsubmitted work for "${act.title}".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      sourceId: act.id,
+      sourceLabel: act.title,
+      targetStudent: studentId,
+    );
     notifyListeners();
   }
 

@@ -5,6 +5,7 @@ import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/supabase_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class StudentView extends StatefulWidget {
   final Function(String) onNavigate;
@@ -599,6 +600,41 @@ class _StudentViewState extends State<StudentView> {
     return '$month ${dt.day}, ${dt.year} at $hour:$minute $amPm';
   }
 
+  Widget _taskActionButton(String label, VoidCallback onTap) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE6F4F1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0D9488),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 12,
+                color: Color(0xFF0D9488),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPendingDeadlinesCard() {
     final String activeStudentId = widget.state.activeStudentId;
     final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
@@ -720,43 +756,25 @@ class _StudentViewState extends State<StudentView> {
                     } else {
                       statusText = 'Interactive Quiz - Take Now!';
                       statusColor = const Color(0xFF0D9488); // Teal
-                      actionWidget = MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: () => _confirmStartQuiz(activity),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE6F4F1),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Start',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF0D9488),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 12,
-                                  color: Color(0xFF0D9488),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
+                      actionWidget = _taskActionButton('Start', () => _confirmStartQuiz(activity));
                     }
                   }
                 } else {
                   // Non-quiz item
-                  if (hasSubmitted) {
+                  final attachments = record == null
+                      ? const <String>[]
+                      : record.answers
+                          .where((a) => a.questionId == kAttachmentQuestionId)
+                          .map((a) => a.answerText)
+                          .toList();
+                  if (attachments.isNotEmpty) {
+                    statusText = record!.rawScore > 0
+                        ? 'Graded: ${record.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}'
+                        : 'Turned in';
+                    statusColor = Colors.green;
+                    actionWidget =
+                        _taskActionButton('View work', () => _showAssignmentWork(activity));
+                  } else if (hasSubmitted) {
                     statusText = 'Graded: ${record.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}';
                     statusColor = Colors.green;
                   } else {
@@ -769,9 +787,14 @@ class _StudentViewState extends State<StudentView> {
                     } else if (isPastDeadline) {
                       statusText = 'Missed - Automatic Zero (0.0)';
                       statusColor = const Color(0xFFEF4444); // Red
-                    } else {
+                    } else if (!activity.allowOnlineSubmission) {
                       statusText = 'Pending Submission';
                       statusColor = const Color(0xFF4F46E5); // Indigo
+                    } else {
+                      statusText = 'Not turned in';
+                      statusColor = const Color(0xFF4F46E5); // Indigo
+                      actionWidget = _taskActionButton(
+                          'Turn in work', () => _showAssignmentWork(activity));
                     }
                   }
                 }
@@ -943,6 +966,351 @@ class _StudentViewState extends State<StudentView> {
       if (l.relatedActivityId == activity.id) return l;
     }
     return null;
+  }
+
+  String _attachmentLabel(String value) {
+    final name = value.split('/').last;
+    try {
+      return Uri.decodeComponent(name);
+    } catch (_) {
+      return name;
+    }
+  }
+
+  Future<void> _openUrl(String raw) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri.tryParse(raw.trim());
+    var opened = false;
+    try {
+      opened = uri != null &&
+          uri.hasScheme &&
+          await canLaunchUrl(uri) &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not open: $raw')));
+    }
+  }
+
+  // Classroom-style assignment page: instructions left, "Your work" panel right.
+  void _showAssignmentWork(Activity activity) {
+    final studentId = widget.state.activeStudentId;
+    if (studentId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enroll in this section first to turn in work.')),
+      );
+      return;
+    }
+    final recordIdx = widget.state.scores
+        .indexWhere((s) => s.studentId == studentId && s.activityId == activity.id);
+    final record = recordIdx == -1 ? null : widget.state.scores[recordIdx];
+    final draft = <String>[
+      for (final a in record?.answers ?? const <QuizSubmissionAnswer>[])
+        if (a.questionId == kAttachmentQuestionId) a.answerText,
+    ];
+    var turnedIn = draft.isNotEmpty;
+    var uploading = false;
+    var showLinkField = false;
+    final linkController = TextEditingController();
+
+    final untilDt = activity.until != null ? DateTime.tryParse(activity.until!) : null;
+    DateTime? dueDt;
+    if (activity.date.isNotEmpty) {
+      dueDt = DateTime.tryParse(
+          activity.date.contains('T') ? activity.date : '${activity.date}T23:59:59');
+    }
+    final now = DateTime.now();
+    final pastDue =
+        (untilDt != null && now.isAfter(untilDt)) || (dueDt != null && now.isAfter(dueDt));
+    final dueLabel = activity.until ?? activity.date;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        void toast(String message) =>
+            ScaffoldMessenger.of(dialogCtx).showSnackBar(SnackBar(content: Text(message)));
+
+        return StatefulBuilder(
+          builder: (ctx, setDlg) {
+            Future<void> addFile() async {
+              final picked = await FilePicker.pickFiles(withData: true);
+              if (picked == null || picked.files.isEmpty) return;
+              final file = picked.files.first;
+              if (file.bytes == null) return;
+              setDlg(() => uploading = true);
+              final path =
+                  'submissions/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+              final url = await SupabaseService.instance.uploadLessonAttachment(path, file.bytes!);
+              setDlg(() => uploading = false);
+              if (url == null) {
+                toast('Failed to upload file.');
+                return;
+              }
+              setDlg(() => draft.add(url));
+            }
+
+            void addLink() {
+              var value = linkController.text.trim();
+              if (value.isEmpty) return;
+              if (!value.startsWith('http://') && !value.startsWith('https://')) {
+                value = 'https://$value';
+              }
+              final uri = Uri.tryParse(value);
+              if (uri == null || !uri.hasAuthority || !uri.host.contains('.')) {
+                toast('Enter a valid link.');
+                return;
+              }
+              setDlg(() {
+                draft.add(value);
+                linkController.clear();
+                showLinkField = false;
+              });
+            }
+
+            Widget attachmentTile(String item) {
+              final isLink = item.startsWith('http');
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(isLink ? Icons.link : Icons.attach_file,
+                        size: 16, color: const Color(0xFF0D9488)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _openUrl(item),
+                        child: Text(
+                          _attachmentLabel(item),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F766E),
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!turnedIn)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16, color: Color(0xFF64748B)),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => setDlg(() => draft.remove(item)),
+                        tooltip: 'Remove',
+                      ),
+                  ],
+                ),
+              );
+            }
+
+            final outlineStyle = OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF0D9488),
+              side: const BorderSide(color: Color(0xFF0D9488)),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            );
+
+            final workPanel = Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF3F8),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Your work',
+                        style: GoogleFonts.outfit(
+                            fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      ),
+                      const Spacer(),
+                      Text(
+                        turnedIn ? 'Turned in' : 'Not turned in',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: turnedIn ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (draft.isEmpty)
+                    Text(
+                      'Attach files or links, then turn them in.',
+                      style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                    )
+                  else
+                    for (final item in draft) attachmentTile(item),
+                  if (!turnedIn) ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(
+                      onPressed: (uploading || pastDue) ? null : addFile,
+                      icon: const Icon(Icons.upload_file, size: 18),
+                      label: Text(uploading ? 'Uploading…' : 'Add file'),
+                      style: outlineStyle,
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: pastDue
+                          ? null
+                          : () => setDlg(() => showLinkField = !showLinkField),
+                      icon: const Icon(Icons.link, size: 18),
+                      label: const Text('Add link'),
+                      style: outlineStyle,
+                    ),
+                    if (showLinkField) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: linkController,
+                        decoration: const InputDecoration(
+                            hintText: 'Paste link (https://…)', isDense: true, border: OutlineInputBorder()),
+                        onSubmitted: (_) => addLink(),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                              onPressed: () => setDlg(() => showLinkField = false),
+                              child: const Text('Cancel')),
+                          const SizedBox(width: 8),
+                          ElevatedButton(onPressed: addLink, child: const Text('Add')),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: (draft.isEmpty || uploading || pastDue)
+                          ? null
+                          : () {
+                              widget.state.submitWork(studentId, activity.id, draft);
+                              setDlg(() => turnedIn = true);
+                              toast('Work turned in.');
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D9488),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Turn in'),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton(
+                      onPressed: pastDue
+                          ? null
+                          : () {
+                              widget.state.unsubmitWork(studentId, activity.id);
+                              setDlg(() => turnedIn = false);
+                            },
+                      style: outlineStyle,
+                      child: const Text('Unsubmit'),
+                    ),
+                  ],
+                  if (pastDue) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Work cannot be turned in after the due date',
+                      style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          color: const Color(0xFF64748B)),
+                    ),
+                  ],
+                ],
+              ),
+            );
+
+            final instructions = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                          color: Color(0xFFFFE8D6), shape: BoxShape.circle),
+                      child: const Icon(Icons.assignment_outlined,
+                          size: 20, color: Color(0xFF9A3412)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        activity.title,
+                        style: GoogleFonts.outfit(
+                            fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      ),
+                    ),
+                    IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(dialogCtx).pop()),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${activity.hps.toInt()} points${dueLabel.isEmpty ? '' : ' | Due $dueLabel'}',
+                  style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF334155)),
+                ),
+                const Divider(height: 28),
+                Text(
+                  activity.instructions.trim().isEmpty
+                      ? 'No instructions provided.'
+                      : activity.instructions.trim(),
+                  style: GoogleFonts.inter(
+                      fontSize: 14, color: const Color(0xFF1E293B), height: 1.6),
+                ),
+              ],
+            );
+
+            return Dialog(
+              insetPadding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: 980, maxHeight: MediaQuery.sizeOf(ctx).height * 0.92),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: LayoutBuilder(
+                    builder: (c, constraints) {
+                      final body = constraints.maxWidth > 760
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: instructions),
+                                const SizedBox(width: 20),
+                                SizedBox(width: 320, child: workPanel),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                instructions,
+                                const SizedBox(height: 20),
+                                workPanel,
+                              ],
+                            );
+                      return SingleChildScrollView(child: body);
+                    },
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(() => linkController.dispose());
   }
 
   Future<void> _confirmStartQuiz(Activity activity) async {

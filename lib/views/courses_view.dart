@@ -348,7 +348,6 @@ class _CoursesViewState extends State<CoursesView> {
         : allVisible;
 
     List<List<Course>> groupBySubject(List<Course> list) {
-      if (widget.state.isProgramHead) return list.map((c) => [c]).toList();
       final map = <String, List<Course>>{};
       for (final c in list) {
         map.putIfAbsent(c.subject.toLowerCase(), () => []).add(c);
@@ -591,7 +590,7 @@ class _CoursesViewState extends State<CoursesView> {
 
           // Body: Program Head sees Assigned Teachers; Teacher sees Sections
           if (widget.state.isProgramHead)
-            ..._buildProgramHeadAssignedTeachers(course)
+            ..._buildProgramHeadAssignedTeachers(course, groupedCourses: group)
           else ...[
           // Active Sections Header
           Padding(
@@ -1196,25 +1195,33 @@ class _CoursesViewState extends State<CoursesView> {
     );
   }
 
-  List<Widget> _buildProgramHeadAssignedTeachers(Course masterCourse) {
-    final deployedCourses = widget.state.allCourses
-        .where((c) => c.sourceCourseId == masterCourse.id && !c.isArchived)
-        .toList();
-    final rows = <({Teacher teacher, Course course})>[];
-    for (final copy in deployedCourses) {
+  List<Widget> _buildProgramHeadAssignedTeachers(Course masterCourse,
+      {List<Course> groupedCourses = const []}) {
+    // One card per subject: gather every teacher's deployed copies and direct
+    // assignments across all courses sharing this subject, grouped by teacher.
+    final masters = groupedCourses.isEmpty ? [masterCourse] : groupedCourses;
+    final masterIds = masters.map((c) => c.id).toSet();
+    final byTeacher = <Teacher, List<Course>>{};
+    void assign(Teacher t, Course c) {
+      final list = byTeacher.putIfAbsent(t, () => []);
+      if (!list.any((x) => x.id == c.id)) list.add(c);
+    }
+
+    for (final copy in widget.state.allCourses) {
+      if (copy.isArchived || !masterIds.contains(copy.sourceCourseId)) continue;
       for (final t in widget.state.teachers) {
-        if (t.courseIds.contains(copy.id)) {
-          rows.add((teacher: t, course: copy));
-        }
+        if (t.courseIds.contains(copy.id)) assign(t, copy);
       }
     }
-    // Also include teachers directly assigned to the master course itself.
     for (final t in widget.state.teachers) {
-      if (t.courseIds.contains(masterCourse.id) &&
-          !rows.any((r) => r.teacher.id == t.id && r.course.id == masterCourse.id)) {
-        rows.add((teacher: t, course: masterCourse));
+      for (final m in masters) {
+        if (t.courseIds.contains(m.id)) assign(t, m);
       }
     }
+    for (final list in byTeacher.values) {
+      list.sort((a, b) => a.section.compareTo(b.section));
+    }
+    final entries = byTeacher.entries.toList();
 
     return [
       Padding(
@@ -1223,7 +1230,7 @@ class _CoursesViewState extends State<CoursesView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Assigned Teachers (${rows.length})',
+              'Assigned Teachers (${entries.length})',
               style: GoogleFonts.outfit(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -1254,7 +1261,7 @@ class _CoursesViewState extends State<CoursesView> {
         ),
       ),
       Expanded(
-        child: rows.isEmpty
+        child: entries.isEmpty
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -1267,9 +1274,10 @@ class _CoursesViewState extends State<CoursesView> {
               )
             : ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: rows.length,
+                itemCount: entries.length,
                 itemBuilder: (context, index) {
-                  final item = rows[index];
+                  final entry = entries[index];
+                  final teacher = entry.key;
                   return Card(
                     elevation: 0,
                     margin: const EdgeInsets.symmetric(vertical: 5),
@@ -1279,27 +1287,27 @@ class _CoursesViewState extends State<CoursesView> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: const Color(0xFFCCFBF1),
-                            child: Text(
-                              item.teacher.name.isNotEmpty ? item.teacher.name[0].toUpperCase() : 'T',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF0F766E),
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: const Color(0xFFCCFBF1),
+                                child: Text(
+                                  teacher.name.isNotEmpty ? teacher.name[0].toUpperCase() : 'T',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF0F766E),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.teacher.name,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  teacher.name,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
                                     fontSize: 13,
@@ -1307,56 +1315,73 @@ class _CoursesViewState extends State<CoursesView> {
                                     color: const Color(0xFF0F172A),
                                   ),
                                 ),
-                                Text(
-                                  'Section ${item.course.section}${item.course.schedule.isNotEmpty ? ' · ${item.course.schedule}' : ''}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                                Builder(builder: (_) {
-                                  final secs = widget.state.sections
-                                      .where((s) => s.courseId == item.course.id)
-                                      .toList();
-                                  if (secs.isEmpty) return const SizedBox.shrink();
-                                  final sec = secs.first;
-                                  final isSched = RegExp(r'^\d{5}$').hasMatch(sec.inviteCode);
-                                  return InkWell(
-                                    onTap: () => _showSchedIdDialog(sec),
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 3),
-                                      child: Text(
-                                        isSched
-                                            ? 'Sched ID: ${sec.inviteCode}  ·  Edit'
-                                            : 'Set Sched ID (5 numbers)',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: isSched ? const Color(0xFF0F766E) : const Color(0xFFD97706),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          for (final course in entry.value)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Section ${course.section}${course.schedule.isNotEmpty ? ' · ${course.schedule}' : ''}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: const Color(0xFF64748B),
+                                          ),
                                         ),
-                                      ),
+                                        Builder(builder: (_) {
+                                          final secs = widget.state.sections
+                                              .where((s) => s.courseId == course.id)
+                                              .toList();
+                                          if (secs.isEmpty) return const SizedBox.shrink();
+                                          final sec = secs.first;
+                                          final isSched = RegExp(r'^\d{5}$').hasMatch(sec.inviteCode);
+                                          return InkWell(
+                                            onTap: () => _showSchedIdDialog(sec),
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(top: 3),
+                                              child: Text(
+                                                isSched
+                                                    ? 'Sched ID: ${sec.inviteCode}  ·  Edit'
+                                                    : 'Set Sched ID (5 numbers)',
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isSched ? const Color(0xFF0F766E) : const Color(0xFFD97706),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                                      ],
                                     ),
-                                  );
-                                }),
-                              ],
+                                  ),
+                                  const SizedBox(width: 6),
+                                  TextButton(
+                                    onPressed: () {
+                                      widget.state.setActiveCourse(course.id);
+                                      widget.onNavigate('gradebook');
+                                    },
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFF0D9488),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text('Grades', style: TextStyle(fontSize: 11.5)),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          TextButton(
-                            onPressed: () {
-                              widget.state.setActiveCourse(item.course.id);
-                              widget.onNavigate('gradebook');
-                            },
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF0D9488),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text('Grades', style: TextStyle(fontSize: 11.5)),
-                          ),
                         ],
                       ),
                     ),

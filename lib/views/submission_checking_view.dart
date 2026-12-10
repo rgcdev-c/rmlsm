@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SubmissionCheckingView extends StatefulWidget {
   final AppStateController state;
@@ -88,6 +89,15 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
         );
       },
     );
+  }
+
+  String _attachmentName(String value) {
+    final name = value.split('/').last;
+    try {
+      return Uri.decodeComponent(name);
+    } catch (_) {
+      return name;
+    }
   }
 
   Widget _buildSubmissionPreviewPanel(Student student, GradedActivity activity) {
@@ -325,44 +335,56 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.picture_as_pdf, color: Colors.red, size: 24),
-                              const SizedBox(width: 12),
-                              Text(
-                                'MATH_201_Submission_${student.studentId}.pdf',
-                                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      Text(
+                        'Student Work',
+                        style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 12),
+                      if (record.answers.where((a) => a.questionId == kAttachmentQuestionId).isEmpty)
+                        Text(
+                          'No work turned in yet.',
+                          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                        )
+                      else
+                        for (final item in record.answers
+                            .where((a) => a.questionId == kAttachmentQuestionId)
+                            .map((a) => a.answerText))
+                          InkWell(
+                            onTap: () async {
+                              final uri = Uri.tryParse(item.trim());
+                              var opened = false;
+                              try {
+                                opened = uri != null &&
+                                    uri.hasScheme &&
+                                    await canLaunchUrl(uri) &&
+                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              } catch (_) {}
+                              if (!opened && mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Could not open: $item')));
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.attach_file, size: 16, color: Color(0xFF0D9488)),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      _attachmentName(item),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF0F766E),
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                          Text(
-                            'Uploaded: May 18, 2026, 2:14 PM',
-                            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      const Divider(),
-                      const SizedBox(height: 16),
-                      Text(
-                        '--- PDF PREVIEW INNER TEXT CONTENT ---',
-                        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF94A3B8)),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Student Answer Paper:\n\n'
-                        'Question 1: Let A = {1, 2, 3} and B = {3, 4, 5}.\n'
-                        'Intersection: A ∩ B = {3}.\n'
-                        'Proof Steps:\n'
-                        '1. Check common elements: only 3 belongs to both A and B.\n'
-                        '2. Hence, set intersection results in a single singleton set containing 3.\n\n'
-                        'Question 2: Cardinality of Set A is 3, Cardinality of Set B is 3.\n'
-                        'Union A ∪ B = {1, 2, 3, 4, 5}. Cardinality is 5.',
-                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF334155), height: 1.6),
-                      ),
                     ],
                   ),
           ),

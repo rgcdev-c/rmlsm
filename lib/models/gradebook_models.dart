@@ -418,6 +418,10 @@ class QuizQuestion {
       );
 }
 
+// shortcut: student file/link attachments ride in the existing grade_records.answers jsonb under this
+// pseudo-question id, avoiding a new submissions table/column; upgrade when attachments need per-file metadata (size, status).
+const String kAttachmentQuestionId = '__attachment__';
+
 class QuizSubmissionAnswer {
   final String questionId;
   final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)

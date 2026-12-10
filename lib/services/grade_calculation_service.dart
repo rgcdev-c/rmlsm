@@ -157,8 +157,10 @@ class GradeCalculationService {
         orElse: () => GradeRecord(studentId: studentId, activityId: act.id, rawScore: 0.0),
       );
 
-      final bool hasSubmitted =
-          match.answers.isNotEmpty || match.rawScore > 0.0 || match.remarks.isNotEmpty;
+      // Attachment-only answers mean "turned in, awaiting grade" — not a 0 until graded or past due.
+      final bool hasSubmitted = match.rawScore > 0.0 ||
+          match.remarks.isNotEmpty ||
+          match.answers.any((a) => a.questionId != kAttachmentQuestionId);
 
       // Work that is not yet due and not yet submitted is not counted against
       // the student — it simply has not entered the record.
