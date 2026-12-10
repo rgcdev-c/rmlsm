@@ -1754,6 +1754,19 @@ class AppStateController extends ChangeNotifier {
     return _sections.where((sec) => sec.courseId == _activeCourseId).toList();
   }
 
+  /// All sections for the active subject across visible non-archived courses
+  /// (covers both multi-section courses and per-section courses from load import).
+  List<Section> get activeSubjectSections {
+    final activeSub = activeCourse.subject.trim().toLowerCase();
+    if (activeSub.isEmpty) return activeCourseSections;
+    final matchingCourseIds = courses
+        .where((c) => !c.isArchived && c.subject.trim().toLowerCase() == activeSub)
+        .map((c) => c.id)
+        .toSet();
+    if (matchingCourseIds.isEmpty) return activeCourseSections;
+    return _sections.where((s) => matchingCourseIds.contains(s.courseId)).toList();
+  }
+
   // --- DASHBOARD SUMMARY METRICS ---
 
   /// Student submissions that still need the teacher's attention: online work
@@ -2984,8 +2997,9 @@ class AppStateController extends ChangeNotifier {
   }
 
   Future<void> addLesson(Lesson lesson, {bool allSections = false}) async {
-    final targets = (allSections && activeCourseSections.length > 1)
-        ? activeCourseSections
+    final subjectSections = activeSubjectSections;
+    final targets = (allSections && subjectSections.length > 1)
+        ? subjectSections
             .map((sec) => Lesson(
                   id: '${lesson.id}_${sec.id}',
                   title: lesson.title,
@@ -3051,8 +3065,9 @@ class AppStateController extends ChangeNotifier {
   // --- ANNOUNCEMENT MUTATORS ---
 
   Future<void> addAnnouncement(Announcement announcement, {bool allSections = false}) async {
-    final targets = (allSections && activeCourseSections.length > 1)
-        ? activeCourseSections
+    final subjectSections = activeSubjectSections;
+    final targets = (allSections && subjectSections.length > 1)
+        ? subjectSections
             .map((sec) => Announcement(
                   id: '${announcement.id}_${sec.id}',
                   title: announcement.title,

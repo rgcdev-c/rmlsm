@@ -142,7 +142,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     final TextEditingController contentController = TextEditingController();
     String category = 'General';
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeCourseSections.length;
+    final multiSectionCount = widget.state.activeSubjectSections.length;
 
     showDialog(
       context: context,
@@ -1401,7 +1401,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
       selectedActivityId = null;
     }
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeCourseSections.length;
+    final multiSectionCount = widget.state.activeSubjectSections.length;
 
     showDialog(
       context: context,

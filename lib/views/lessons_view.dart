@@ -36,7 +36,7 @@ class _LessonsViewState extends State<LessonsView> {
     List<String> attachedFiles = List.from(lesson?.resources ?? []);
     String selectedActivityId = lesson?.relatedActivityId ?? '';
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeCourseSections.length;
+    final multiSectionCount = widget.state.activeSubjectSections.length;
 
     showDialog(
       context: context,

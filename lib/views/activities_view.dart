@@ -1761,8 +1761,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 }
                               }
 
-                              // Get all section IDs of the active course
-                              final allSectionIds = widget.state.activeCourseSections.map((s) => s.id).toList();
+                              // Get all section IDs of the active subject
+                              final allSectionIds = widget.state.activeSubjectSections.map((s) => s.id).toList();
 
                               // Create Activities for each override group and resolved section target
                               for (var override in _assignments) {
@@ -2767,7 +2767,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
 
   Widget _buildAssignToPicker(int index) {
     final override = _assignments[index];
-    final activeSections = widget.state.activeCourseSections;
+    final activeSections = widget.state.activeSubjectSections;
 
     // Available targets to select from dropdown:
     final List<Map<String, String>> dropdownOptions = [];

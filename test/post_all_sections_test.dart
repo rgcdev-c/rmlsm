@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gradecraft/models/gradebook_models.dart';
+import 'package:gradecraft/services/load_assignment_parser.dart';
 import 'package:gradecraft/state/app_state.dart';
 
 void main() {
@@ -45,5 +46,42 @@ void main() {
     state.setActiveSection('sec-other');
     expect(state.lessons, isEmpty);
     expect(state.announcements, isEmpty);
+  });
+
+  test('allSections: true also spans per-section courses sharing the same subject', () async {
+    final state = AppStateController();
+    await state.importLoadAssignmentSections(const [
+      ParsedLoadSection(subjectCode: 'APPDEV', subjectTitle: 'App Dev', sectionName: 'IT301', lecSchedId: '10001'),
+      ParsedLoadSection(subjectCode: 'APPDEV', subjectTitle: 'App Dev', sectionName: 'IT302', lecSchedId: '10002'),
+      ParsedLoadSection(subjectCode: 'NET101', subjectTitle: 'Networking', sectionName: 'IT301', lecSchedId: '20001'),
+    ]);
+
+    final appDevSecs = state.sections.where((s) => s.name == 'IT301' || s.name == 'IT302').toList();
+    final it301 = appDevSecs.firstWhere((s) => s.inviteCode == '10001');
+    final it302 = appDevSecs.firstWhere((s) => s.inviteCode == '10002');
+    final netSec = state.sections.firstWhere((s) => s.inviteCode == '20001');
+
+    state.setActiveSection(it301.id);
+    expect(state.activeSubjectSections.map((s) => s.id).toSet(), {it301.id, it302.id});
+
+    await state.addLesson(
+      Lesson(
+        id: 'l-2',
+        title: 'Module 1',
+        description: 'Flutter',
+        duration: 'Week 1',
+        resources: const [],
+        sectionId: it301.id,
+        courseId: it301.courseId,
+      ),
+      allSections: true,
+    );
+
+    expect(state.lessons.map((l) => l.id).toList(), ['l-2_${it301.id}']);
+    state.setActiveSection(it302.id);
+    expect(state.lessons.map((l) => l.id).toList(), ['l-2_${it302.id}']);
+
+    state.setActiveSection(netSec.id);
+    expect(state.lessons, isEmpty);
   });
 }
