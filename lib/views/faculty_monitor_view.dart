@@ -110,7 +110,8 @@ class FacultyMonitorView extends StatelessWidget {
                   final ownedCourses = allCourses
                       .where((c) => teacher.courseIds.contains(c.id))
                       .toList();
-                  return _teacherCard(context, teacher, ownedCourses);
+                  return _teacherCard(context, teacher, ownedCourses,
+                      initiallyExpanded: teachers.length == 1);
                 }),
             ],
           ),
@@ -251,22 +252,27 @@ class FacultyMonitorView extends StatelessWidget {
     );
   }
 
-  Widget _teacherCard(BuildContext context, Teacher teacher, List<Course> ownedCourses) {
+  Widget _teacherCard(BuildContext context, Teacher teacher, List<Course> ownedCourses,
+      {bool initiallyExpanded = false}) {
     final isTargetSuperAdmin = teacher.email.toLowerCase() == kSuperAdminEmail;
     final canEditRole = state.isSuperAdmin && !isTargetSuperAdmin;
 
     return Container(
+      key: ValueKey(teacher.id),
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
+      child: ExpansionTile(
+        initiallyExpanded: initiallyExpanded,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        tilePadding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+        title: Wrap(
             spacing: 12,
             runSpacing: 8,
             alignment: WrapAlignment.spaceBetween,
@@ -357,6 +363,7 @@ class FacultyMonitorView extends StatelessWidget {
               ),
             ],
           ),
+        children: [
           const Divider(height: 24, color: Color(0xFFE2E8F0)),
           if (ownedCourses.isEmpty)
             Text(
@@ -786,7 +793,8 @@ class FacultyMonitorView extends StatelessWidget {
 
   Widget _courseRow(BuildContext context, Course course, {bool showDeploy = false, bool showSections = true}) {
     final courseSections = state.sections.where((s) => s.courseId == course.id).toList();
-    final studentCount = course.enrolledStudentIds.length;
+    // enrolledStudentIds is legacy and stays empty on the section-enrollment path; count by section like Courses/Dashboard.
+    final studentCount = state.studentCountForSections(courseSections.map((s) => s.id));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -796,7 +804,7 @@ class FacultyMonitorView extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             spacing: 12,
