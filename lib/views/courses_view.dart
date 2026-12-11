@@ -1748,6 +1748,7 @@ class _CoursesViewState extends State<CoursesView> {
     final scheduleValue = SchedulePickerValue(
       hasLab: course.schedule.contains('LAB:'),
     );
+    final meetingCtrl = TextEditingController(text: course.meetingLink);
     String? error;
 
     showDialog(
@@ -1773,6 +1774,21 @@ class _CoursesViewState extends State<CoursesView> {
                     value: scheduleValue,
                     onChanged: () => setDialogState(() => error = null),
                   ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: meetingCtrl,
+                    style: GoogleFonts.inter(fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'Online class link (Google Meet / Zoom)',
+                      hintText: 'https://meet.google.com/...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Shown to students as a "Join online class" button.',
+                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
+                  ),
                   if (error != null) ...[
                     const SizedBox(height: 8),
                     Text(error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
@@ -1794,7 +1810,9 @@ class _CoursesViewState extends State<CoursesView> {
                   return;
                 }
                 final formatted = scheduleValue.format();
-                await widget.state.updateCourseSchedule(course.id, formatted);
+                var link = meetingCtrl.text.trim();
+                if (link.isNotEmpty && !link.startsWith('http')) link = 'https://$link';
+                await widget.state.updateCourseSchedule(course.id, formatted, meetingLink: link);
                 if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

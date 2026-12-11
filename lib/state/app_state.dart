@@ -432,11 +432,15 @@ class AppStateController extends ChangeNotifier {
     }
   }
 
-  Future<void> updateCourseSchedule(String courseId, String newSchedule) async {
+  Future<void> updateCourseSchedule(String courseId, String newSchedule,
+      {String? meetingLink}) async {
     final idx = _courses.indexWhere((c) => c.id == courseId);
     if (idx == -1) return;
     final old = _courses[idx];
-    final updated = old.copyWith(schedule: newSchedule.trim());
+    final updated = old.copyWith(
+      schedule: newSchedule.trim(),
+      meetingLink: meetingLink?.trim(),
+    );
     _courses[idx] = updated;
     await SupabaseService.instance.upsertCourse(updated);
     addAuditItem(
@@ -2289,13 +2293,16 @@ class AppStateController extends ChangeNotifier {
     final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
     final existing = idx == -1 ? null : _scores[idx];
     final values = attachments.where((a) => a.trim().isNotEmpty).map((a) => a.trim()).toList();
+    final submittedAt = DateTime.now().toIso8601String();
     final record = GradeRecord(
       studentId: studentId,
       activityId: activityId,
       rawScore: existing?.rawScore ?? 0,
       remarks: existing?.remarks ?? '',
       answers: [
-        for (final v in values) QuizSubmissionAnswer(questionId: kAttachmentQuestionId, answerText: v),
+        for (final v in values)
+          QuizSubmissionAnswer(
+              questionId: kAttachmentQuestionId, answerText: v, submittedAt: submittedAt),
       ],
     );
     if (idx == -1) {

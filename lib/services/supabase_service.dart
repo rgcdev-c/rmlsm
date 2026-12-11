@@ -451,6 +451,7 @@ class SupabaseService {
         'semester': course.semester,
         'school_year': course.schoolYear,
         'schedule': course.schedule,
+        'meeting_link': course.meetingLink,
         'invite_code': course.inviteCode,
         'enrolled_student_ids': course.enrolledStudentIds,
         'is_archived': course.isArchived,

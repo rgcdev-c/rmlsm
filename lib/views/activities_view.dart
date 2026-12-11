@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 import '../utils/date_format.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ActivityAssignmentOverride {
   List<String> targetSectionIds; // e.g. ['everyone'] or specific section IDs
@@ -208,6 +209,72 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         ];
       }
     });
+  }
+
+  void _showStudentWork(Student student, Activity activity, List<String> files) {
+    Future<void> open(String raw) async {
+      final uri = Uri.tryParse(raw.trim());
+      var opened = false;
+      try {
+        opened = uri != null &&
+            uri.hasScheme &&
+            await canLaunchUrl(uri) &&
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not open: $raw')));
+      }
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          '${student.name} · ${activity.title}',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in files)
+                InkWell(
+                  onTap: () => open(item),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(item.startsWith('http') ? Icons.link : Icons.attach_file,
+                            size: 16, color: const Color(0xFF0D9488)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.split('/').last,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF0F766E),
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   double _calculateTotalPoints() {
@@ -828,6 +895,27 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 ],
               );
 
+              // Turned-in students first, earliest submission to latest; non-submitters last.
+              String? submittedAtFor(Student st) {
+                final i = widget.state.scores.indexWhere(
+                    (sc) => sc.studentId == st.studentId && sc.activityId == activity.id);
+                if (i == -1) return null;
+                for (final a in widget.state.scores[i].answers) {
+                  if (a.questionId == kAttachmentQuestionId) return a.submittedAt;
+                }
+                return null;
+              }
+
+              final gradingStudents = List<Student>.from(widget.state.students)
+                ..sort((a, b) {
+                  final ta = DateTime.tryParse(submittedAtFor(a) ?? '');
+                  final tb = DateTime.tryParse(submittedAtFor(b) ?? '');
+                  if (ta == null && tb == null) return 0;
+                  if (ta == null) return 1;
+                  if (tb == null) return -1;
+                  return ta.compareTo(tb);
+                });
+
               final gradingColumn = Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -851,16 +939,36 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       'Encode raw marks out of ${activity.hps.toInt()} HPS.',
                       style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${widget.state.students.where((st) {
+                        final i = widget.state.scores.indexWhere(
+                            (s) => s.studentId == st.studentId && s.activityId == activity.id);
+                        return i != -1 &&
+                            widget.state.scores[i].answers
+                                .any((a) => a.questionId == kAttachmentQuestionId);
+                      }).length} of ${widget.state.students.length} turned in',
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF0D9488), fontWeight: FontWeight.w600),
+                    ),
                     const Divider(height: 24, color: Color(0xFFE2E8F0)),
 
                     // Editable List
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: widget.state.students.length,
+                      itemCount: gradingStudents.length,
                       itemBuilder: (context, idx) {
-                        final student = widget.state.students[idx];
+                        final student = gradingStudents[idx];
                         final ctrl = _gradeControllers[student.studentId];
+                        final recIdx = widget.state.scores.indexWhere(
+                            (sc) => sc.studentId == student.studentId && sc.activityId == activity.id);
+                        final files = recIdx == -1
+                            ? const <String>[]
+                            : widget.state.scores[recIdx].answers
+                                .where((a) => a.questionId == kAttachmentQuestionId)
+                                .map((a) => a.answerText)
+                                .toList();
+                        final submittedAt = submittedAtFor(student);
 
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10.0),
@@ -889,9 +997,40 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                       student.studentId,
                                       style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF64748B)),
                                     ),
+                                    if (submittedAt != null)
+                                      Text(
+                                        'Turned in ${formatRawDateTime(submittedAt)}',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF15803D)),
+                                      ),
                                   ],
                                 ),
                               ),
+
+                              if (files.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: InkWell(
+                                    onTap: () => _showStudentWork(student, activity, files),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFDCFCE7),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Turned in',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF15803D),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
 
                               // Form input and instant percentage display
                               ListenableBuilder(

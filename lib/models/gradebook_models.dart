@@ -427,12 +427,14 @@ class QuizSubmissionAnswer {
   final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)
   final double? score; // assigned score (e.g. for essay, or auto-assigned for objective)
   final bool isGraded; // true if objective (auto-graded) or if essay is manually graded by teacher
+  final String? submittedAt; // ISO turn-in time (attachment submissions only)
 
   const QuizSubmissionAnswer({
     required this.questionId,
     required this.answerText,
     this.score,
     this.isGraded = false,
+    this.submittedAt,
   });
 
   Map<String, dynamic> toJson() => {
@@ -440,6 +442,7 @@ class QuizSubmissionAnswer {
         'answerText': answerText,
         'score': score,
         'isGraded': isGraded,
+        if (submittedAt != null) 'submittedAt': submittedAt,
       };
 
   factory QuizSubmissionAnswer.fromJson(Map<String, dynamic> json) => QuizSubmissionAnswer(
@@ -447,6 +450,7 @@ class QuizSubmissionAnswer {
         answerText: json['answerText'] as String? ?? '',
         score: json['score'] != null ? (json['score'] as num).toDouble() : null,
         isGraded: json['isGraded'] as bool? ?? false,
+        submittedAt: json['submittedAt'] as String?,
       );
 }
 
@@ -797,6 +801,9 @@ class Course {
   final String schoolYear;
   final String schedule;
   final String inviteCode;
+
+  /// Teacher-pasted online class link (Google Meet, Zoom, ...); empty when none.
+  final String meetingLink;
   final List<String> enrolledStudentIds;
   final List<Module> modules;
   final List<Lesson> lessons;
@@ -818,6 +825,7 @@ class Course {
     required this.schoolYear,
     required this.schedule,
     required this.inviteCode,
+    this.meetingLink = '',
     required this.enrolledStudentIds,
     required this.modules,
     required this.lessons,
@@ -838,6 +846,7 @@ class Course {
     String? schoolYear,
     String? schedule,
     String? inviteCode,
+    String? meetingLink,
     List<String>? enrolledStudentIds,
     List<Module>? modules,
     List<Lesson>? lessons,
@@ -857,6 +866,7 @@ class Course {
       schoolYear: schoolYear ?? this.schoolYear,
       schedule: schedule ?? this.schedule,
       inviteCode: inviteCode ?? this.inviteCode,
+      meetingLink: meetingLink ?? this.meetingLink,
       enrolledStudentIds: enrolledStudentIds ?? this.enrolledStudentIds,
       modules: modules ?? this.modules,
       lessons: lessons ?? this.lessons,
@@ -878,6 +888,7 @@ class Course {
         'schoolYear': schoolYear,
         'schedule': schedule,
         'inviteCode': inviteCode,
+        'meetingLink': meetingLink,
         'enrolledStudentIds': enrolledStudentIds,
         'modules': modules.map((e) => e.toJson()).toList(),
         'lessons': lessons.map((e) => e.toJson()).toList(),
@@ -896,6 +907,7 @@ class Course {
         schoolYear: json['schoolYear'] as String,
         schedule: json['schedule'] as String,
         inviteCode: json['inviteCode'] as String,
+        meetingLink: (json['meetingLink'] ?? json['meeting_link'] ?? '') as String,
         enrolledStudentIds: List<String>.from(json['enrolledStudentIds'] as List),
         modules: (json['modules'] as List).map((e) => Module.fromJson(e as Map<String, dynamic>)).toList(),
         lessons: (json['lessons'] as List).map((e) => Lesson.fromJson(e as Map<String, dynamic>)).toList(),

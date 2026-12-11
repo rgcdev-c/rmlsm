@@ -35,6 +35,7 @@ CREATE TABLE courses (
     school_year TEXT NOT NULL,
     schedule TEXT NOT NULL,
     invite_code TEXT NOT NULL,
+    meeting_link TEXT DEFAULT '',
     enrolled_student_ids TEXT[] DEFAULT '{}'::TEXT[],
     is_archived BOOLEAN DEFAULT FALSE,
     -- Governs whether students may see their computed standing for this course.

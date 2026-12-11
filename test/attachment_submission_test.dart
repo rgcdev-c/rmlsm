@@ -18,6 +18,8 @@ void main() {
     expect(record.answers.map((a) => a.answerText),
         ['https://drive.example.com/paper.pdf', 'https://youtu.be/x']);
     expect(record.answers.every((a) => a.questionId == kAttachmentQuestionId), isTrue);
+    // Turn-in time is stored so teachers can order submissions.
+    expect(record.answers.every((a) => DateTime.tryParse(a.submittedAt ?? '') != null), isTrue);
 
     // Gradebook/rubric saves pass no answers; they must not wipe attachments.
     state.saveStudentScore('stu1', 'act1', 80);

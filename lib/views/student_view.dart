@@ -281,20 +281,41 @@ class _StudentViewState extends State<StudentView> {
                     style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFFCCFBF1)),
                   ),
                   const SizedBox(height: 14),
-                  if (gradesVisible)
-                    ElevatedButton(
-                      onPressed: () {
-                        widget.onNavigate('student-grade-summary');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0D9488),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                      child: const Text('View Detailed Grade Summary'),
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      // shortcut: shown whenever a link is set, not only during the schedule window;
+                      // parse the schedule if early joins become a problem.
+                      if (widget.state.activeCourse.meetingLink.isNotEmpty)
+                        ElevatedButton.icon(
+                          onPressed: () => _openUrl(widget.state.activeCourse.meetingLink),
+                          icon: const Icon(Icons.videocam, size: 16),
+                          label: const Text('Join online class'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFBBF24),
+                            foregroundColor: const Color(0xFF0F172A),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      if (gradesVisible)
+                        ElevatedButton(
+                          onPressed: () {
+                            widget.onNavigate('student-grade-summary');
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF0D9488),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          child: const Text('View Detailed Grade Summary'),
+                        ),
+                    ],
+                  ),
                 ],
               );
 
