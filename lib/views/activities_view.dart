@@ -895,7 +895,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 ],
               );
 
-              // Turned-in students first, earliest submission to latest; non-submitters last.
+              // 0 = turned in with a time, 1 = turned in before timestamps existed,
+              // 2 = not turned in. Within 0, earliest submission first.
               String? submittedAtFor(Student st) {
                 final i = widget.state.scores.indexWhere(
                     (sc) => sc.studentId == st.studentId && sc.activityId == activity.id);
@@ -906,14 +907,25 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 return null;
               }
 
+              int submissionRank(Student st) {
+                final i = widget.state.scores.indexWhere(
+                    (sc) => sc.studentId == st.studentId && sc.activityId == activity.id);
+                if (i == -1) return 2;
+                final hasFiles = widget.state.scores[i].answers
+                    .any((a) => a.questionId == kAttachmentQuestionId);
+                if (!hasFiles) return 2;
+                return submittedAtFor(st) != null ? 0 : 1;
+              }
+
               final gradingStudents = List<Student>.from(widget.state.students)
                 ..sort((a, b) {
+                  final ra = submissionRank(a);
+                  final rb = submissionRank(b);
+                  if (ra != rb) return ra.compareTo(rb);
+                  if (ra != 0) return 0;
                   final ta = DateTime.tryParse(submittedAtFor(a) ?? '');
                   final tb = DateTime.tryParse(submittedAtFor(b) ?? '');
-                  if (ta == null && tb == null) return 0;
-                  if (ta == null) return 1;
-                  if (tb == null) return -1;
-                  return ta.compareTo(tb);
+                  return ta!.compareTo(tb!);
                 });
 
               final gradingColumn = Container(
