@@ -780,9 +780,11 @@ class _StudentViewState extends State<StudentView> {
                           .where((a) => a.questionId == kAttachmentQuestionId)
                           .map((a) => a.answerText)
                           .toList();
-                  if (attachments.isNotEmpty) {
-                    statusText = record!.rawScore > 0
-                        ? 'Graded: ${record.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}'
+                  final markerTurnedIn =
+                      record?.answers.any((a) => a.questionId == kTurnInMarkerId) ?? false;
+                  if (attachments.isNotEmpty || markerTurnedIn) {
+                    statusText = (record?.rawScore ?? 0) > 0
+                        ? 'Graded: ${record!.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}'
                         : 'Turned in';
                     statusColor = Colors.green;
                     actionWidget =
@@ -1027,7 +1029,8 @@ class _StudentViewState extends State<StudentView> {
       for (final a in record?.answers ?? const <QuizSubmissionAnswer>[])
         if (a.questionId == kAttachmentQuestionId) a.answerText,
     ];
-    var turnedIn = draft.isNotEmpty;
+    var turnedIn = draft.isNotEmpty ||
+        (record?.answers.any((a) => a.questionId == kTurnInMarkerId) ?? false);
     var uploading = false;
     var showLinkField = false;
     final linkController = TextEditingController();
@@ -1169,7 +1172,12 @@ class _StudentViewState extends State<StudentView> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (draft.isEmpty)
+                  if (activity.linkOnlySubmission)
+                    Text(
+                      'Turn in after completing the linked form.',
+                      style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                    )
+                  else if (draft.isEmpty)
                     Text(
                       'Attach files or links, then turn them in.',
                       style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
@@ -1177,45 +1185,50 @@ class _StudentViewState extends State<StudentView> {
                   else
                     for (final item in draft) attachmentTile(item),
                   if (!turnedIn) ...[
-                    const SizedBox(height: 4),
-                    OutlinedButton.icon(
-                      onPressed: (uploading || pastDue || notYetOpen) ? null : addFile,
-                      icon: const Icon(Icons.upload_file, size: 18),
-                      label: Text(uploading ? 'Uploading…' : 'Add file'),
-                      style: outlineStyle,
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: (pastDue || notYetOpen)
-                          ? null
-                          : () => setDlg(() => showLinkField = !showLinkField),
-                      icon: const Icon(Icons.link, size: 18),
-                      label: const Text('Add link'),
-                      style: outlineStyle,
-                    ),
-                    if (showLinkField) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: linkController,
-                        decoration: const InputDecoration(
-                            hintText: 'Paste link (https://…)', isDense: true, border: OutlineInputBorder()),
-                        onSubmitted: (_) => addLink(),
+                    if (!activity.linkOnlySubmission) ...[
+                      const SizedBox(height: 4),
+                      OutlinedButton.icon(
+                        onPressed: (uploading || pastDue || notYetOpen) ? null : addFile,
+                        icon: const Icon(Icons.upload_file, size: 18),
+                        label: Text(uploading ? 'Uploading…' : 'Add file'),
+                        style: outlineStyle,
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                              onPressed: () => setDlg(() => showLinkField = false),
-                              child: const Text('Cancel')),
-                          const SizedBox(width: 8),
-                          ElevatedButton(onPressed: addLink, child: const Text('Add')),
-                        ],
+                      OutlinedButton.icon(
+                        onPressed: (pastDue || notYetOpen)
+                            ? null
+                            : () => setDlg(() => showLinkField = !showLinkField),
+                        icon: const Icon(Icons.link, size: 18),
+                        label: const Text('Add link'),
+                        style: outlineStyle,
                       ),
+                      if (showLinkField) ...[
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: linkController,
+                          decoration: const InputDecoration(
+                              hintText: 'Paste link (https://…)', isDense: true, border: OutlineInputBorder()),
+                          onSubmitted: (_) => addLink(),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                                onPressed: () => setDlg(() => showLinkField = false),
+                                child: const Text('Cancel')),
+                            const SizedBox(width: 8),
+                            ElevatedButton(onPressed: addLink, child: const Text('Add')),
+                          ],
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 12),
                     ElevatedButton(
-                      onPressed: (draft.isEmpty || uploading || pastDue || notYetOpen)
+                      onPressed: (uploading ||
+                              pastDue ||
+                              notYetOpen ||
+                              (!activity.linkOnlySubmission && draft.isEmpty))
                           ? null
                           : () {
                               widget.state.submitWork(studentId, activity.id, draft);

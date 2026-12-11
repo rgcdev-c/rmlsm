@@ -2303,6 +2303,10 @@ class AppStateController extends ChangeNotifier {
         for (final v in values)
           QuizSubmissionAnswer(
               questionId: kAttachmentQuestionId, answerText: v, submittedAt: submittedAt),
+        // Link-only turn-ins have no payload; the marker records that work was handed in.
+        if (values.isEmpty)
+          QuizSubmissionAnswer(
+              questionId: kTurnInMarkerId, answerText: '', submittedAt: submittedAt),
       ],
     );
     if (idx == -1) {

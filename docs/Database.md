@@ -20,6 +20,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `011_dual_sched_id_and_lec_lab_enrollment.sql` — `sections.lab_invite_code` and `student_enrollments` `has_lec`/`has_lab` flags + update RLS policy
   - `012_enable_realtime_publication.sql` — enables `supabase_realtime` publication on live LMS tables for teacher/program-head sync
   - `013_add_course_meeting_link.sql` — `courses.meeting_link` for the teacher-pasted online class link
+  - `014_add_link_only_submission.sql` — `activities.link_only_submission` for Turn-in-only linked forms
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 

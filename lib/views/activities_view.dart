@@ -49,6 +49,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   /// see and that is excluded from computed grades until released.
   bool _publishNow = true;
   bool _studentSubmissions = true;
+  bool _linkOnlySubmission = false;
   bool _discussionGraded = true; // Graded discussion toggle
   List<QuizQuestion> _quizQuestions = []; // Quiz questions builder state
   int _createStep = 0; // 0: Details & Lesson, 1: Schedule & Options, 2: Questions
@@ -165,6 +166,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       _quizQuestions = List.from(activity.questions);
       _syncGradebook = activity.isLinkedToGradebook;
       _studentSubmissions = activity.allowOnlineSubmission;
+      _linkOnlySubmission = activity.linkOnlySubmission;
       _publishNow = activity.isPublished;
 
       final baseId = _extractBaseId(activity.id);
@@ -240,6 +242,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (files.isEmpty)
+                Text(
+                  'Turned in through the linked form — no attachments.',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                ),
               for (final item in files)
                 InkWell(
                   onTap: () => open(item),
@@ -465,6 +472,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     _quizQuestions = [];
                     _syncGradebook = true;
                     _studentSubmissions = true;
+                    _linkOnlySubmission = false;
                     _publishNow = true;
                     _assignments = [
                       ActivityAssignmentOverride(
@@ -902,7 +910,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     (sc) => sc.studentId == st.studentId && sc.activityId == activity.id);
                 if (i == -1) return null;
                 for (final a in widget.state.scores[i].answers) {
-                  if (a.questionId == kAttachmentQuestionId) return a.submittedAt;
+                  if (a.questionId == kAttachmentQuestionId || a.questionId == kTurnInMarkerId) {
+                    return a.submittedAt;
+                  }
                 }
                 return null;
               }
@@ -911,8 +921,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 final i = widget.state.scores.indexWhere(
                     (sc) => sc.studentId == st.studentId && sc.activityId == activity.id);
                 if (i == -1) return 2;
-                final hasFiles = widget.state.scores[i].answers
-                    .any((a) => a.questionId == kAttachmentQuestionId);
+                final hasFiles = widget.state.scores[i].answers.any((a) =>
+                    a.questionId == kAttachmentQuestionId || a.questionId == kTurnInMarkerId);
                 if (!hasFiles) return 2;
                 return submittedAtFor(st) != null ? 0 : 1;
               }
@@ -957,8 +967,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         final i = widget.state.scores.indexWhere(
                             (s) => s.studentId == st.studentId && s.activityId == activity.id);
                         return i != -1 &&
-                            widget.state.scores[i].answers
-                                .any((a) => a.questionId == kAttachmentQuestionId);
+                            widget.state.scores[i].answers.any((a) =>
+                                a.questionId == kAttachmentQuestionId ||
+                                a.questionId == kTurnInMarkerId);
                       }).length} of ${widget.state.students.length} turned in',
                       style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF0D9488), fontWeight: FontWeight.w600),
                     ),
@@ -981,6 +992,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 .map((a) => a.answerText)
                                 .toList();
                         final submittedAt = submittedAtFor(student);
+                        final markerTurnedIn = recIdx != -1 &&
+                            widget.state.scores[recIdx].answers
+                                .any((a) => a.questionId == kTurnInMarkerId);
 
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10.0),
@@ -1021,7 +1035,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 ),
                               ),
 
-                              if (files.isNotEmpty)
+                              if (files.isNotEmpty || markerTurnedIn)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: InkWell(
@@ -1764,6 +1778,22 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         ),
                       ],
                     ),
+                    if (_studentSubmissions)
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _linkOnlySubmission,
+                            activeColor: const Color(0xFF0D9488),
+                            onChanged: (val) => setState(() => _linkOnlySubmission = val ?? false),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Turn-in only — students complete the linked form and press Turn in (no file/link attachments)',
+                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                            ),
+                          ),
+                        ],
+                      ),
                     Row(
                       children: [
                         Checkbox(
@@ -1883,7 +1913,19 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 }
                               }
 
-                              final double hps = double.parse(_hpsController.text);
+                              // HPS lives on an earlier step, so it is unmounted here and
+                              // Form.validate() skips it; parse defensively instead of throwing.
+                              final double? hps = double.tryParse(_hpsController.text.trim());
+                              if (hps == null || hps <= 0) {
+                                setState(() => _createStep = 1);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enter a valid HPS in Schedule & Options.'),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
+                                return;
+                              }
                               final GradingPeriod period = _selectedPeriod == 'Midterm'
                                   ? GradingPeriod.midterm
                                   : _selectedPeriod == 'FinalPeriod'
@@ -1936,6 +1978,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     // and then discarded on save.
                                     instructions: _instructionsController.text.trim(),
                                     allowOnlineSubmission: _studentSubmissions,
+                                    linkOnlySubmission: _linkOnlySubmission,
                                     isLinkedToGradebook: _selectedType == 'Discussion'
                                         ? _discussionGraded && _syncGradebook
                                         : _syncGradebook,
@@ -1982,6 +2025,13 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 _createStep = 0;
                                 _currentMode = 'list';
                               });
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Please complete the highlighted fields above.'),
+                                  backgroundColor: Colors.orange,
+                                ),
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(

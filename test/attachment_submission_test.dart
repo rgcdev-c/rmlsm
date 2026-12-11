@@ -47,6 +47,22 @@ void main() {
     expect(state.scores.where((s) => s.studentId == 'stu1'), isEmpty);
   });
 
+  test('link-only turn-in stores a marker and survives score-only grading', () {
+    final state = AppStateController();
+    state.submitWork('stu1', 'act1', const []);
+    var record = recordFor(state, 'stu1', 'act1');
+    expect(record.answers.single.questionId, kTurnInMarkerId);
+    expect(record.answers.single.submittedAt, isNotNull);
+
+    state.saveStudentScore('stu1', 'act1', 90);
+    record = recordFor(state, 'stu1', 'act1');
+    expect(record.rawScore, 90);
+    expect(record.answers.single.questionId, kTurnInMarkerId);
+
+    state.unsubmitWork('stu1', 'act1');
+    expect(recordFor(state, 'stu1', 'act1').answers, isEmpty);
+  });
+
   test('attachment-only work is not a zero before its due date, but counts after', () {
     Activity act(String date) => Activity(
           id: 'a1',
@@ -78,5 +94,24 @@ void main() {
 
     expect(run('2999-01-15').percentage, isNull);
     expect(run('2020-01-15').percentage, closeTo(50.0, 0.001));
+
+    // Same rule for a link-only turn-in (marker answer, no attachments).
+    final markerRecord = GradeRecord(
+      studentId: 'stu1',
+      activityId: 'a1',
+      rawScore: 0,
+      answers: const [QuizSubmissionAnswer(questionId: kTurnInMarkerId, answerText: '')],
+    );
+    CategoryResult runMarker(String date) => GradeCalculationService.calculateCategory(
+          studentId: 'stu1',
+          sectionId: 'sec1',
+          categoryName: 'Assignments',
+          weight: 0.2,
+          period: GradingPeriod.midterm,
+          activities: [act(date)],
+          scores: [markerRecord],
+        );
+    expect(runMarker('2999-01-15').percentage, isNull);
+    expect(runMarker('2020-01-15').percentage, closeTo(50.0, 0.001));
   });
 }

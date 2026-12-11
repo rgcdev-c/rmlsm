@@ -422,6 +422,10 @@ class QuizQuestion {
 // pseudo-question id, avoiding a new submissions table/column; upgrade when attachments need per-file metadata (size, status).
 const String kAttachmentQuestionId = '__attachment__';
 
+// shortcut: link-only turn-ins store a marker answer (no file/link payload) in the same
+// answers jsonb; upgrade to a real submissions table if submissions need their own status/history.
+const String kTurnInMarkerId = '__turned_in__';
+
 class QuizSubmissionAnswer {
   final String questionId;
   final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)
@@ -496,6 +500,10 @@ class Activity {
   /// Whether students may submit their work through the app.
   final bool allowOnlineSubmission;
 
+  /// Turn-in only: students complete an external (linked) form, then press Turn in.
+  /// No file/link attachments are collected.
+  final bool linkOnlySubmission;
+
   /// Draft activities are hidden from students and excluded from grade computation.
   final bool isPublished;
 
@@ -517,6 +525,7 @@ class Activity {
     this.until,
     this.instructions = '',
     this.allowOnlineSubmission = false,
+    this.linkOnlySubmission = false,
     this.isPublished = true,
     this.activityType = '',
   });
@@ -543,6 +552,7 @@ class Activity {
     String? until,
     String? instructions,
     bool? allowOnlineSubmission,
+    bool? linkOnlySubmission,
     bool? isPublished,
     String? activityType,
   }) {
@@ -560,6 +570,7 @@ class Activity {
       until: until ?? this.until,
       instructions: instructions ?? this.instructions,
       allowOnlineSubmission: allowOnlineSubmission ?? this.allowOnlineSubmission,
+      linkOnlySubmission: linkOnlySubmission ?? this.linkOnlySubmission,
       isPublished: isPublished ?? this.isPublished,
       activityType: activityType ?? this.activityType,
     );
@@ -579,6 +590,7 @@ class Activity {
         'isLinkedToGradebook': isLinkedToGradebook,
         'instructions': instructions,
         'allowOnlineSubmission': allowOnlineSubmission,
+        'linkOnlySubmission': linkOnlySubmission,
         'isPublished': isPublished,
         'activityType': activityType,
         'questions': {
@@ -621,6 +633,8 @@ class Activity {
       instructions: (json['instructions'] ?? '') as String,
       allowOnlineSubmission:
           (json['allowOnlineSubmission'] ?? json['allow_online_submission']) as bool? ?? false,
+      linkOnlySubmission:
+          (json['linkOnlySubmission'] ?? json['link_only_submission']) as bool? ?? false,
       isPublished: (json['isPublished'] ?? json['is_published']) as bool? ?? true,
       activityType: (json['activityType'] ?? json['activity_type'] ?? '') as String,
     );

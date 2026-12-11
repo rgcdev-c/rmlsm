@@ -541,6 +541,7 @@ class SupabaseService {
         'is_linked_to_gradebook': activity.isLinkedToGradebook,
         'instructions': activity.instructions,
         'allow_online_submission': activity.allowOnlineSubmission,
+        'link_only_submission': activity.linkOnlySubmission,
         'is_published': activity.isPublished,
         'activity_type': activity.activityType,
         'questions': actJson['questions'],
