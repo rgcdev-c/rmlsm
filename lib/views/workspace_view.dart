@@ -142,7 +142,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     final TextEditingController contentController = TextEditingController();
     String category = 'General';
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeSubjectSections.length;
+    final subjectSections = widget.state.activeSubjectSections;
+    final selectedSectionIds = <String>{widget.state.activeSectionId};
+    final multiSectionCount = subjectSections.length;
 
     showDialog(
       context: context,
@@ -207,6 +209,26 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       activeColor: const Color(0xFF0D9488),
                       dense: true,
                     ),
+                    if (!postToAllSections) ...[
+                      Text('Post to:', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final sec in subjectSections)
+                            FilterChip(
+                              label: Text(sec.name, style: GoogleFonts.inter(fontSize: 12)),
+                              selected: selectedSectionIds.contains(sec.id),
+                              onSelected: (on) => setDialogState(() => on
+                                  ? selectedSectionIds.add(sec.id)
+                                  : selectedSectionIds.remove(sec.id)),
+                              selectedColor: const Color(0xFFCCFBF1),
+                              checkmarkColor: const Color(0xFF0F766E),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -233,7 +255,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         courseId: courseId,
                       );
 
-                      await widget.state.addAnnouncement(ann, allSections: postToAllSections);
+                      await widget.state.addAnnouncement(ann, allSections: postToAllSections, sectionIds: selectedSectionIds);
                       setState(() {});
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1401,7 +1423,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
       selectedActivityId = null;
     }
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeSubjectSections.length;
+    final subjectSections = widget.state.activeSubjectSections;
+    final selectedSectionIds = <String>{widget.state.activeSectionId};
+    final multiSectionCount = subjectSections.length;
 
     showDialog(
       context: context,
@@ -1557,6 +1581,26 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           activeColor: const Color(0xFF0D9488),
                           dense: true,
                         ),
+                        if (!postToAllSections) ...[
+                          Text('Post to:', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              for (final sec in subjectSections)
+                                FilterChip(
+                                  label: Text(sec.name, style: GoogleFonts.inter(fontSize: 12)),
+                                  selected: selectedSectionIds.contains(sec.id),
+                                  onSelected: (on) => setDialogState(() => on
+                                      ? selectedSectionIds.add(sec.id)
+                                      : selectedSectionIds.remove(sec.id)),
+                                  selectedColor: const Color(0xFFCCFBF1),
+                                  checkmarkColor: const Color(0xFF0F766E),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -1594,7 +1638,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     if (isEdit) {
                       await widget.state.updateLesson(newLesson);
                     } else {
-                      await widget.state.addLesson(newLesson, allSections: postToAllSections);
+                      await widget.state.addLesson(newLesson, allSections: postToAllSections, sectionIds: selectedSectionIds);
                     }
 
                     setState(() {});

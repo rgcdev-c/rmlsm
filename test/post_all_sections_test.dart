@@ -84,4 +84,36 @@ void main() {
     state.setActiveSection(netSec.id);
     expect(state.lessons, isEmpty);
   });
+
+  test('sectionIds posts only to the chosen sections', () async {
+    final state = AppStateController();
+    await state.importLoadAssignmentSections(const [
+      ParsedLoadSection(subjectCode: 'APPDEV', subjectTitle: 'App Dev', sectionName: 'IT301', lecSchedId: '10001'),
+      ParsedLoadSection(subjectCode: 'APPDEV', subjectTitle: 'App Dev', sectionName: 'IT302', lecSchedId: '10002'),
+      ParsedLoadSection(subjectCode: 'APPDEV', subjectTitle: 'App Dev', sectionName: 'IT303', lecSchedId: '10003'),
+    ]);
+    final it301 = state.sections.firstWhere((s) => s.inviteCode == '10001');
+    final it302 = state.sections.firstWhere((s) => s.inviteCode == '10002');
+    final it303 = state.sections.firstWhere((s) => s.inviteCode == '10003');
+    state.setActiveSection(it301.id);
+
+    await state.addLesson(
+      Lesson(
+        id: 'l-3',
+        title: 'Week 2',
+        description: 'Only 301 and 303',
+        duration: 'Week 2',
+        resources: const [],
+        sectionId: it301.id,
+        courseId: it301.courseId,
+      ),
+      sectionIds: {it301.id, it303.id},
+    );
+
+    expect(state.lessons.map((l) => l.id).toList(), ['l-3_${it301.id}']);
+    state.setActiveSection(it302.id);
+    expect(state.lessons, isEmpty);
+    state.setActiveSection(it303.id);
+    expect(state.lessons.map((l) => l.id).toList(), ['l-3_${it303.id}']);
+  });
 }

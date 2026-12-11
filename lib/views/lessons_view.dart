@@ -36,7 +36,9 @@ class _LessonsViewState extends State<LessonsView> {
     List<String> attachedFiles = List.from(lesson?.resources ?? []);
     String selectedActivityId = lesson?.relatedActivityId ?? '';
     bool postToAllSections = false;
-    final multiSectionCount = widget.state.activeSubjectSections.length;
+    final subjectSections = widget.state.activeSubjectSections;
+    final selectedSectionIds = <String>{widget.state.activeSectionId};
+    final multiSectionCount = subjectSections.length;
 
     showDialog(
       context: context,
@@ -201,6 +203,26 @@ class _LessonsViewState extends State<LessonsView> {
                           activeColor: const Color(0xFF0D9488),
                           dense: true,
                         ),
+                        if (!postToAllSections) ...[
+                          Text('Post to:', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              for (final sec in subjectSections)
+                                FilterChip(
+                                  label: Text(sec.name, style: GoogleFonts.inter(fontSize: 12)),
+                                  selected: selectedSectionIds.contains(sec.id),
+                                  onSelected: (on) => setDialogState(() => on
+                                      ? selectedSectionIds.add(sec.id)
+                                      : selectedSectionIds.remove(sec.id)),
+                                  selectedColor: const Color(0xFFCCFBF1),
+                                  checkmarkColor: const Color(0xFF0F766E),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -234,7 +256,7 @@ class _LessonsViewState extends State<LessonsView> {
                     if (isEdit) {
                       await widget.state.updateLesson(newLesson);
                     } else {
-                      await widget.state.addLesson(newLesson, allSections: postToAllSections);
+                      await widget.state.addLesson(newLesson, allSections: postToAllSections, sectionIds: selectedSectionIds);
                     }
 
                     Navigator.of(context).pop();
