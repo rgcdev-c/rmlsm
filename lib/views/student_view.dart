@@ -781,6 +781,8 @@ class _StudentViewState extends State<StudentView> {
                     if (isNotYetAvailable) {
                       statusText = 'Locked';
                       statusColor = const Color(0xFF64748B);
+                      actionWidget =
+                          _taskActionButton('View', () => _showAssignmentWork(activity));
                     } else if (isPastUntil) {
                       statusText = 'Missed - Closed';
                       statusColor = const Color(0xFFEF4444);
@@ -799,7 +801,10 @@ class _StudentViewState extends State<StudentView> {
                   }
                 }
 
-                return Row(
+                return InkWell(
+                  onTap: isQuiz ? null : () => _showAssignmentWork(activity),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Row(
                   children: [
                     Container(
                       width: 8,
@@ -953,6 +958,7 @@ class _StudentViewState extends State<StudentView> {
                     ),
                     if (actionWidget != null) actionWidget,
                   ],
+                  ),
                 );
               },
             ),
@@ -1022,7 +1028,11 @@ class _StudentViewState extends State<StudentView> {
     final now = DateTime.now();
     final pastDue =
         (untilDt != null && now.isAfter(untilDt)) || (dueDt != null && now.isAfter(dueDt));
-    final dueLabel = activity.until ?? activity.date;
+    final openDt =
+        activity.availableFrom != null ? DateTime.tryParse(activity.availableFrom!) : null;
+    final notYetOpen = openDt != null && now.isBefore(openDt);
+    final dueLabel =
+        dueDt != null ? _formatDateTime(dueDt) : (untilDt != null ? _formatDateTime(untilDt) : '');
 
     showDialog<void>(
       context: context,
@@ -1156,14 +1166,14 @@ class _StudentViewState extends State<StudentView> {
                   if (!turnedIn) ...[
                     const SizedBox(height: 4),
                     OutlinedButton.icon(
-                      onPressed: (uploading || pastDue) ? null : addFile,
+                      onPressed: (uploading || pastDue || notYetOpen) ? null : addFile,
                       icon: const Icon(Icons.upload_file, size: 18),
                       label: Text(uploading ? 'Uploading…' : 'Add file'),
                       style: outlineStyle,
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: pastDue
+                      onPressed: (pastDue || notYetOpen)
                           ? null
                           : () => setDlg(() => showLinkField = !showLinkField),
                       icon: const Icon(Icons.link, size: 18),
@@ -1192,7 +1202,7 @@ class _StudentViewState extends State<StudentView> {
                     ],
                     const SizedBox(height: 12),
                     ElevatedButton(
-                      onPressed: (draft.isEmpty || uploading || pastDue)
+                      onPressed: (draft.isEmpty || uploading || pastDue || notYetOpen)
                           ? null
                           : () {
                               widget.state.submitWork(studentId, activity.id, draft);
@@ -1218,6 +1228,16 @@ class _StudentViewState extends State<StudentView> {
                             },
                       style: outlineStyle,
                       child: const Text('Unsubmit'),
+                    ),
+                  ],
+                  if (notYetOpen && !pastDue) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'This assignment opens ${_formatDateTime(openDt)}',
+                      style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          color: const Color(0xFF64748B)),
                     ),
                   ],
                   if (pastDue) ...[
@@ -1265,13 +1285,28 @@ class _StudentViewState extends State<StudentView> {
                   style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF334155)),
                 ),
                 const Divider(height: 28),
-                Text(
-                  activity.instructions.trim().isEmpty
-                      ? 'No instructions provided.'
-                      : activity.instructions.trim(),
-                  style: GoogleFonts.inter(
-                      fontSize: 14, color: const Color(0xFF1E293B), height: 1.6),
-                ),
+                // shortcut: only a URL on its own line is clickable; add a URL matcher if inline links show up.
+                for (final line in (activity.instructions.trim().isEmpty
+                        ? 'No instructions provided.'
+                        : activity.instructions.trim())
+                    .split('\n'))
+                  line.trim().startsWith('http')
+                      ? InkWell(
+                          onTap: () => _openUrl(line.trim()),
+                          child: Text(
+                            line.trim(),
+                            style: GoogleFonts.inter(
+                                fontSize: 14,
+                                color: const Color(0xFF0D9488),
+                                height: 1.6,
+                                decoration: TextDecoration.underline),
+                          ),
+                        )
+                      : Text(
+                          line,
+                          style: GoogleFonts.inter(
+                              fontSize: 14, color: const Color(0xFF1E293B), height: 1.6),
+                        ),
               ],
             );
 
