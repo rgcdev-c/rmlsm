@@ -4,6 +4,7 @@ import '../models/gradebook_models.dart';
 import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/load_assignment_parser.dart';
+import '../utils/date_format.dart';
 
 typedef HeaderNotification = ({
   String id,
@@ -1146,7 +1147,9 @@ class AppStateController extends ChangeNotifier {
         final isQuiz = a.questions.isNotEmpty || a.activityType.toLowerCase().contains('quiz');
         final graded = _scores.any((s) => s.studentId == activeStudentId && s.activityId == a.id);
         final tag = _subjectTagForSection(a.sectionId);
-        final dueInfo = a.until != null && a.until!.isNotEmpty ? 'Due ${a.until}' : 'Posted ${a.date}';
+        final dueInfo = a.until != null && a.until!.isNotEmpty
+            ? 'Due ${formatRawDateTime(a.until!)}'
+            : 'Posted ${formatRawDateTime(a.date)}';
         out.add((
           id: 'act:${a.id}',
           kind: isQuiz ? 'quiz' : 'activity',
@@ -3063,10 +3066,18 @@ class AppStateController extends ChangeNotifier {
     SupabaseService.instance.addAuditLog(entry);
   }
 
-  Future<void> addLesson(Lesson lesson, {bool allSections = false}) async {
+  /// Posts to [sectionIds] when given (one lesson per section), otherwise to
+  /// the lesson's own section. [allSections] selects every subject section.
+  Future<void> addLesson(Lesson lesson, {bool allSections = false, Set<String>? sectionIds}) async {
     final subjectSections = activeSubjectSections;
-    final targets = (allSections && subjectSections.length > 1)
-        ? subjectSections
+    final selected = allSections
+        ? subjectSections.map((s) => s.id).toSet()
+        : {...?sectionIds};
+    if (selected.isEmpty) selected.add(lesson.sectionId);
+    final targets = (selected.length == 1 && selected.contains(lesson.sectionId))
+        ? [lesson]
+        : subjectSections
+            .where((sec) => selected.contains(sec.id))
             .map((sec) => Lesson(
                   id: '${lesson.id}_${sec.id}',
                   title: lesson.title,
@@ -3080,8 +3091,7 @@ class AppStateController extends ChangeNotifier {
                   sectionId: sec.id,
                   courseId: sec.courseId,
                 ))
-            .toList()
-        : [lesson];
+            .toList();
 
     for (final item in targets) {
       _lessons.add(item);
@@ -3131,10 +3141,19 @@ class AppStateController extends ChangeNotifier {
 
   // --- ANNOUNCEMENT MUTATORS ---
 
-  Future<void> addAnnouncement(Announcement announcement, {bool allSections = false}) async {
+  /// Posts to [sectionIds] when given (one announcement per section), otherwise
+  /// to the announcement's own section. [allSections] selects every subject section.
+  Future<void> addAnnouncement(Announcement announcement,
+      {bool allSections = false, Set<String>? sectionIds}) async {
     final subjectSections = activeSubjectSections;
-    final targets = (allSections && subjectSections.length > 1)
-        ? subjectSections
+    final selected = allSections
+        ? subjectSections.map((s) => s.id).toSet()
+        : {...?sectionIds};
+    if (selected.isEmpty) selected.add(announcement.sectionId);
+    final targets = (selected.length == 1 && selected.contains(announcement.sectionId))
+        ? [announcement]
+        : subjectSections
+            .where((sec) => selected.contains(sec.id))
             .map((sec) => Announcement(
                   id: '${announcement.id}_${sec.id}',
                   title: announcement.title,
@@ -3144,8 +3163,7 @@ class AppStateController extends ChangeNotifier {
                   sectionId: sec.id,
                   courseId: sec.courseId,
                 ))
-            .toList()
-        : [announcement];
+            .toList();
 
     for (final item in targets) {
       _announcements.add(item);

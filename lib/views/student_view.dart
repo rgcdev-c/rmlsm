@@ -6,6 +6,7 @@ import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/supabase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/date_format.dart';
 
 class StudentView extends StatefulWidget {
   final Function(String) onNavigate;
@@ -591,15 +592,6 @@ class _StudentViewState extends State<StudentView> {
     );
   }
 
-  String _formatDateTime(DateTime dt) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final month = months[dt.month - 1];
-    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-    final amPm = dt.hour >= 12 ? 'PM' : 'AM';
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$month ${dt.day}, ${dt.year} at $hour:$minute $amPm';
-  }
-
   Widget _taskActionButton(String label, VoidCallback onTap) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -871,7 +863,7 @@ class _StudentViewState extends State<StudentView> {
                                   style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
                                 ),
                                 Text(
-                                  'Due: ${_formatDateTime(parsedDueDate)}',
+                                  'Due: ${formatDateTime(parsedDueDate)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
@@ -884,7 +876,7 @@ class _StudentViewState extends State<StudentView> {
                                   style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
                                 ),
                                 Text(
-                                  'Opens: ${_formatDateTime(availableFrom)}',
+                                  'Opens: ${formatDateTime(availableFrom)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFFE11D48), // Highlighted lock time
@@ -897,7 +889,7 @@ class _StudentViewState extends State<StudentView> {
                                   style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
                                 ),
                                 Text(
-                                  'Opened: ${_formatDateTime(availableFrom)}',
+                                  'Opened: ${formatDateTime(availableFrom)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
@@ -910,7 +902,7 @@ class _StudentViewState extends State<StudentView> {
                                   style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
                                 ),
                                 Text(
-                                  'Closed: ${_formatDateTime(until)}',
+                                  'Closed: ${formatDateTime(until)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFFEF4444),
@@ -923,7 +915,7 @@ class _StudentViewState extends State<StudentView> {
                                   style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
                                 ),
                                 Text(
-                                  'Closes: ${_formatDateTime(until)}',
+                                  'Closes: ${formatDateTime(until)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
@@ -1032,7 +1024,7 @@ class _StudentViewState extends State<StudentView> {
         activity.availableFrom != null ? DateTime.tryParse(activity.availableFrom!) : null;
     final notYetOpen = openDt != null && now.isBefore(openDt);
     final dueLabel =
-        dueDt != null ? _formatDateTime(dueDt) : (untilDt != null ? _formatDateTime(untilDt) : '');
+        dueDt != null ? formatDateTime(dueDt) : (untilDt != null ? formatDateTime(untilDt) : '');
 
     showDialog<void>(
       context: context,
@@ -1233,7 +1225,7 @@ class _StudentViewState extends State<StudentView> {
                   if (notYetOpen && !pastDue) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'This assignment opens ${_formatDateTime(openDt)}',
+                      'This assignment opens ${formatDateTime(openDt)}',
                       style: GoogleFonts.inter(
                           fontSize: 11.5,
                           fontStyle: FontStyle.italic,

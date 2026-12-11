@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import '../utils/date_format.dart';
 
 class ActivityAssignmentOverride {
   List<String> targetSectionIds; // e.g. ['everyone'] or specific section IDs
@@ -207,15 +208,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         ];
       }
     });
-  }
-
-  String _formatDueDateTime(DateTime dt) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final month = months[dt.month - 1];
-    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-    final amPm = dt.hour >= 12 ? 'PM' : 'AM';
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$month ${dt.day}, ${dt.year} at $hour:$minute $amPm';
   }
 
   double _calculateTotalPoints() {
@@ -557,7 +549,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
-                                  '•  Due: ${activity.date}',
+                                  '•  Due: ${formatRawDateTime(activity.date)}',
                                   style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
                                 ),
                               ],
@@ -749,7 +741,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           children: [
                             const Icon(Icons.event, size: 14, color: Color(0xFF64748B)),
                             const SizedBox(width: 6),
-                            Text('Due: ${activity.date}', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
+                            Text('Due: ${formatRawDateTime(activity.date)}', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
                             const SizedBox(width: 20),
                             const Icon(Icons.star_outline, size: 14, color: Color(0xFF64748B)),
                             const SizedBox(width: 6),
@@ -2906,7 +2898,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      dateVal != null ? _formatDueDateTime(dateVal) : placeholder,
+                      dateVal != null ? formatDateTime(dateVal) : placeholder,
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: dateVal != null ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
