@@ -97,6 +97,7 @@ class SupabaseService {
           semester: json['semester'] as String,
           schoolYear: json['school_year'] as String,
           schedule: json['schedule'] as String,
+          meetingLink: (json['meeting_link'] ?? '') as String,
           inviteCode: json['invite_code'] as String,
           enrolledStudentIds: List<String>.from(json['enrolled_student_ids'] as List? ?? []),
           modules: [],
