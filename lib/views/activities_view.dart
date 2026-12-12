@@ -1007,6 +1007,12 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   return ta!.compareTo(tb!);
                 });
 
+              final gradedCount = widget.state.students.where((st) {
+                final i = widget.state.scores.indexWhere(
+                    (s) => s.studentId == st.studentId && s.activityId == activity.id);
+                return i != -1 && widget.state.scores[i].rawScore > 0;
+              }).length;
+
               final gradingColumn = Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -1032,7 +1038,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${widget.state.students.where((st) {
+                      '$gradedCount of ${widget.state.students.length} graded'
+                      ' · ${widget.state.students.where((st) {
                         final i = widget.state.scores.indexWhere(
                             (s) => s.studentId == st.studentId && s.activityId == activity.id);
                         return i != -1 &&
@@ -2005,15 +2012,16 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   ? _extractBaseId(_editingActivityBase!.id)
                                   : 'act_${DateTime.now().millisecondsSinceEpoch}';
 
-                              // If editing, delete all previous activities sharing this baseId prefix
-                              if (_editingActivityBase != null) {
-                                final toDelete = widget.state.allActivities
-                                    .where((a) => _extractBaseId(a.id) == baseId)
-                                    .toList();
-                                for (var act in toDelete) {
-                                  await widget.state.deleteActivity(act.id);
-                                }
-                              }
+                              // If editing, update the existing section copies in place so
+                              // their grade records and student submissions survive; only
+                              // copies for sections no longer assigned are deleted.
+                              final existingIds = _editingActivityBase != null
+                                  ? widget.state.allActivities
+                                      .where((a) => _extractBaseId(a.id) == baseId)
+                                      .map((a) => a.id)
+                                      .toSet()
+                                  : <String>{};
+                              final postedIds = <String>{};
 
                               // Get all section IDs of the active subject
                               final allSectionIds = widget.state.activeSubjectSections.map((s) => s.id).toList();
@@ -2054,8 +2062,17 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     isPublished: _publishNow,
                                     activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                   );
-                                  widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                  if (existingIds.contains(actId)) {
+                                    widget.state.updateActivity(newAct);
+                                  } else {
+                                    widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                  }
+                                  postedIds.add(actId);
                                 }
+                              }
+
+                              for (final staleId in existingIds.difference(postedIds)) {
+                                await widget.state.deleteActivity(staleId);
                               }
 
                               // Link chosen lesson to this activity so students see which lecture it aligns to.

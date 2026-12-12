@@ -40,8 +40,30 @@ void main() {
     expect(record.answers, isEmpty);
   });
 
-  test('unsubmit of ungraded work removes the record', () {
+  test('editing an activity keeps posted scores and submissions', () async {
     final state = AppStateController();
+    const original = Activity(
+      id: 'act_1_sec1',
+      title: 'Recitation: Activity #1',
+      categoryName: 'Recitations',
+      hps: 100,
+      date: '2026-12-12T17:10:00',
+      period: GradingPeriod.midterm,
+      sectionId: 'sec1',
+    );
+    state.addActivity(original, targetSectionId: 'sec1');
+    state.submitWork('stu1', 'act_1_sec1', ['https://example.com/a.pdf']);
+    state.saveStudentScore('stu1', 'act_1_sec1', 90);
+
+    // Editing saves the same section copy in place instead of delete + recreate.
+    await state.updateActivity(original.copyWith(title: 'Recitation: Activity #1 (edited)'));
+
+    final record = recordFor(state, 'stu1', 'act_1_sec1');
+    expect(record.rawScore, 90);
+    expect(record.answers.single.answerText, 'https://example.com/a.pdf');
+  });
+
+  test('unsubmit of ungraded work removes the record', () {    final state = AppStateController();
     state.submitWork('stu1', 'act1', ['https://example.com/a.pdf']);
     state.unsubmitWork('stu1', 'act1');
     expect(state.scores.where((s) => s.studentId == 'stu1'), isEmpty);
