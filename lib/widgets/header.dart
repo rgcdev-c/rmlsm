@@ -313,6 +313,7 @@ class HeaderWidget extends StatelessWidget {
       'activity' => (Icons.assignment_outlined, const Color(0xFF2563EB)),
       'lesson' => (Icons.menu_book_outlined, const Color(0xFFD97706)),
       'grade' => (Icons.grade_outlined, const Color(0xFF059669)),
+      'comment' => (Icons.mode_comment_outlined, const Color(0xFFB45309)),
       _ => (Icons.notifications_outlined, const Color(0xFF475569)),
     };
 

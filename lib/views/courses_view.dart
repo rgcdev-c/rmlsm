@@ -28,6 +28,46 @@ class _CoursesViewState extends State<CoursesView> {
     super.dispose();
   }
 
+  /// Renames the subject shown on the course card the teacher owns.
+  void _showRenameSubjectDialog(Course course) {
+    final ctrl = TextEditingController(text: course.subject);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Rename Subject',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Subject title',
+            helperText: 'Include the code, e.g. "ADVMOB: Advanced Mobile Computing".',
+          ),
+          onSubmitted: (value) {
+            widget.state.updateCourseSubject(course.id, value);
+            Navigator.of(dialogContext).pop();
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              widget.state.updateCourseSubject(course.id, ctrl.text);
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ).then((_) => ctrl.dispose());
+  }
+
   Future<void> _handleArchiveCourse(Course course) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -523,7 +563,9 @@ class _CoursesViewState extends State<CoursesView> {
                             constraints: const BoxConstraints(minWidth: 170),
                             tooltip: 'Course Options',
                             onSelected: (val) {
-                              if (val == 'archive') {
+                              if (val == 'rename') {
+                                _showRenameSubjectDialog(course);
+                              } else if (val == 'archive') {
                                 _handleArchiveCourse(course);
                               } else if (val == 'unarchive') {
                                 _handleUnarchiveCourse(course);
@@ -532,6 +574,20 @@ class _CoursesViewState extends State<CoursesView> {
                               }
                             },
                             itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 'rename',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.drive_file_rename_outline,
+                                        size: 16, color: Color(0xFF475569)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Rename Subject',
+                                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
+                                    ),
+                                  ],
+                                ),
+                              ),
                               PopupMenuItem(
                                 value: course.isArchived ? 'unarchive' : 'archive',
                                 child: Row(

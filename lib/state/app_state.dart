@@ -453,6 +453,27 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Renames a subject ("CODE: Name") for the teacher who owns the card.
+  Future<void> updateCourseSubject(String courseId, String subject) async {
+    final idx = _courses.indexWhere((c) => c.id == courseId);
+    if (idx == -1) return;
+    final title = subject.trim();
+    if (title.isEmpty) return;
+    final old = _courses[idx];
+    if (old.subject == title) return;
+    final updated = old.copyWith(subject: title);
+    _courses[idx] = updated;
+    await SupabaseService.instance.upsertCourse(updated);
+    addAuditItem(
+      'SUBJECT RENAMED',
+      'Renamed subject "${old.subject}" to "$title".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      previousValue: old.subject,
+      newValue: title,
+    );
+    notifyListeners();
+  }
+
   Future<void> deleteCourse(String courseId) async {
     final idx = _courses.indexWhere((c) => c.id == courseId);
     if (idx != -1) {
@@ -1194,6 +1215,24 @@ class AppStateController extends ChangeNotifier {
           sectionId: act.sectionId,
           route: 'student-grades',
         ));
+      }
+
+      // 5. Teacher comments on this student's submissions, newest first.
+      for (final score in _scores.where((s) => s.studentId == activeStudentId)) {
+        final actMatch = _activities.where((a) => a.id == score.activityId && !a.id.startsWith('att_'));
+        if (actMatch.isEmpty) continue;
+        final comments = score.answers.where((a) => a.questionId == kCommentQuestionId);
+        for (final c in comments) {
+          out.add((
+            id: 'cmt:${score.activityId}:${c.submittedAt ?? c.answerText}',
+            kind: 'comment',
+            title: 'Comment on ${actMatch.first.title}',
+            body: c.answerText,
+            time: c.submittedAt != null ? formatRawDateTime(c.submittedAt!) : '',
+            sectionId: actMatch.first.sectionId,
+            route: 'student-view',
+          ));
+        }
       }
 
       return out;
@@ -2318,6 +2357,51 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Teacher feedback on a submission. Appends a comment answer to the record
+  /// so the student sees it as a notification and next to their turn-in.
+  void addSubmissionComment(String studentId, String activityId, String body) {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    final act = _activities.firstWhere((a) => a.id == activityId,
+        orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
+    final stud = _students.firstWhere((s) => s.studentId == studentId,
+        orElse: () => Student(studentId: studentId, name: studentId));
+
+    final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
+    final existing = idx == -1 ? null : _scores[idx];
+    final record = GradeRecord(
+      studentId: studentId,
+      activityId: activityId,
+      rawScore: existing?.rawScore ?? 0,
+      remarks: existing?.remarks ?? '',
+      answers: [
+        ...?existing?.answers,
+        QuizSubmissionAnswer(
+          questionId: kCommentQuestionId,
+          answerText: text,
+          submittedAt: DateTime.now().toIso8601String(),
+        ),
+      ],
+    );
+    if (idx == -1) {
+      _scores.add(record);
+    } else {
+      _scores[idx] = record;
+    }
+    SupabaseService.instance.upsertGradeRecord(record);
+
+    addAuditItem(
+      'SUBMISSION COMMENT',
+      'Commented on ${stud.name}\'s submission for "${act.title}".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      newValue: text,
+      sourceId: act.id,
+      sourceLabel: act.title,
+      targetStudent: studentId,
+    );
+    notifyListeners();
+  }
+
   /// Withdraws turned-in attachments; a teacher-posted grade, if any, stays on the record.
   void unsubmitWork(String studentId, String activityId) {
     final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
@@ -2332,6 +2416,8 @@ class AppStateController extends ChangeNotifier {
         activityId: activityId,
         rawScore: existing.rawScore,
         remarks: existing.remarks,
+        // Withdrawing files must not delete teacher feedback.
+        answers: existing.answers.where((a) => a.questionId == kCommentQuestionId).toList(),
       );
       _scores[idx] = record;
       SupabaseService.instance.upsertGradeRecord(record);

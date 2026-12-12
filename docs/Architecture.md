@@ -9,7 +9,7 @@ Part of [[Home]].
 ## Layers
 - **Entry:** `lib/main.dart`
 - **State:** `lib/state/app_state.dart` — central app state connecting [[Views]] and [[Services]]
-- **Models:** `lib/models/gradebook_models.dart`
+- **Models:** `lib/models/gradebook_models.dart` — submission payloads ride in `grade_records.answers` under pseudo-ids (`__attachment__`, `__turned_in__`, `__comment__`)
 - **Services:** `lib/services/` — see [[Services]]
 - **UI:** `lib/views/` and `lib/widgets/` — see [[Views]]
 
@@ -25,3 +25,5 @@ Part of [[Home]].
 - `attachment_submission_test.dart` — Student turn-in/unsubmit of file/link attachments and grade-calc pending state
 - `date_format_test.dart` — Human-readable activity date/time rendering
 - `section_switch_activity_detail_test.dart` — Switching sections closes an activity opened from the old section
+- `submission_comment_test.dart` — Teacher comments append to the turn-in without touching the score, and never count as a submission
+- `rename_subject_test.dart` — An assigned teacher can rename a subject; blank titles are ignored

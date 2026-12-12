@@ -161,7 +161,9 @@ class GradeCalculationService {
       final bool hasSubmitted = match.rawScore > 0.0 ||
           match.remarks.isNotEmpty ||
           match.answers.any(
-              (a) => a.questionId != kAttachmentQuestionId && a.questionId != kTurnInMarkerId);
+              (a) => a.questionId != kAttachmentQuestionId &&
+                  a.questionId != kTurnInMarkerId &&
+                  a.questionId != kCommentQuestionId);
 
       // Work that is not yet due and not yet submitted is not counted against
       // the student — it simply has not entered the record.

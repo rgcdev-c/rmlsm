@@ -1030,6 +1030,9 @@ class _StudentViewState extends State<StudentView> {
     ];
     var turnedIn = draft.isNotEmpty ||
         (record?.answers.any((a) => a.questionId == kTurnInMarkerId) ?? false);
+    final comments = (record?.answers ?? const <QuizSubmissionAnswer>[])
+        .where((a) => a.questionId == kCommentQuestionId)
+        .toList();
     var uploading = false;
     var showLinkField = false;
     final linkController = TextEditingController();
@@ -1187,6 +1190,28 @@ class _StudentViewState extends State<StudentView> {
                     )
                   else
                     for (final item in draft) attachmentTile(item),
+                  if (comments.isNotEmpty) ...[
+                    const Divider(height: 20),
+                    for (final c in comments)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.mode_comment_outlined,
+                                size: 14, color: Color(0xFFB45309)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                c.answerText,
+                                style: GoogleFonts.inter(
+                                    fontSize: 12.5, color: const Color(0xFF334155)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   if (!turnedIn) ...[
                     if (!activity.linkOnlySubmission) ...[
                       const SizedBox(height: 4),

@@ -270,6 +270,12 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   }
 
   void _showStudentWork(Student student, Activity activity, List<String> files) {
+    final commentCtrl = TextEditingController();
+    final comments = widget.state.scores
+        .where((s) => s.studentId == student.studentId && s.activityId == activity.id)
+        .expand((s) => s.answers)
+        .where((a) => a.questionId == kCommentQuestionId)
+        .toList();
     Future<void> open(String raw) async {
       final uri = Uri.tryParse(raw.trim());
       var opened = false;
@@ -330,14 +336,58 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     ),
                   ),
                 ),
+              if (comments.isNotEmpty) ...[
+                const Divider(height: 20),
+                for (final c in comments)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.mode_comment_outlined, size: 14, color: Color(0xFFB45309)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            c.answerText,
+                            style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF334155)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              const Divider(height: 20),
+              TextField(
+                controller: commentCtrl,
+                minLines: 1,
+                maxLines: 3,
+                style: GoogleFonts.inter(fontSize: 13),
+                decoration: const InputDecoration(
+                  hintText: 'Comment on this submission…',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
             ],
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              final text = commentCtrl.text.trim();
+              if (text.isEmpty) return;
+              widget.state.addSubmissionComment(student.studentId, activity.id, text);
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Comment sent — the student sees it in their notifications.')),
+              );
+            },
+            child: const Text('Send comment'),
+          ),
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
         ],
       ),
-    );
+    ).then((_) => commentCtrl.dispose());
   }
 
   double _calculateTotalPoints() {

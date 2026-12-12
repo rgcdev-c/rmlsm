@@ -426,6 +426,11 @@ const String kAttachmentQuestionId = '__attachment__';
 // answers jsonb; upgrade to a real submissions table if submissions need their own status/history.
 const String kTurnInMarkerId = '__turned_in__';
 
+// shortcut: teacher feedback on a turn-in rides in the same answers jsonb as a
+// pseudo-answer, so no migration is needed; upgrade to a comments table when
+// students need to reply or each comment needs its own read state.
+const String kCommentQuestionId = '__comment__';
+
 class QuizSubmissionAnswer {
   final String questionId;
   final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)
