@@ -1131,20 +1131,12 @@ class AppStateController extends ChangeNotifier {
         ));
       }
 
-      // 2. Published quizzes & activities across enrolled sections (respecting LEC/LAB)
-      final pubActs = _activities.where((a) {
-        if (!a.isPublished || a.id.startsWith('att_') || !enrolled.contains(a.sectionId)) {
-          return false;
-        }
-        final sec = _sections.where((s) => s.id == a.sectionId);
-        final course = sec.isEmpty
-            ? const <Course>[]
-            : _courses.where((c) => c.id == sec.first.courseId);
-        final hasLab = course.isNotEmpty && course.first.schedule.contains('LAB:');
-        if (!hasLab) return true;
-        final mode = enrollmentMode(activeStudentId, a.sectionId);
-        return a.isLabActivity ? mode.hasLab : mode.hasLec;
-      }).toList()
+      // 2. Published quizzes & activities across enrolled sections. Visibility
+      // follows enrollment; LEC/LAB only splits the grade sheets.
+      final pubActs = _activities
+          .where((a) =>
+              a.isPublished && !a.id.startsWith('att_') && enrolled.contains(a.sectionId))
+          .toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
       for (final a in pubActs.take(8)) {

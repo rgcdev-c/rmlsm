@@ -650,12 +650,11 @@ class _StudentViewState extends State<StudentView> {
 
   Widget _buildPendingDeadlinesCard() {
     final String activeStudentId = widget.state.activeStudentId;
-    final hasLab = widget.state.activeCourse.schedule.contains('LAB:');
-    final mode = widget.state.enrollmentMode(activeStudentId, widget.state.activeSectionId);
+    // Visibility follows section membership. LEC/LAB enrollment only splits the
+    // grade sheets, so a student who joined with one invite code still sees
+    // every activity posted to the section.
     final activeActivities = widget.state.activities
-        .where((a) =>
-            a.sectionId == widget.state.activeSectionId &&
-            (!hasLab || (a.isLabActivity ? mode.hasLab : mode.hasLec)))
+        .where((a) => a.sectionId == widget.state.activeSectionId)
         .toList();
 
     return Container(
