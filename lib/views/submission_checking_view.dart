@@ -15,15 +15,24 @@ class SubmissionCheckingView extends StatefulWidget {
 
 class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
   late String _selectedStudentId;
-  String _selectedActivityId = 'q2'; // default: Quiz 2 Set Operations
+  String _selectedActivityId = '';
   double _score = 42;
   final Map<String, double> _essayScores = {};
 
   @override
   void initState() {
     super.initState();
-    // Default to first student
-    _selectedStudentId = widget.state.students.first.studentId;
+    // Default to the first student and the first activity that accepts
+    // submissions; the old hard-coded seed id ('q2') crashes sections that
+    // never had seed data.
+    _selectedStudentId =
+        widget.state.students.isEmpty ? '' : widget.state.students.first.studentId;
+    final activities = widget.state.activities;
+    _selectedActivityId = activities.isEmpty
+        ? ''
+        : activities
+            .firstWhere((a) => a.allowOnlineSubmission, orElse: () => activities.first)
+            .id;
     _updateScoreFromState();
   }
 
@@ -59,8 +68,21 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
 
   @override
   Widget build(BuildContext context) {
-    final activeStudent = widget.state.students.firstWhere((s) => s.studentId == _selectedStudentId);
-    final activeActivity = widget.state.activities.firstWhere((a) => a.id == _selectedActivityId);
+    final students = widget.state.students;
+    final activities = widget.state.activities;
+    if (students.isEmpty || activities.isEmpty) {
+      return const Center(child: Text('No students or activities in this section yet.'));
+    }
+    // Switching sections in the header leaves this route open; fall back to the
+    // first valid roster/activity instead of throwing on a stale selection.
+    if (!activities.any((a) => a.id == _selectedActivityId)) {
+      _selectedActivityId = activities.first.id;
+    }
+    if (!students.any((s) => s.studentId == _selectedStudentId)) {
+      _selectedStudentId = students.first.studentId;
+    }
+    final activeStudent = students.firstWhere((s) => s.studentId == _selectedStudentId);
+    final activeActivity = activities.firstWhere((a) => a.id == _selectedActivityId);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -342,7 +364,9 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                       const SizedBox(height: 12),
                       if (record.answers.where((a) => a.questionId == kAttachmentQuestionId).isEmpty)
                         Text(
-                          'No work turned in yet.',
+                          record.answers.any((a) => a.questionId == kTurnInMarkerId)
+                              ? 'Turned in — link-only submission, no attached files.'
+                              : 'No work turned in yet.',
                           style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                         )
                       else
