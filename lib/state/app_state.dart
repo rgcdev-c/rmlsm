@@ -453,7 +453,9 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Renames a subject ("CODE: Name") for the teacher who owns the card.
+  /// Renames a subject ("CODE: Name"). The title is the identity the Program
+  /// Head view groups by and a teacher card is its own cloned row, so every row
+  /// that shares the old title or is a copy of this course is renamed too.
   Future<void> updateCourseSubject(String courseId, String subject) async {
     final idx = _courses.indexWhere((c) => c.id == courseId);
     if (idx == -1) return;
@@ -461,16 +463,14 @@ class AppStateController extends ChangeNotifier {
     if (title.isEmpty) return;
     final old = _courses[idx];
     if (old.subject == title) return;
-    final updated = old.copyWith(subject: title);
-    _courses[idx] = updated;
-    await SupabaseService.instance.upsertCourse(updated);
 
-    // Deployed copies keep their own row; carry the rename down so the
-    // teacher's card and the Program Head's subject grouping stay in step.
+    final oldKey = old.subject.trim().toLowerCase();
     for (var i = 0; i < _courses.length; i++) {
-      final copy = _courses[i];
-      if (copy.sourceCourseId != courseId || copy.subject == title) continue;
-      final renamed = copy.copyWith(subject: title);
+      final c = _courses[i];
+      final sharesSubject = c.subject.trim().toLowerCase() == oldKey;
+      if (c.id != courseId && c.sourceCourseId != courseId && !sharesSubject) continue;
+      if (c.subject == title) continue;
+      final renamed = c.copyWith(subject: title);
       _courses[i] = renamed;
       await SupabaseService.instance.upsertCourse(renamed);
     }

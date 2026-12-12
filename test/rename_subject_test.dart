@@ -43,4 +43,24 @@ void main() {
     expect(copies, hasLength(1));
     expect(copies.single.subject, 'ADVMOB: Mobile Computing 2');
   });
+
+  test('a copy without a source link still follows the rename by title', () async {
+    // The OJT case: the teacher's row was not cloned through the app, so it only
+    // shares the subject string.
+    final state = await _programHeadWithSubject();
+    await state.addCourse(
+      id: 'c-teacher',
+      subject: 'ADVMOB: Advanced Mobile Computing',
+      sectionList: 'IT301',
+      semester: '2nd Semester',
+      schoolYear: '2026-2027',
+      schedule: 'LEC: M 8:00 AM - 10:00 AM',
+      inviteCode: '99999',
+    );
+
+    await state.updateCourseSubject('c1', 'ADVMOB: Mobile Computing 2');
+
+    expect(state.allCourses.map((c) => c.subject).toSet(),
+        {'ADVMOB: Mobile Computing 2'});
+  });
 }
