@@ -24,3 +24,4 @@ Part of [[Home]].
 - `post_all_sections_test.dart` — Posting lessons and announcements to all or selected sections of the active course
 - `attachment_submission_test.dart` — Student turn-in/unsubmit of file/link attachments and grade-calc pending state
 - `date_format_test.dart` — Human-readable activity date/time rendering
+- `section_switch_activity_detail_test.dart` — Switching sections closes an activity opened from the old section

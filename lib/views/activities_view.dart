@@ -443,6 +443,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   }
 
   Widget _renderModeViewport() {
+    // Switching sections drops the open copy (each section has its own id);
+    // without this the grading panel keeps stale controllers for the old
+    // section's students and the whole view fails to build.
+    final selected = _selectedActivity;
+    if (selected != null && !widget.state.activities.any((a) => a.id == selected.id)) {
+      _selectedActivity = null;
+      _currentMode = 'list';
+    }
     switch (_currentMode) {
       case 'create':
         return _buildCreateFormView();
@@ -1402,7 +1410,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        // Non-uniform border colours are only allowed without a radius.
         border: Border(
           top: BorderSide(color: borderAccent, width: 4),
           left: const BorderSide(color: Color(0xFFE2E8F0)),
