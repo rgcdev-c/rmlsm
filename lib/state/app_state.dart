@@ -464,6 +464,17 @@ class AppStateController extends ChangeNotifier {
     final updated = old.copyWith(subject: title);
     _courses[idx] = updated;
     await SupabaseService.instance.upsertCourse(updated);
+
+    // Deployed copies keep their own row; carry the rename down so the
+    // teacher's card and the Program Head's subject grouping stay in step.
+    for (var i = 0; i < _courses.length; i++) {
+      final copy = _courses[i];
+      if (copy.sourceCourseId != courseId || copy.subject == title) continue;
+      final renamed = copy.copyWith(subject: title);
+      _courses[i] = renamed;
+      await SupabaseService.instance.upsertCourse(renamed);
+    }
+
     addAuditItem(
       'SUBJECT RENAMED',
       'Renamed subject "${old.subject}" to "$title".',
