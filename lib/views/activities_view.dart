@@ -107,6 +107,62 @@ class _ActivitiesViewState extends State<ActivitiesView> {
     });
   }
 
+  void _confirmDeleteActivity(Activity activity) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Delete Activity',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+          ),
+          content: Text(
+            'Delete "${activity.title}"? This removes the activity and its posted grades from every section it was assigned to. This cannot be undone.',
+            style: GoogleFonts.inter(color: const Color(0xFF475569)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: const Color(0xFF64748B))),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                // Activities are posted one copy per section; delete the whole set
+                // from every section, not just the copy open in this detail view.
+                final baseId = _extractBaseId(activity.id);
+                final copies = widget.state.allActivities
+                    .where((a) => _extractBaseId(a.id) == baseId)
+                    .toList();
+                for (final copy in copies) {
+                  await widget.state.deleteActivity(copy.id);
+                }
+                if (!mounted) return;
+                setState(() {
+                  _selectedActivity = null;
+                  _currentMode = 'list';
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Activity deleted.'),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: Text('Delete', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   String _extractBaseId(String id) {
     if (id.startsWith('act_')) {
       final parts = id.split('_');
@@ -733,6 +789,19 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFF0D9488)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _confirmDeleteActivity(activity),
+                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                      label: Text(
+                        'Delete',
+                        style: GoogleFonts.inter(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.redAccent),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
                     ),
