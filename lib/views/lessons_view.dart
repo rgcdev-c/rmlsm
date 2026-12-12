@@ -134,6 +134,15 @@ class _LessonsViewState extends State<LessonsView> {
 
                           if (result != null && result.files.single.bytes != null) {
                             final file = result.files.single;
+                            if (file.bytes!.lengthInBytes > SupabaseService.maxAttachmentBytes) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('File is too large. Maximum size is 10 MB.'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                              return;
+                            }
                             
                             // Show loading indicator in snackbar
                             ScaffoldMessenger.of(context).showSnackBar(

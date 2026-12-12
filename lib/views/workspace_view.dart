@@ -1540,6 +1540,15 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
 
                           if (result != null && result.files.single.bytes != null) {
                             final file = result.files.single;
+                            if (file.bytes!.lengthInBytes > SupabaseService.maxAttachmentBytes) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('File is too large. Maximum size is 10 MB.'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                              return;
+                            }
                             
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Uploading ${file.name}...'), duration: const Duration(seconds: 1)),

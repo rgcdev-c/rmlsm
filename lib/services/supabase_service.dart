@@ -927,8 +927,13 @@ class SupabaseService {
     }
   }
 
+  /// Upload ceiling for attachments, mirrored in the Storage bucket config.
+  // shortcut: fixed 10 MB cap; raise here and in the bucket's file size limit together.
+  static const int maxAttachmentBytes = 10 * 1024 * 1024;
+
   Future<String?> uploadLessonAttachment(String fileName, Uint8List fileBytes) async {
     if (!_initialized) return null;
+    if (fileBytes.lengthInBytes > maxAttachmentBytes) return null;
     try {
       final path = '${DateTime.now().millisecondsSinceEpoch}_$fileName';
       await _client.storage.from('lesson_attachments').uploadBinary(

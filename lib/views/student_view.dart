@@ -1063,6 +1063,10 @@ class _StudentViewState extends State<StudentView> {
               if (picked == null || picked.files.isEmpty) return;
               final file = picked.files.first;
               if (file.bytes == null) return;
+              if (file.bytes!.lengthInBytes > SupabaseService.maxAttachmentBytes) {
+                toast('File is too large. Maximum size is 10 MB.');
+                return;
+              }
               setDlg(() => uploading = true);
               final path =
                   'submissions/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
@@ -1818,6 +1822,11 @@ class _StudentViewState extends State<StudentView> {
                           if (picked == null || picked.files.isEmpty) return;
                           final file = picked.files.first;
                           if (file.bytes == null) return;
+                          if (file.bytes!.lengthInBytes > SupabaseService.maxAttachmentBytes) {
+                            setWizardState(() => validationMessage =
+                                'File is too large. Maximum size is 10 MB.');
+                            return;
+                          }
                           final path =
                               'submissions/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
                           final url = await SupabaseService.instance
