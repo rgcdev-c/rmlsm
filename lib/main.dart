@@ -25,6 +25,7 @@ import 'views/faculty_monitor_view.dart';
 import 'views/curriculum_view.dart';
 import 'views/admin_accounts_view.dart';
 import 'services/supabase_service.dart';
+import 'services/push_service.dart';
 
 // Widget Imports
 import 'widgets/sidebar.dart';
@@ -33,6 +34,9 @@ import 'widgets/header.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.instance.initialize();
+  // Chrome only treats the page as installable once a service worker exists;
+  // registering here does not ask the student for anything.
+  PushService.ensureWorker();
   runApp(const GradeCraftApp());
 }
 

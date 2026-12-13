@@ -56,6 +56,15 @@
     <div style="font-size: 0.875rem; color: #64748B;">Initializing Flutter Web Engine...</div>
   </div>
 
+  <script>
+    // Chrome fires this once the app meets the install criteria. Stash it so a
+    // tap inside the app can open the real prompt; preventDefault stops Chrome
+    // from showing its own bar over the Flutter canvas.
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.ccsInstall = e;
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -41,6 +41,31 @@ void markAsked() {
   } catch (_) {}
 }
 
+/// Opens Chrome's install prompt, using the event stashed by `index.html`.
+/// Returns false when the browser never offered one (or it was already used).
+Future<bool> promptInstall() async {
+  final event = web.window.getProperty<JSObject?>('ccsInstall'.toJS);
+  if (event == null) return false;
+  try {
+    await event.callMethod<JSPromise<JSAny?>>('prompt'.toJS).toDart;
+  } catch (_) {
+    return false;
+  } finally {
+    // The event is single-use; a second prompt() would reject.
+    web.window.setProperty('ccsInstall'.toJS, null);
+  }
+  return true;
+}
+
+/// Registers the worker without asking for anything. Browsers only treat the
+/// page as an installable app once a worker exists, so this runs on app start —
+/// not just when a student taps Enable.
+Future<void> ensureWorker() async {
+  try {
+    await web.window.navigator.serviceWorker.register('sw.js'.toJS).toDart;
+  } catch (_) {}
+}
+
 /// The subscription this browser already holds, without prompting for anything.
 /// Chrome rotates endpoints, so the saved row is refreshed from this on each open.
 Future<Subscription?> current() async {
@@ -64,7 +89,7 @@ Future<Subscription?> subscribe() async {
     final permission = await web.Notification.requestPermission().toDart;
     if (permission.toDart != 'granted') return null;
 
-    await web.window.navigator.serviceWorker.register('sw.js'.toJS).toDart;
+    await ensureWorker();
     // `ready` resolves once the worker is active — subscribe() throws before that.
     final registration =
         await web.window.navigator.serviceWorker.ready.toDart;

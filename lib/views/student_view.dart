@@ -122,6 +122,7 @@ class _StudentViewState extends State<StudentView> {
         children: [
           // First thing on the page: it disappears once notifications are on.
           _buildPushCard(),
+          _buildInstallCard(),
           if (activeStudentId.isEmpty && widget.state.activeSectionId.isNotEmpty) ...[
             Container(
               width: double.infinity,
@@ -705,6 +706,52 @@ class _StudentViewState extends State<StudentView> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Offers the installed app on Android. Chrome decides when a site may be
+  /// installed, so the button falls back to pointing at the ⋮ menu.
+  Widget _buildInstallCard() {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        PushService.isInstalled) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.install_mobile_outlined,
+              size: 18, color: Color(0xFF0F172A)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Install CCS LMS on your phone for one-tap access.',
+              style: GoogleFonts.inter(
+                  fontSize: 12.5, color: const Color(0xFF334155)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            onPressed: () async {
+              final opened = await PushService.promptInstall();
+              if (!mounted || opened) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content:
+                    Text('Open Chrome\'s ⋮ menu and choose "Install app".'),
+              ));
+            },
+            child: const Text('Install'),
+          ),
+        ],
       ),
     );
   }

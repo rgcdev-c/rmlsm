@@ -1,5 +1,10 @@
 // Push-only service worker. Nothing is cached on purpose: the app always needs
 // the network, and caching the Flutter bundle would serve students a stale build.
+
+// Chrome only offers to install a PWA whose worker handles `fetch`. This worker
+// has nothing to cache, so every request goes to the network untouched.
+self.addEventListener('fetch', () => {});
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {

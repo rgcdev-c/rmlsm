@@ -9,8 +9,14 @@ bool get isInstalled => false;
 
 Future<Subscription?> current() async => null;
 
+/// No service worker off the web.
+Future<void> ensureWorker() async {}
+
 bool get wasAsked => true;
 
 void markAsked() {}
+
+/// Nothing to install off the web.
+Future<bool> promptInstall() async => false;
 
 Future<Subscription?> subscribe() async => null;

@@ -7,6 +7,10 @@ import 'supabase_service.dart';
 class PushService {
   static bool get isSupported => platform.isSupported;
 
+  /// Registers the service worker on app start — browsers only offer the install
+  /// prompt once one exists, even for students who never enable notifications.
+  static Future<void> ensureWorker() => platform.ensureWorker();
+
   /// Running as an installed app rather than a browser tab (iOS gate).
   static bool get isInstalled => platform.isInstalled;
 
@@ -14,6 +18,10 @@ class PushService {
   static bool get wasAsked => platform.wasAsked;
 
   static void markAsked() => platform.markAsked();
+
+  /// Best-effort install prompt. False means the browser has no saved prompt,
+  /// so the caller should point at Chrome's ⋮ → "Install app" instead.
+  static Future<bool> promptInstall() => platform.promptInstall();
 
   /// Re-saves a subscription this browser already has. Silent — no prompt, so
   /// it runs on every Student Home visit and repairs a rotated endpoint or a
