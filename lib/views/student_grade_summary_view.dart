@@ -97,7 +97,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final entry in [('LEC Grade', false), ('LAB Grade', true)])
+                  for (final entry in [('LEC Sheet', false), ('LAB Sheet', true)])
                     InkWell(
                       onTap: () => setState(() => _isLabSheet = entry.$2),
                       borderRadius: BorderRadius.circular(6),

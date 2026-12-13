@@ -95,16 +95,16 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3E8FF),
+                          color: const Color(0xFFFEF2F2),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFD8B4FE)),
+                          border: Border.all(color: const Color(0xFFFECACA)),
                         ),
                         child: Text(
                           'Active Term: ${state.currentTermLabel}',
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF6B21A8),
+                            color: const Color(0xFF9E0B0F),
                           ),
                         ),
                       ),
@@ -113,7 +113,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                         icon: const Icon(Icons.swap_horiz, size: 16),
                         label: const Text('Change School Term'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6B21A8),
+                          backgroundColor: const Color(0xFF9E0B0F),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -262,7 +262,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3E8FF),
+                color: const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -270,7 +270,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF6B21A8),
+                  color: const Color(0xFF9E0B0F),
                 ),
               ),
             )
@@ -554,7 +554,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: hasSection ? student.sectionId : null,
-          hint: Text('Assign section', style: GoogleFonts.inter(fontSize: 12)),
+          hint: Text('Move section', style: GoogleFonts.inter(fontSize: 12)),
           isDense: true,
           isExpanded: true,
           style: GoogleFonts.inter(
@@ -619,7 +619,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             OutlinedButton.icon(
               onPressed: canPrev ? () => setState(() => _studentPage = page - 1) : null,
               icon: const Icon(Icons.chevron_left, size: 16),
-              label: const Text('Prev'),
+              label: const Text('Previous'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 minimumSize: const Size(0, 32),
@@ -704,7 +704,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               title: Text(
-                'Change School Term',
+                'Confirm Term Rollover',
                 style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               content: SizedBox(
@@ -761,10 +761,10 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B21A8),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(busy ? 'Switching...' : 'Archive & Switch Term'),
+                  child: Text(busy ? 'Switching...' : 'Confirm & Archive'),
                 ),
               ],
             );

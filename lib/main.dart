@@ -229,7 +229,7 @@ class _MainAppShellState extends State<MainAppShell> {
         'breadcrumb': 'Class Tools / Classwork',
       },
       'submission-checking': {
-        'title': 'Check Student Work',
+        'title': 'Submission Checking',
         'breadcrumb': 'Class Tools / Submissions',
       },
       'gradebook': {

@@ -179,7 +179,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Attendance',
+                      'Attendance Register',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: isMobile ? 22 : 28,
                         fontWeight: FontWeight.bold,
@@ -205,7 +205,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     ElevatedButton.icon(
                       onPressed: _openCreateSession,
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Log Daily Attendance'),
+                      label: const Text('New Attendance Session'),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         backgroundColor: const Color(0xFF9E0B0F),
@@ -678,7 +678,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                               });
                             },
                             icon: const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF059669)),
-                            label: const Text('All Present'),
+                            label: const Text('Mark All Present'),
                             style: TextButton.styleFrom(foregroundColor: const Color(0xFF059669)),
                           ),
                           const SizedBox(width: 8),
@@ -1196,7 +1196,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        child: const Text('Sync & Save Formula Settings'),
+                        child: const Text('Sync to Grade Sheet'),
                       ),
                     ],
                   ),

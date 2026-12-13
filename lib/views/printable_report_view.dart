@@ -79,7 +79,7 @@ class PrintableReportView extends StatelessWidget {
                   ElevatedButton.icon(
                     onPressed: () => _print(context, rows),
                     icon: const Icon(Icons.print_outlined, size: 16),
-                    label: const Text('Print A4 Sheet'),
+                    label: const Text('Print / Export PDF'),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       backgroundColor: const Color(0xFF9E0B0F),

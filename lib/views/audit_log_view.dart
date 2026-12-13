@@ -17,10 +17,10 @@ class AuditLogView extends StatefulWidget {
 }
 
 class _AuditLogViewState extends State<AuditLogView> {
-  String _filter = 'All';
+  String _filter = 'All Events';
   final _searchCtrl = TextEditingController();
 
-  static const _filters = ['All', 'Grade changes', 'Template changes', 'Content'];
+  static const _filters = ['All Events', 'Grade Edits', 'Template changes', 'Content'];
 
   @override
   void dispose() {
@@ -30,7 +30,7 @@ class _AuditLogViewState extends State<AuditLogView> {
 
   bool _matchesFilter(AuditLogEntry e) {
     switch (_filter) {
-      case 'Grade changes':
+      case 'Grade Edits':
         return e.category.contains('GRADE') ||
             e.category.contains('HPS') ||
             e.category.contains('ATTENDANCE') ||
@@ -77,7 +77,7 @@ class _AuditLogViewState extends State<AuditLogView> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Grade History & Audit Trail',
+                'Activity History',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,

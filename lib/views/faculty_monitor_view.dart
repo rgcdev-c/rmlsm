@@ -47,7 +47,7 @@ class FacultyMonitorView extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Teachers',
+                        'Faculty Directory',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
@@ -68,7 +68,7 @@ class FacultyMonitorView extends StatelessWidget {
                         ElevatedButton.icon(
                           onPressed: () => _showAddTeacherDialog(context),
                           icon: const Icon(Icons.person_add_outlined, size: 16),
-                          label: const Text('Add Teacher'),
+                          label: const Text('Pre-Register Professor'),
                         ),
                       if (state.isSuperAdmin)
                         OutlinedButton.icon(
@@ -76,8 +76,8 @@ class FacultyMonitorView extends StatelessWidget {
                           icon: const Icon(Icons.swap_horiz, size: 16),
                           label: const Text('Change School Term'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF6B21A8),
-                            side: const BorderSide(color: Color(0xFF9333EA)),
+                            foregroundColor: const Color(0xFF9E0B0F),
+                            side: const BorderSide(color: Color(0xFF9E0B0F)),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
@@ -131,7 +131,7 @@ class FacultyMonitorView extends StatelessWidget {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Add Teacher Account'),
+          title: const Text('Pre-Register Professor'),
           content: SizedBox(
             width: 440,
             child: Column(
@@ -213,7 +213,7 @@ class FacultyMonitorView extends StatelessWidget {
                         );
                       }
                     },
-              child: Text(saving ? 'Saving...' : 'Add Teacher'),
+              child: Text(saving ? 'Saving...' : 'Pre-Register Account'),
             ),
           ],
         ),
@@ -502,7 +502,7 @@ class FacultyMonitorView extends StatelessWidget {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B21A8),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                   ),
                   child: Text(busy ? 'Switching...' : 'Archive & Switch Term'),
@@ -711,7 +711,7 @@ class FacultyMonitorView extends StatelessWidget {
 
   Widget _roleBadge(String role) {
     final (label, bg, fg) = switch (role) {
-      'super_admin' => ('Super Admin', const Color(0xFFF3E8FF), const Color(0xFF6B21A8)),
+      'super_admin' => ('Super Admin', const Color(0xFFFEF2F2), const Color(0xFF9E0B0F)),
       'program_head' => ('Program Head', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
       _ => ('Teacher', const Color(0xFFFEF2F2), const Color(0xFF7F1D1D)),
     };

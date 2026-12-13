@@ -152,7 +152,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           builder: (context, setDialogState) {
             return AlertDialog(
               title: Text(
-                'Publish Class Announcement',
+                'Post Section Announcement',
                 style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
               ),
               content: Column(
@@ -1157,7 +1157,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Course Stats',
+            'Section Quick Stats',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 15,
               fontWeight: FontWeight.bold,

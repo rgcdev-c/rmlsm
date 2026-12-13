@@ -397,7 +397,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         if (!readOnly)
           _toolbarButton(
             icon: Icons.add_chart,
-            label: 'Add Assessment',
+            label: 'Add Score Column',
             onPressed: _showAddAssessmentDialog,
           ),
         _toolbarButton(
@@ -407,7 +407,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         ),
         _toolbarButton(
           icon: Icons.download,
-          label: 'Export CSV',
+          label: 'Export CSV / Class Record',
           onPressed: _exportCurrentSheet,
         ),
         _toolbarButton(
@@ -1506,7 +1506,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: Text('Add Assessment Column', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
+          title: Text('Add Score Column', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 400,
             child: Column(

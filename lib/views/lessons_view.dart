@@ -49,7 +49,7 @@ class _LessonsViewState extends State<LessonsView> {
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               title: Text(
-                isEdit ? 'Edit Lesson Outline' : 'Post Lesson Resource',
+                isEdit ? 'Edit Lesson Outline' : 'New Lesson Module',
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F172A),
@@ -381,7 +381,7 @@ class _LessonsViewState extends State<LessonsView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Lessons & Course Material',
+                      'Course Modules & Materials',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: isMobile ? 22 : 26,
                         fontWeight: FontWeight.w700,
@@ -394,9 +394,9 @@ class _LessonsViewState extends State<LessonsView> {
                 if (isTeacher)
                   ElevatedButton.icon(
                     onPressed: () => _showLessonDialog(),
-                    icon: const Icon(Icons.upload_file_outlined, size: 17),
+                    icon: const Icon(Icons.add, size: 16),
                     label: Text(
-                      'Post Lesson Resource',
+                      'New Module',
                       style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -516,7 +516,7 @@ class _LessonsViewState extends State<LessonsView> {
                                   ),
                                   const SizedBox(width: 12),
                                   Text(
-                                    'Course Modules & Deliverables',
+                                    'Modules & Deliverables',
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,

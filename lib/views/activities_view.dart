@@ -569,7 +569,17 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   ),
                 )
               else
-                ElevatedButton.icon(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => widget.state.navigateTo('submission-checking'),
+                      icon: const Icon(Icons.grading_outlined, size: 16),
+                      label: const Text('Check Submissions'),
+                    ),
+                    ElevatedButton.icon(
                 onPressed: () {
                   setState(() {
                     _currentMode = 'create';
@@ -597,7 +607,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   });
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Create Graded Activity'),
+                label: const Text('Create Activity / Quiz'),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                   backgroundColor: const Color(0xFF9E0B0F),
@@ -606,6 +616,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
+                    ],
+                ),
               ],
             ),
           ),
@@ -2184,7 +2196,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                             elevation: 0,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: Text(_editingActivityBase != null ? 'Save Changes' : 'Publish'),
+                          child: Text(_editingActivityBase != null
+                              ? 'Save Changes'
+                              : (_publishNow ? 'Publish Activity' : 'Save as Draft')),
                         ),
                       ],
                     ),
@@ -2360,7 +2374,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     const Icon(Icons.add, color: Colors.white, size: 16),
                     const SizedBox(width: 8),
                     Text(
-                      'Add Question',
+                      '+ Add Question',
                       style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ],
@@ -2385,7 +2399,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   const Icon(Icons.quiz_outlined, size: 36, color: Color(0xFF94A3B8)),
                   const SizedBox(height: 8),
                   Text(
-                    'No questions added yet. Click Add Question to build your quiz.',
+                    'No questions added yet. Click + Add Question to build your quiz.',
                     style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                   ),
                 ],
