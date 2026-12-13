@@ -29,3 +29,4 @@ Part of [[Home]].
 - `submission_comment_test.dart` — Teacher comments append to the turn-in without touching the score, and never count as a submission
 - `rename_subject_test.dart` — An assigned teacher can rename a subject; blank titles are ignored
 - `schedule_picker_test.dart` — Saved "LEC/LAB: MW 9:00 AM - 10:30 AM" schedules reopen with their own days and times
+- `curriculum_view_test.dart` — Program Head master subject cards render at desktop/mobile widths

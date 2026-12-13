@@ -119,11 +119,13 @@ const List<_CurriculumSubject> kBsit2024Curriculum = [
 class CurriculumView extends StatefulWidget {
   final AppStateController state;
   final Function(String) onNavigate;
+  final String searchQuery;
 
   const CurriculumView({
     Key? key,
     required this.state,
     required this.onNavigate,
+    this.searchQuery = '',
   }) : super(key: key);
 
   @override
@@ -134,7 +136,6 @@ class _CurriculumViewState extends State<CurriculumView> {
   static const _yearTabs = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Electives'];
   late String _selectedTerm;
   int _selectedYearIdx = 0;
-  String _search = '';
 
   @override
   void initState() {
@@ -200,9 +201,15 @@ class _CurriculumViewState extends State<CurriculumView> {
             .where((c) => !c.isArchived && !assignedIds.contains(c.id))
             .toList();
 
-        final q = _search.trim().toLowerCase();
+        final q = widget.searchQuery.trim().toLowerCase();
         final activeTab = _yearTabs[_selectedYearIdx];
         final activeSubjects = _subjectsForTab(activeTab, q);
+        final visibleCustoms = unassignedTemplates
+            .where((c) =>
+                q.isEmpty ||
+                c.subject.toLowerCase().contains(q) ||
+                c.inviteCode.toLowerCase().contains(q))
+            .toList();
 
         final isMobile = MediaQuery.sizeOf(context).width < 640;
 
@@ -223,105 +230,29 @@ class _CurriculumViewState extends State<CurriculumView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'BSIT Curriculum (AY 2024-2025) · Active term: ${widget.state.currentTermLabel}',
+                        'Author master subject syllabi, lessons, and quizzes, then deploy ready-to-teach versions to faculty.',
                         style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF475569)),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Subjects to Deploy',
+                        'Master Subject Templates',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 26,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                           color: const Color(0xFF0F172A),
+                          letterSpacing: -0.2,
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(
-                    width: isMobile ? double.infinity : 260,
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search, size: 18),
-                        hintText: 'Filter by code or title...',
-                      ),
-                      onChanged: (v) => setState(() => _search = v),
-                    ),
+                  ElevatedButton.icon(
+                    onPressed: () => _showNewMasterSubjectDialog(context),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('New Master Subject'),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-
-              // Unassigned custom/template courses ready to deploy
-              if (unassignedTemplates.isNotEmpty) ...[
-                Text(
-                  'Ready to Deploy (${unassignedTemplates.length})',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...unassignedTemplates.map((course) {
-                  final deployedCount = widget.state.allCourses
-                      .where((c) => c.sourceCourseId == course.id && !c.isArchived)
-                      .length;
-                  return Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFECACA)),
-                    ),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              course.subject,
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF0F172A),
-                              ),
-                            ),
-                            Text(
-                              '${course.semester} ${course.schoolYear}${deployedCount > 0 ? ' · Deployed to $deployedCount section${deployedCount == 1 ? '' : 's'}' : ' · Not yet deployed'}',
-                              style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF475569)),
-                            ),
-                          ],
-                        ),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            OutlinedButton(
-                              onPressed: () {
-                                widget.state.setActiveCourse(course.id);
-                                widget.onNavigate('activities');
-                              },
-                              child: const Text('Edit Content'),
-                            ),
-                            ElevatedButton.icon(
-                              onPressed: () =>
-                                  showDeployToTeachersDialog(context, widget.state, course),
-                              icon: const Icon(Icons.send_outlined, size: 15),
-                              label: const Text('Deploy to Teachers'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-                const SizedBox(height: 18),
-              ],
 
               // Semester toggle (1st / 2nd)
               Wrap(
@@ -368,23 +299,39 @@ class _CurriculumViewState extends State<CurriculumView> {
               ),
               const SizedBox(height: 14),
 
-              if (activeSubjects.isEmpty)
+              if (activeSubjects.isEmpty && visibleCustoms.isEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(28),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Text(
-                    'No subjects match "$q" in $activeTab.',
+                    'No subjects match "${widget.searchQuery.trim()}" in $activeTab.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                   ),
                 )
               else
-                ...activeSubjects.map((sub) => _buildSubjectRow(context, sub)),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cols = constraints.maxWidth >= 760 ? 2 : 1;
+                    final cardWidth =
+                        cols == 2 ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final course in visibleCustoms)
+                          _buildCourseCard(context, course, cardWidth),
+                        for (final sub in activeSubjects)
+                          _buildSubjectCard(context, sub, cardWidth),
+                      ],
+                    );
+                  },
+                ),
             ],
             ),
           ),
@@ -446,122 +393,303 @@ class _CurriculumViewState extends State<CurriculumView> {
     );
   }
 
-  Widget _buildSubjectRow(BuildContext context, _CurriculumSubject sub) {
-    final existing = _findTemplateCourse(sub.code);
-    final deployedCount = existing == null
-        ? 0
-        : widget.state.allCourses
-            .where((c) => c.sourceCourseId == existing.id && !c.isArchived)
-            .length;
-    final hours = sub.lab > 0
-        ? '${_fmt(sub.lec)}h LEC · ${_fmt(sub.lab)}h LAB'
-        : '${_fmt(sub.lec)}h LEC';
+  int _deployedCountFor(String courseId) => widget.state.allCourses
+      .where((c) => c.sourceCourseId == courseId && !c.isArchived)
+      .length;
 
+  int _modulesFor(String courseId) =>
+      widget.state.allLessons.where((l) => l.courseId == courseId).length;
+
+  int _quizzesFor(String courseId) {
+    final sectionIds =
+        widget.state.sections.where((s) => s.courseId == courseId).map((s) => s.id).toSet();
+    return widget.state.allActivities
+        .where((a) => sectionIds.contains(a.sectionId) && !a.id.startsWith('att_'))
+        .length;
+  }
+
+  String _modulesLabel(int n) => n == 1 ? '1 Syllabus Module' : '$n Syllabus Modules';
+
+  String _quizzesLabel(int n) => n == 1 ? '1 Master Quiz' : '$n Master Quizzes';
+
+  Widget _chip(String label, Color bg, Color fg) {
     return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(
+        label,
+        style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+      ),
+    );
+  }
+
+  Widget _pill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      sub.code,
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      sub.title,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$hours · ${_fmt(sub.units)} units${sub.prereq != 'NONE' ? ' · Pre-req: ${sub.prereq}' : ''}'
-                '${deployedCount > 0 ? ' · Deployed ($deployedCount)' : ''}',
-                style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              if (existing == null)
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await _ensureTemplateCourse(sub);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${sub.code} added to ${widget.state.currentTermLabel}.'),
-                          backgroundColor: const Color(0xFF059669),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.add, size: 15),
-                  label: const Text('Add'),
-                )
-              else
-                OutlinedButton(
-                  onPressed: () {
-                    widget.state.setActiveCourse(existing.id);
-                    widget.onNavigate('activities');
-                  },
-                  child: const Text('Edit Content'),
-                ),
-              ElevatedButton.icon(
-                onPressed: () async {
-                  final course = await _ensureTemplateCourse(sub);
-                  if (context.mounted) {
-                    showDeployToTeachersDialog(
-                      context,
-                      widget.state,
-                      course,
-                      defaultHasLab: sub.lab > 0,
-                    );
-                  }
-                },
-                icon: const Icon(Icons.send_outlined, size: 15),
-                label: const Text('Deploy'),
-              ),
-            ],
+          Icon(icon, size: 14, color: const Color(0xFF475569)),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF0F172A),
+            ),
           ),
         ],
       ),
     );
   }
 
-  String _fmt(double n) => n == n.truncateToDouble() ? n.toInt().toString() : n.toString();
+  Widget _cardShell({
+    required double width,
+    required List<Widget> chips,
+    required String meta,
+    required String title,
+    required String modulesLabel,
+    required String quizzesLabel,
+    required String deployedLabel,
+    required Widget editButton,
+    required Widget deployButton,
+  }) {
+    final stackButtons = width < 500;
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Wrap(spacing: 6, runSpacing: 6, children: chips)),
+              const SizedBox(width: 8),
+              Text(meta, style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF627188))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF0F172A),
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _pill(Icons.menu_book_outlined, modulesLabel),
+            _pill(Icons.quiz_outlined, quizzesLabel),
+            _pill(Icons.inventory_2_outlined, deployedLabel),
+          ]),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          const SizedBox(height: 12),
+          if (stackButtons)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [editButton, const SizedBox(height: 8), deployButton],
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              children: [editButton, deployButton],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubjectCard(BuildContext context, _CurriculumSubject sub, double width) {
+    final existing = _findTemplateCourse(sub.code);
+    final deployed = existing == null ? 0 : _deployedCountFor(existing.id);
+    const chipBg = Color(0xFFF1F5F9);
+    const chipFg = Color(0xFF475569);
+    final hasBoth = sub.lec > 0 && sub.lab > 0;
+    return _cardShell(
+      width: width,
+      chips: [
+        _chip(sub.code, const Color(0xFFFEF2F2), const Color(0xFF9E0B0F)),
+        if (existing != null) _chip('Master ${existing.versionLabel}', chipBg, chipFg),
+        _chip(
+          hasBoth ? 'LEC + LAB' : (sub.lab > 0 ? 'LAB Only' : 'LEC Only'),
+          hasBoth ? const Color(0xFFECFDF5) : chipBg,
+          hasBoth ? const Color(0xFF065F46) : chipFg,
+        ),
+      ],
+      meta: sub.semester == 'Electives' ? 'Electives' : '${sub.yearLevel} · ${sub.semester}',
+      title: sub.title,
+      modulesLabel: _modulesLabel(existing == null ? 0 : _modulesFor(existing.id)),
+      quizzesLabel: _quizzesLabel(existing == null ? 0 : _quizzesFor(existing.id)),
+      deployedLabel: '$deployed Deployed',
+      editButton: existing == null
+          ? OutlinedButton.icon(
+              onPressed: () async {
+                await _ensureTemplateCourse(sub);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${sub.code} added to ${widget.state.currentTermLabel}.'),
+                      backgroundColor: const Color(0xFF059669),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add Template'),
+            )
+          : OutlinedButton.icon(
+              onPressed: () {
+                widget.state.setActiveCourse(existing.id);
+                widget.onNavigate('activities');
+              },
+              icon: const Icon(Icons.edit_outlined, size: 15),
+              label: const Text('Edit Syllabus & Quizzes'),
+            ),
+      deployButton: ElevatedButton.icon(
+        onPressed: () async {
+          final course = await _ensureTemplateCourse(sub);
+          if (context.mounted) {
+            showDeployToTeachersDialog(context, widget.state, course, defaultHasLab: sub.lab > 0);
+          }
+        },
+        icon: const Icon(Icons.rocket_launch_outlined, size: 15),
+        label: const Text('Deploy Version to Teacher'),
+      ),
+    );
+  }
+
+  Widget _buildCourseCard(BuildContext context, Course course, double width) {
+    final sep = course.subject.indexOf(':');
+    final code = sep > 0 ? course.subject.substring(0, sep).trim() : course.inviteCode;
+    final title = sep > 0 ? course.subject.substring(sep + 1).trim() : course.subject;
+    return _cardShell(
+      width: width,
+      chips: [
+        _chip(code, const Color(0xFFFEF2F2), const Color(0xFF9E0B0F)),
+        _chip('Master ${course.versionLabel}', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+      ],
+      meta: '${course.semester} ${course.schoolYear}'.trim(),
+      title: title,
+      modulesLabel: _modulesLabel(_modulesFor(course.id)),
+      quizzesLabel: _quizzesLabel(_quizzesFor(course.id)),
+      deployedLabel: '${_deployedCountFor(course.id)} Deployed',
+      editButton: OutlinedButton.icon(
+        onPressed: () {
+          widget.state.setActiveCourse(course.id);
+          widget.onNavigate('activities');
+        },
+        icon: const Icon(Icons.edit_outlined, size: 15),
+        label: const Text('Edit Syllabus & Quizzes'),
+      ),
+      deployButton: ElevatedButton.icon(
+        onPressed: () => showDeployToTeachersDialog(context, widget.state, course),
+        icon: const Icon(Icons.rocket_launch_outlined, size: 15),
+        label: const Text('Deploy Version to Teacher'),
+      ),
+    );
+  }
+
+  Future<void> _showNewMasterSubjectDialog(BuildContext context) async {
+    final codeCtrl = TextEditingController();
+    final titleCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('New Master Subject'),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: codeCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Subject Code',
+                  hintText: 'e.g. DBMS2',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Subject Title',
+                  hintText: 'e.g. Advanced Database Systems',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final code = codeCtrl.text.trim().toUpperCase();
+              final title = titleCtrl.text.trim();
+              if (code.isEmpty || title.isEmpty || _findTemplateCourse(code) != null) {
+                ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                  SnackBar(
+                    content: Text(code.isEmpty || title.isEmpty
+                        ? 'Enter a subject code and title.'
+                        : 'A subject with code $code already exists.'),
+                    backgroundColor: const Color(0xFFE11D48),
+                  ),
+                );
+                return;
+              }
+              final courseId = code.toLowerCase().replaceAll(' ', '-');
+              await widget.state.addCourse(
+                id: courseId,
+                subject: '$code: $title',
+                sectionList: 'Template',
+                semester: widget.state.currentSemester,
+                schoolYear: widget.state.currentSchoolYear,
+                schedule: '',
+                inviteCode: code,
+              );
+              await widget.state.addSection(
+                id: '$courseId-template',
+                name: 'Template',
+                courseId: courseId,
+                inviteCode: '$code-TPL',
+              );
+              if (!dialogCtx.mounted) return;
+              Navigator.pop(dialogCtx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('$code added to ${widget.state.currentTermLabel}.'),
+                  backgroundColor: const Color(0xFF059669),
+                ),
+              );
+            },
+            child: const Text('Create Subject'),
+          ),
+        ],
+      ),
+    );
+    codeCtrl.dispose();
+    titleCtrl.dispose();
+  }
 }

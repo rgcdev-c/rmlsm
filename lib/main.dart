@@ -192,6 +192,7 @@ class MainAppShell extends StatefulWidget {
 
 class _MainAppShellState extends State<MainAppShell> {
   late final AppStateController _stateController;
+  String _headerSearch = '';
 
   @override
   void initState() {
@@ -260,7 +261,7 @@ class _MainAppShellState extends State<MainAppShell> {
         'breadcrumb': 'Department / Teachers',
       },
       'curriculum': {
-        'title': 'Subjects',
+        'title': 'Master Curriculum & Deployment',
         'breadcrumb': 'Department / Subjects',
       },
       'admin-accounts': {
@@ -315,6 +316,11 @@ class _MainAppShellState extends State<MainAppShell> {
                   children: [
                     // Header Bar with Breadcrumb and controls
                     HeaderWidget(
+                      key: ValueKey(_stateController.currentRoute),
+                      searchHint: _stateController.currentRoute == 'curriculum'
+                          ? 'Search master subjects...'
+                          : 'Search classes...',
+                      onSearchChanged: (v) => setState(() => _headerSearch = v),
                       title: headerConfig['title']!,
                       breadcrumb: headerConfig['breadcrumb']!,
                       currentRole: _stateController.currentRole,
@@ -559,6 +565,7 @@ class _MainAppShellState extends State<MainAppShell> {
         return CurriculumView(
           state: _stateController,
           onNavigate: _stateController.navigateTo,
+          searchQuery: _headerSearch,
         );
       case 'admin-accounts':
         return AdminAccountsView(state: _stateController);

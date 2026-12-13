@@ -22,6 +22,8 @@ class HeaderWidget extends StatelessWidget {
   final bool Function(String id)? isNotificationRead;
   final Function(HeaderNotification)? onNotificationTap;
   final VoidCallback? onMarkAllRead;
+  final String searchHint;
+  final ValueChanged<String>? onSearchChanged;
 
   const HeaderWidget({
     Key? key,
@@ -43,6 +45,8 @@ class HeaderWidget extends StatelessWidget {
     this.isNotificationRead,
     this.onNotificationTap,
     this.onMarkAllRead,
+    this.searchHint = 'Search classes...',
+    this.onSearchChanged,
   }) : super(key: key);
 
   static const _kPrimary = Color(0xFF9E0B0F);
@@ -187,18 +191,21 @@ class HeaderWidget extends StatelessWidget {
                       filled: false,
                       prefixIcon: const Icon(Icons.search, size: 17, color: _kSubtle),
                       prefixIconConstraints: const BoxConstraints(minWidth: 36),
-                      hintText: 'Search classes...',
+                      hintText: searchHint,
                       hintStyle: GoogleFonts.inter(fontSize: 12.5, color: _kSubtle),
                       contentPadding: const EdgeInsets.symmetric(vertical: 9),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                     ),
-                    onSubmitted: (value) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Searching for: "$value"')),
-                      );
-                    },
+                    onChanged: onSearchChanged,
+                    onSubmitted: onSearchChanged == null
+                        ? (value) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Searching for: "$value"')),
+                            );
+                          }
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),

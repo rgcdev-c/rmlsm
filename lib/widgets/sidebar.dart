@@ -128,10 +128,8 @@ class SidebarWidget extends StatelessWidget {
                 ] else if (activePersona == 'program_head') ...[
                   _buildMenuSection('Department'),
                   _buildMenuItem('nav-faculty-monitor', 'Teachers', Icons.supervisor_account_outlined, 'faculty-monitor'),
-                  _buildMenuItem('nav-curriculum', 'Subjects', Icons.menu_book_outlined, 'curriculum'),
-                  _buildMenuItem('nav-courses', 'Courses', Icons.school_outlined, 'courses'),
-                  _buildMenuItem('nav-gradebook', 'Grade Sheets', Icons.table_chart_outlined, 'gradebook'),
-                  _buildMenuItem('nav-activities', 'Classwork & Quizzes', Icons.quiz_outlined, 'activities'),
+                  _buildMenuItem('nav-curriculum', 'Subjects', Icons.subject_outlined, 'curriculum'),
+                  _buildMenuItem('nav-courses', 'Courses', Icons.menu_book_outlined, 'courses'),
                   const SizedBox(height: 20),
                   _buildMenuSection('Reports & History'),
                   _buildMenuItem('nav-report', 'Print Reports', Icons.print_outlined, 'report'),
