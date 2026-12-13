@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
+import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/date_format.dart';
@@ -23,6 +25,18 @@ class StudentView extends StatefulWidget {
 }
 
 class _StudentViewState extends State<StudentView> {
+  bool _pushOn = false;
+  bool _pushBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A subscription survives reloads; only re-offer the prompt when it is gone.
+    PushService.hasSubscription().then((on) {
+      if (mounted && on) setState(() => _pushOn = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final String activeStudentId = widget.state.activeStudentId;
@@ -404,6 +418,7 @@ class _StudentViewState extends State<StudentView> {
               bool isWide = constraints.maxWidth > 950;
               final classUpdates = _buildClassUpdatesPanel();
               final pendingDeadlines = _buildPendingDeadlinesCard();
+              final pushCard = _buildPushCard();
 
               if (isWide) {
                 return Row(
@@ -418,6 +433,7 @@ class _StudentViewState extends State<StudentView> {
                       flex: 1,
                       child: Column(
                         children: [
+                          pushCard,
                           pendingDeadlines,
                         ],
                       ),
@@ -430,6 +446,7 @@ class _StudentViewState extends State<StudentView> {
                   children: [
                     classUpdates,
                     const SizedBox(height: 24),
+                    pushCard,
                     pendingDeadlines,
                   ],
                 );
@@ -649,6 +666,71 @@ class _StudentViewState extends State<StudentView> {
         ),
       ),
     );
+  }
+
+  /// Offers notifications on Student Home. Hidden once this browser is
+  /// subscribed, and replaced by an install hint on an iPhone browser tab
+  /// (iOS only exposes PushManager to Home Screen apps).
+  Widget _buildPushCard() {
+    if (_pushOn) return const SizedBox.shrink();
+    final supported = PushService.isSupported;
+    final needsInstall =
+        !supported && defaultTargetPlatform == TargetPlatform.iOS;
+    if (!supported && !needsInstall) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF99F6E4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.notifications_active_outlined,
+              size: 18, color: Color(0xFF0F766E)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              needsInstall
+                  ? 'On iPhone, tap Share → Add to Home Screen, then open CCS LMS from that icon to turn on notifications.'
+                  : 'Get a notification when a teacher posts a new activity, lesson or announcement.',
+              style: GoogleFonts.inter(
+                  fontSize: 12.5, color: const Color(0xFF0F766E)),
+            ),
+          ),
+          if (!needsInstall) ...[
+            const SizedBox(width: 12),
+            ElevatedButton(
+              onPressed: _pushBusy ? null : _enablePush,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(_pushBusy ? 'Enabling…' : 'Enable'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _enablePush() async {
+    setState(() => _pushBusy = true);
+    final ok = await PushService.enable();
+    if (!mounted) return;
+    setState(() {
+      _pushBusy = false;
+      _pushOn = ok;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? 'Notifications are on for this device.'
+          : 'Notifications were not enabled — the browser blocked the prompt or you declined.'),
+      backgroundColor: ok ? const Color(0xFF0D9488) : Colors.red,
+    ));
   }
 
   Widget _buildPendingDeadlinesCard() {

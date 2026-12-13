@@ -58,3 +58,6 @@ run.ps1
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Supabase CLI local state
+supabase/.temp/

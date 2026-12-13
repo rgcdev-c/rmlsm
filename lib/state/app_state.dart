@@ -2239,6 +2239,11 @@ class AppStateController extends ChangeNotifier {
     _scores.addAll(defaultRecords);
     SupabaseService.instance.upsertGradeRecords(defaultRecords);
 
+    // Drafts stay out of the students' feed, so they must not buzz phones either.
+    if (sectionedActivity.isPublished) {
+      _notifyStudents('New activity', sectionedActivity.title, [finalSectionId]);
+    }
+
     addAuditItem(
       sectionedActivity.isPublished ? 'ACTIVITY CREATED' : 'ACTIVITY DRAFTED',
       'Created ${sectionedActivity.isPublished ? 'published' : 'draft'} activity "${activity.title}" '
@@ -3166,6 +3171,18 @@ class AppStateController extends ChangeNotifier {
     SupabaseService.instance.addAuditLog(entry);
   }
 
+  /// Best-effort Web Push to the students of [sectionIds]. Silent when the Edge
+  /// Function is not deployed — the in-app bell stays the fallback.
+  void _notifyStudents(String heading, String title, Iterable<String> sectionIds) {
+    final ids = sectionIds.where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return;
+    SupabaseService.instance.sendPush(
+      sectionIds: ids,
+      title: '$heading in ${activeCourse.subject}',
+      body: title,
+    );
+  }
+
   /// Posts to [sectionIds] when given (one lesson per section), otherwise to
   /// the lesson's own section. [allSections] selects every subject section.
   Future<void> addLesson(Lesson lesson, {bool allSections = false, Set<String>? sectionIds}) async {
@@ -3202,6 +3219,7 @@ class AppStateController extends ChangeNotifier {
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
     }
+    _notifyStudents('New lesson', lesson.title, targets.map((t) => t.sectionId));
     _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
     notifyListeners();
   }
@@ -3274,6 +3292,8 @@ class AppStateController extends ChangeNotifier {
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
     }
+    _notifyStudents(
+        'New announcement', announcement.title, targets.map((a) => a.sectionId));
     notifyListeners();
   }
 

@@ -1068,4 +1068,47 @@ class SupabaseService {
       } catch (_) {}
     }
   }
+
+  // --- WEB PUSH ---
+
+  /// Stores this browser's push subscription for the signed-in user.
+  Future<bool> savePushSubscription({
+    required String endpoint,
+    required String p256dh,
+    required String auth,
+  }) async {
+    if (!_initialized) return false;
+    final user = currentUser;
+    if (user == null) return false;
+    try {
+      await _client.from('push_subscriptions').upsert({
+        'user_id': user.id,
+        'email': (user.email ?? '').toLowerCase(),
+        'endpoint': endpoint,
+        'p256dh': p256dh,
+        'auth': auth,
+      }, onConflict: 'endpoint');
+      return true;
+    } catch (e) {
+      debugPrint('Error saving push subscription: $e');
+      return false;
+    }
+  }
+
+  /// Fire-and-forget: posting must not block, and a missing Edge Function (or
+  /// a student's offline phone) must never fail the insert that triggered it.
+  void sendPush({
+    required List<String> sectionIds,
+    required String title,
+    required String body,
+  }) {
+    if (!_initialized || sectionIds.isEmpty) return;
+    _client.functions
+        .invoke('send-push', body: {
+          'sectionIds': sectionIds,
+          'title': title,
+          'body': body,
+        })
+        .then((_) {}, onError: (Object e) => debugPrint('Push send failed: $e'));
+  }
 }

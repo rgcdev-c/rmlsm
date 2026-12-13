@@ -7,6 +7,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
 - **Courses:** `courses`, `sections`, `lessons`, `announcements`, `discussion_replies`
 - **Grading:** `grading_categories`, `activities`, `grade_records`, `equivalent_grade_rules`
 - **Attendance:** `attendance_sessions`, `attendance_records`
+- **Push:** `push_subscriptions` — one Web Push endpoint per browser a student enabled (`lib/services/push_service.dart`)
 
 ## Migrations & Storage
 - Root SQL: `004_create_storage_bucket.sql`, `005_fix_storage_permissions.sql`
@@ -21,6 +22,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `012_enable_realtime_publication.sql` — enables `supabase_realtime` publication on live LMS tables for teacher/program-head sync
   - `013_add_course_meeting_link.sql` — `courses.meeting_link` for the teacher-pasted online class link
   - `014_add_link_only_submission.sql` — `activities.link_only_submission` for Turn-in-only linked forms
+  - `015_push_subscriptions.sql` — `push_subscriptions` (Web Push endpoints) with per-user RLS
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 
