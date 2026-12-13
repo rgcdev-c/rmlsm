@@ -25,15 +25,33 @@ bool get isSupported => web.window.hasProperty('PushManager'.toJS).toDart;
 /// True when running as an installed app rather than a browser tab.
 bool get isInstalled => web.window.matchMedia('(display-mode: standalone)').matches;
 
-Future<bool> hasSubscription() async {
-  if (!isSupported) return false;
+/// Whether this browser was already asked. Private mode cannot remember, so it
+/// reports "asked" and the app does not nag on every load.
+bool get wasAsked {
+  try {
+    return web.window.localStorage.getItem('ccs_push_asked') == '1';
+  } catch (_) {
+    return true;
+  }
+}
+
+void markAsked() {
+  try {
+    web.window.localStorage.setItem('ccs_push_asked', '1');
+  } catch (_) {}
+}
+
+/// The subscription this browser already holds, without prompting for anything.
+/// Chrome rotates endpoints, so the saved row is refreshed from this on each open.
+Future<Subscription?> current() async {
+  if (!isSupported) return null;
   try {
     final registration =
         await web.window.navigator.serviceWorker.getRegistration().toDart;
     final sub = await registration?.pushManager.getSubscription().toDart;
-    return sub != null;
+    return sub == null ? null : _toRow(sub);
   } catch (_) {
-    return false;
+    return null;
   }
 }
 

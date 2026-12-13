@@ -32,9 +32,51 @@ class _StudentViewState extends State<StudentView> {
   void initState() {
     super.initState();
     // A subscription survives reloads; only re-offer the prompt when it is gone.
-    PushService.hasSubscription().then((on) {
-      if (mounted && on) setState(() => _pushOn = true);
+    PushService.syncExisting().then((on) {
+      if (!mounted) return;
+      if (on) {
+        setState(() => _pushOn = true);
+        return;
+      }
+      // Ask once right after sign-in. The dialog's Enable button is the tap the
+      // browser requires — nothing can prompt on its own.
+      if (PushService.isSupported && !PushService.wasAsked) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _showPushPrompt());
+      }
     });
+  }
+
+  Future<void> _showPushPrompt() async {
+    if (!mounted || _pushOn) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Turn on notifications?'),
+        content: const Text(
+            'Get an alert when a teacher posts a new activity, lesson or announcement — even when CCS LMS is closed. You can turn this off in your browser settings anytime.'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              PushService.markAsked();
+              Navigator.pop(ctx);
+            },
+            child: const Text('Not now'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              PushService.markAsked();
+              Navigator.pop(ctx);
+              _enablePush();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Enable'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -78,6 +120,8 @@ class _StudentViewState extends State<StudentView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // First thing on the page: it disappears once notifications are on.
+          _buildPushCard(),
           if (activeStudentId.isEmpty && widget.state.activeSectionId.isNotEmpty) ...[
             Container(
               width: double.infinity,
@@ -418,7 +462,6 @@ class _StudentViewState extends State<StudentView> {
               bool isWide = constraints.maxWidth > 950;
               final classUpdates = _buildClassUpdatesPanel();
               final pendingDeadlines = _buildPendingDeadlinesCard();
-              final pushCard = _buildPushCard();
 
               if (isWide) {
                 return Row(
@@ -433,7 +476,6 @@ class _StudentViewState extends State<StudentView> {
                       flex: 1,
                       child: Column(
                         children: [
-                          pushCard,
                           pendingDeadlines,
                         ],
                       ),
@@ -446,7 +488,6 @@ class _StudentViewState extends State<StudentView> {
                   children: [
                     classUpdates,
                     const SizedBox(height: 24),
-                    pushCard,
                     pendingDeadlines,
                   ],
                 );
@@ -674,8 +715,9 @@ class _StudentViewState extends State<StudentView> {
   Widget _buildPushCard() {
     if (_pushOn) return const SizedBox.shrink();
     final supported = PushService.isSupported;
-    final needsInstall =
-        !supported && defaultTargetPlatform == TargetPlatform.iOS;
+    final needsInstall = !supported &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        !PushService.isInstalled;
     if (!supported && !needsInstall) return const SizedBox.shrink();
 
     return Container(

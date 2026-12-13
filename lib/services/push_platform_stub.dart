@@ -7,6 +7,10 @@ bool get isSupported => false;
 
 bool get isInstalled => false;
 
-Future<bool> hasSubscription() async => false;
+Future<Subscription?> current() async => null;
+
+bool get wasAsked => true;
+
+void markAsked() {}
 
 Future<Subscription?> subscribe() async => null;

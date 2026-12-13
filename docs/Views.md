@@ -12,7 +12,7 @@ Part of [[Home]]. Driven by `app_state.dart` ([[Architecture]]) and [[Services]]
 - `gradebook_view.dart`, `template_view.dart`, `printable_report_view.dart`
 
 ## Students & Admin
-- `student_view.dart`, `student_grade_summary_view.dart` — Student Home also offers the "Enable notifications" card (`PushService`)
+- `student_view.dart`, `student_grade_summary_view.dart` — Student Home offers notifications once after sign-in (dialog) and keeps the "Enable notifications" card (`PushService`)
 - `admin_accounts_view.dart`, `faculty_monitor_view.dart`, `curriculum_view.dart`, `audit_log_view.dart`
 
 Original spec: [[antigravity-step1-starter-spec]]

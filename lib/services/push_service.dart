@@ -10,7 +10,24 @@ class PushService {
   /// Running as an installed app rather than a browser tab (iOS gate).
   static bool get isInstalled => platform.isInstalled;
 
-  static Future<bool> hasSubscription() => platform.hasSubscription();
+  /// True once this browser was already asked, so the prompt appears once.
+  static bool get wasAsked => platform.wasAsked;
+
+  static void markAsked() => platform.markAsked();
+
+  /// Re-saves a subscription this browser already has. Silent — no prompt, so
+  /// it runs on every Student Home visit and repairs a rotated endpoint or a
+  /// row the sender pruned. Returns true when the device is still subscribed.
+  static Future<bool> syncExisting() async {
+    final sub = await platform.current();
+    if (sub == null) return false;
+    await SupabaseService.instance.savePushSubscription(
+      endpoint: sub.endpoint,
+      p256dh: sub.p256dh,
+      auth: sub.auth,
+    );
+    return true;
+  }
 
   /// Must be called from a tap, or the browser drops the permission prompt.
   /// Returns false when the student declined or the browser is unsupported.
