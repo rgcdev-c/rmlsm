@@ -180,7 +180,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     const SizedBox(height: 4),
                     Text(
                       'Attendance',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: isMobile ? 22 : 28,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
@@ -208,7 +208,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                       label: const Text('Log Daily Attendance'),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF9E0B0F),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -229,7 +229,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                 'Total Sessions Checked',
                 '${sessions.length} Lectures',
                 'Reserved spreadsheet columns',
-                const Color(0xFF0D9488),
+                const Color(0xFF9E0B0F),
                 Icons.calendar_month,
               );
               final classAvgCard = _buildMetricCard(
@@ -237,7 +237,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                 '${classAvg.toStringAsFixed(1)}%',
                 'Dynamic aggregate rate',
                 classAvg >= 90.0
-                    ? const Color(0xFF10B981)
+                    ? const Color(0xFF059669)
                     : classAvg >= 75.0
                         ? const Color(0xFFD97706)
                         : const Color(0xFFDC2626),
@@ -298,7 +298,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     children: [
                       Text(
                         'Class Spreadsheet Attendance Grid',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -369,7 +369,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     rows: students.map((stud) {
                       final double rate = _computeStudentRate(stud.studentId);
                       final Color rateColor = rate >= 90.0
-                          ? const Color(0xFF10B981)
+                          ? const Color(0xFF059669)
                           : rate >= 75.0
                               ? const Color(0xFFD97706)
                               : const Color(0xFFDC2626);
@@ -463,7 +463,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                 const SizedBox(height: 4),
                 Text(
                   value,
-                  style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 2),
                 Text(desc, style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8))),
@@ -477,7 +477,7 @@ class _AttendanceViewState extends State<AttendanceView> {
 
   Widget _buildStatusBadge(AttendanceStatus status) {
     String letter = 'P';
-    Color color = const Color(0xFF0D9488);
+    Color color = const Color(0xFF059669);
     switch (status) {
       case AttendanceStatus.late:
         letter = 'L';
@@ -493,7 +493,7 @@ class _AttendanceViewState extends State<AttendanceView> {
         break;
       case AttendanceStatus.present:
         letter = 'P';
-        color = const Color(0xFF0D9488);
+        color = const Color(0xFF059669);
     }
 
     return Container(
@@ -564,7 +564,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                 children: [
                   Text(
                     _selectedSessionId == null ? 'Create Daily Attendance Log' : 'Edit Historical Attendance Session',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF0F172A),
@@ -665,7 +665,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     children: [
                       Text(
                         'Mark Student Roster',
-                        style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                       ),
                       Row(
                         children: [
@@ -677,9 +677,9 @@ class _AttendanceViewState extends State<AttendanceView> {
                                 }
                               });
                             },
-                            icon: const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF0D9488)),
+                            icon: const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF059669)),
                             label: const Text('All Present'),
-                            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+                            style: TextButton.styleFrom(foregroundColor: const Color(0xFF059669)),
                           ),
                           const SizedBox(width: 8),
                           TextButton.icon(
@@ -711,7 +711,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildStatusSummaryText('Present', presentCount, const Color(0xFF0D9488)),
+                        _buildStatusSummaryText('Present', presentCount, const Color(0xFF059669)),
                         _buildStatusSummaryText('Late', lateCount, const Color(0xFFD97706)),
                         _buildStatusSummaryText('Absent', absentCount, const Color(0xFFDC2626)),
                         _buildStatusSummaryText('Excused', excusedCount, const Color(0xFF7C3AED)),
@@ -751,7 +751,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                             // Four State Segment Selector
                             Row(
                               children: [
-                                _buildMarkingOption(stud.studentId, AttendanceStatus.present, 'P', const Color(0xFF0D9488)),
+                                _buildMarkingOption(stud.studentId, AttendanceStatus.present, 'P', const Color(0xFF059669)),
                                 const SizedBox(width: 8),
                                 _buildMarkingOption(stud.studentId, AttendanceStatus.late, 'L', const Color(0xFFD97706)),
                                 const SizedBox(width: 8),
@@ -816,7 +816,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                                   ? 'Session saved. ${_periodLabel(_sessionPeriod)} attendance '
                                       'column updated to $count session${count == 1 ? '' : 's'}.'
                                   : 'Session saved. Attendance is not linked to the gradebook.'),
-                              backgroundColor: const Color(0xFF0D9488),
+                              backgroundColor: const Color(0xFF059669),
                             ),
                           );
 
@@ -824,7 +824,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                         },
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                          backgroundColor: const Color(0xFF0D9488),
+                          backgroundColor: const Color(0xFF9E0B0F),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -907,7 +907,7 @@ class _AttendanceViewState extends State<AttendanceView> {
           const SizedBox(height: 6),
           Text(
             count == 0 ? 'No sessions yet' : 'AT column HPS = $count',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -930,7 +930,7 @@ class _AttendanceViewState extends State<AttendanceView> {
       children: [
         Text(
           val.toString(),
-          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: color),
         ),
         Text(
           label,
@@ -1008,7 +1008,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                 children: [
                   Text(
                     'Grading Integration & Formula Specs',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF0F172A),
@@ -1045,7 +1045,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                     children: [
                       Checkbox(
                         value: _gradingLinkageEnabled,
-                        activeColor: const Color(0xFF0D9488),
+                        activeColor: const Color(0xFF9E0B0F),
                         onChanged: (val) => setState(() => _gradingLinkageEnabled = val ?? true),
                       ),
                       Expanded(
@@ -1100,7 +1100,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                         children: [
                           Text(
                             'Grading Conversion Preview',
-                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -1183,7 +1183,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                               content: Text(_gradingLinkageEnabled
                                   ? 'Attendance columns rebuilt — Midterm HPS $mid, Final Term HPS $fin.'
                                   : 'Attendance is no longer linked to the gradebook.'),
-                              backgroundColor: const Color(0xFF0D9488),
+                              backgroundColor: const Color(0xFF059669),
                             ),
                           );
 
@@ -1191,7 +1191,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                         },
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                          backgroundColor: const Color(0xFF0D9488),
+                          backgroundColor: const Color(0xFF9E0B0F),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1234,7 +1234,7 @@ class _AttendanceViewState extends State<AttendanceView> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF9E0B0F), width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),

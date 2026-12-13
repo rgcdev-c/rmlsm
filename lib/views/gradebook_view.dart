@@ -189,14 +189,15 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       }
 
       cols.add(_Col(label: '$abbr%', width: _wPct, kind: _ColKind.categoryPct, category: cat));
+      final locked = isFixedWeightCategory(cat.name);
       cols.add(_Col(
         label: '${cat.name.toUpperCase()}\n(${(cat.weight * 100).toStringAsFixed(0)}%)',
         width: _wWeighted,
         kind: _ColKind.categoryWeighted,
         category: cat,
-        headerBg: isExamCategory(cat.name) ? const Color(0xFFF1F5F9) : const Color(0xFFEFF6FF),
-        headerFg: isExamCategory(cat.name) ? const Color(0xFF475569) : const Color(0xFF1E3A8A),
-        editableWeight: true,
+        headerBg: locked ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+        headerFg: locked ? const Color(0xFF1E40AF) : const Color(0xFF0F172A),
+        editableWeight: !locked,
       ));
     }
 
@@ -231,16 +232,16 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         label: 'FINAL\nGRADE',
         width: _wComputed,
         kind: _ColKind.finalGrade,
-        headerBg: Color(0xFFCCFBF1),
-        headerFg: Color(0xFF115E59),
+        headerBg: Color(0xFFFEF2F2),
+        headerFg: Color(0xFF7F1D1D),
       ));
     } else {
       cols.add(const _Col(
         label: 'MTG\n(Midterm Grade)',
         width: _wComputed,
         kind: _ColKind.termGrade,
-        headerBg: Color(0xFFCCFBF1),
-        headerFg: Color(0xFF115E59),
+        headerBg: Color(0xFFFEF2F2),
+        headerFg: Color(0xFF7F1D1D),
       ));
     }
 
@@ -333,12 +334,12 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                       controller: _tabController,
                       isScrollable: isCompact,
                       tabAlignment: isCompact ? TabAlignment.start : null,
-                      labelColor: const Color(0xFF0D9488),
+                      labelColor: const Color(0xFF9E0B0F),
                       unselectedLabelColor: const Color(0xFF64748B),
-                      indicatorColor: const Color(0xFF0D9488),
-                      labelStyle: GoogleFonts.outfit(
-                        fontSize: isCompact ? 13 : 15,
-                        fontWeight: FontWeight.bold,
+                      indicatorColor: const Color(0xFF9E0B0F),
+                      labelStyle: GoogleFonts.plusJakartaSans(
+                        fontSize: isCompact ? 13 : 14.5,
+                        fontWeight: FontWeight.w700,
                       ),
                       tabs: const [
                         Tab(text: 'MIDTERM TERM CLASS RECORD'),
@@ -377,10 +378,11 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         const SizedBox(height: 4),
         Text(
           'Academic Class Record Ledger',
-          style: GoogleFonts.outfit(
-            fontSize: isNarrow ? 22 : 28,
-            fontWeight: FontWeight.bold,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: isNarrow ? 22 : 26,
+            fontWeight: FontWeight.w700,
             color: const Color(0xFF0F172A),
+            letterSpacing: -0.5,
           ),
         ),
       ],
@@ -420,7 +422,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             label: const Text('Save'),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              backgroundColor: const Color(0xFF0D9488),
+              backgroundColor: const Color(0xFF9E0B0F),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -505,7 +507,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     final info = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.grid_on, color: Color(0xFF0D9488), size: 18),
+        const Icon(Icons.grid_on, color: Color(0xFF9E0B0F), size: 18),
         const SizedBox(width: 10),
         Flexible(
           child: Column(
@@ -524,9 +526,9 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
               const SizedBox(height: 2),
               Text(
                 _formulaCaption(),
-                style: GoogleFonts.robotoMono(
+                style: GoogleFonts.jetBrainsMono(
                   fontSize: 10.5,
-                  color: const Color(0xFF94A3B8),
+                  color: const Color(0xFF627188),
                 ),
               ),
             ],
@@ -579,7 +581,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: _isLabSheet == entry.$2
-                              ? const Color(0xFF0F766E)
+                              ? const Color(0xFF9E0B0F)
                               : const Color(0xFF475569),
                         ),
                       ),
@@ -809,7 +811,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
               child: Center(
                 child: Text(
                   id,
-                  style: GoogleFonts.robotoMono(
+                  style: GoogleFonts.jetBrainsMono(
                     fontSize: 11,
                     color: const Color(0xFF475569),
                     fontWeight: FontWeight.w500,
@@ -827,9 +829,9 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                 child: Text(
                   name,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.inter(
                     fontSize: isCompact ? 11.5 : 12.5,
-                    fontWeight: bold ? FontWeight.bold : FontWeight.w600,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                     color: bold ? const Color(0xFF475569) : const Color(0xFF0F172A),
                   ),
                 ),
@@ -862,7 +864,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text(
           'Remove Student from Section $secName?',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
         ),
         content: Text(
           'Remove ${student.name} (${student.studentId}) from Section $secName of ${widget.state.activeCourse.subject}?\n\n'
@@ -890,7 +892,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                           ? 'Removed ${student.name} from Section $secName.'
                           : 'Could not remove student. Please try again.',
                     ),
-                    backgroundColor: ok ? const Color(0xFF0D9488) : const Color(0xFFDC2626),
+                    backgroundColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626),
                   ),
                 );
               }
@@ -1108,10 +1110,10 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             onTap: () => _showScoreEditDialog(stud, col.activity!, rec.rawScore),
             child: Text(
               _num(rec.rawScore),
-              style: GoogleFonts.inter(
+              style: GoogleFonts.jetBrainsMono(
                 fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF1D4ED8),
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF9E0B0F),
                 decoration: TextDecoration.underline,
               ),
             ),
@@ -1125,21 +1127,22 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           col.width,
           Text(
             res.percentage!.toStringAsFixed(2),
-            style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF1E293B)),
+            style: GoogleFonts.jetBrainsMono(fontSize: 11, color: const Color(0xFF0F172A)),
           ),
         );
 
       case _ColKind.categoryWeighted:
         final res = c.term.categoryNamed(col.category!.name);
         if (res == null || !res.hasData) return _cellShell(col.width, _muted('—'));
+        final locked = isFixedWeightCategory(col.category!.name);
         return _cellShell(
           col.width,
           Text(
             res.earnedPoints.toStringAsFixed(2),
-            style: GoogleFonts.inter(
+            style: GoogleFonts.jetBrainsMono(
               fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF1D4ED8),
+              fontWeight: FontWeight.w600,
+              color: locked ? const Color(0xFF1E40AF) : const Color(0xFF0F172A),
             ),
           ),
         );
@@ -1149,10 +1152,10 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           col.width,
           Text(
             c.term.classStandingPoints.toStringAsFixed(2),
-            style: GoogleFonts.inter(
+            style: GoogleFonts.jetBrainsMono(
               fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF1E3A8A),
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1E40AF),
             ),
           ),
         );
@@ -1175,10 +1178,10 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           col.width,
           Text(
             c.equiv.numeric.toStringAsFixed(2),
-            style: GoogleFonts.inter(
+            style: GoogleFonts.jetBrainsMono(
               fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF9E0B0F),
             ),
           ),
         );
@@ -1212,15 +1215,15 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: bg ?? const Color(0xFFCCFBF1),
+        color: bg ?? const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         '${value.toStringAsFixed(2)}%${complete ? '' : '*'}',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.jetBrainsMono(
           fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: fg ?? const Color(0xFF115E59),
+          fontWeight: FontWeight.w700,
+          color: fg ?? const Color(0xFF7F1D1D),
         ),
       ),
     );
@@ -1239,8 +1242,8 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             Icon(icon, size: 44, color: const Color(0xFFCBD5E1)),
             const SizedBox(height: 14),
             Text(title,
-                style: GoogleFonts.outfit(
-                    fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF334155))),
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
             const SizedBox(height: 6),
             Text(message,
                 textAlign: TextAlign.center,
@@ -1475,7 +1478,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
-      backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0D9488),
+      backgroundColor: error ? const Color(0xFFE11D48) : const Color(0xFF059669),
     ));
   }
 
@@ -1503,7 +1506,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: Text('Add Assessment Column', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          title: Text('Add Assessment Column', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 400,
             child: Column(
@@ -1565,7 +1568,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
               onPressed: () {
                 final hps = double.tryParse(hpsCtrl.text);
                 if (titleCtrl.text.trim().isEmpty || hps == null || hps <= 0) {
@@ -1599,7 +1602,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(activity.title, style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        title: Text(activity.title, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1662,7 +1665,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
 
           return AlertDialog(
             title: Text('Change Gradebook Mapping',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
             content: SizedBox(
               width: 380,
               child: Column(
@@ -1705,7 +1708,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             actions: [
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
                 onPressed: () {
                   widget.state.remapActivity(activity.id, categoryName: category, period: period);
                   Navigator.pop(context);
@@ -1727,7 +1730,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Edit HPS for ${activity.title}',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1748,7 +1751,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
             onPressed: () {
               final newHps = double.tryParse(controller.text);
               if (newHps == null || newHps <= 0) {
@@ -1772,7 +1775,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Edit Score for ${student.name}',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1794,7 +1797,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
             onPressed: () {
               final newScore = double.tryParse(controller.text);
               if (newScore == null || newScore < 0 || newScore > activity.hps) {
@@ -1819,7 +1822,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Edit Weight — ${category.name}',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1841,7 +1844,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
             onPressed: () {
               final v = double.tryParse(controller.text);
               if (v == null || v < 0 || v > 100) {

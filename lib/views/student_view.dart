@@ -69,7 +69,7 @@ class _StudentViewState extends State<StudentView> {
               _enablePush();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0D9488),
+              backgroundColor: const Color(0xFF9E0B0F),
               foregroundColor: Colors.white,
             ),
             child: const Text('Enable'),
@@ -132,9 +132,9 @@ class _StudentViewState extends State<StudentView> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDFA),
+                color: const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF99F6E4)),
+                border: Border.all(color: const Color(0xFFFECACA)),
               ),
               child: Wrap(
                 spacing: 12,
@@ -145,11 +145,11 @@ class _StudentViewState extends State<StudentView> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.person_add_alt_1_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const Icon(Icons.person_add_alt_1_outlined, size: 18, color: Color(0xFF9E0B0F)),
                       const SizedBox(width: 8),
                       Text(
                         'Testing as ${widget.state.currentTeacher.name} — enroll into Section ${widget.state.activeSection.name} to save quiz scores & filter your classes.',
-                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF0F766E)),
+                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF9E0B0F)),
                       ),
                     ],
                   ),
@@ -169,7 +169,7 @@ class _StudentViewState extends State<StudentView> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Enrolled as test student in Section ${widget.state.activeSection.name}!'),
-                            backgroundColor: const Color(0xFF0D9488),
+                            backgroundColor: const Color(0xFF059669),
                           ),
                         );
                       }
@@ -194,11 +194,20 @@ class _StudentViewState extends State<StudentView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
+                    'Welcome back${(widget.state.currentStudent?.firstName ?? '').isNotEmpty ? ', ${widget.state.currentStudent!.firstName}' : ''}! Stay on top of your classes, lessons, and upcoming deadlines.',
+                    style: GoogleFonts.inter(
+                      fontSize: isMobile ? 12.5 : 14,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
                     'Student Workspace Hub',
-                    style: GoogleFonts.outfit(
-                      fontSize: isMobile ? 22 : 28,
-                      fontWeight: FontWeight.w600,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: isMobile ? 22 : 26,
+                      fontWeight: FontWeight.w700,
                       color: const Color(0xFF0F172A),
+                      letterSpacing: -0.5,
                     ),
                   ),
                 ],
@@ -211,13 +220,17 @@ class _StudentViewState extends State<StudentView> {
                   if (!(widget.state.currentStudent != null && widget.state.courses.isEmpty))
                     OutlinedButton.icon(
                       onPressed: () => _showJoinSubjectDialog(context),
-                      icon: const Icon(Icons.add_circle_outline, size: 16),
-                      label: const Text('Input Sched ID'),
+                      icon: const Icon(Icons.add, size: 17),
+                      label: Text(
+                        '+ Join Subject',
+                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF0D9488),
-                        side: const BorderSide(color: Color(0xFF0D9488)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF9E0B0F),
+                        side: const BorderSide(color: Color(0xFF9E0B0F)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   if (widget.state.currentStudent == null && widget.state.students.isNotEmpty)
@@ -225,13 +238,13 @@ class _StudentViewState extends State<StudentView> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF0D9488)),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF0D9488)),
+                          const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF9E0B0F)),
                           const SizedBox(width: 8),
                           Text(
                             'Previewing:',
@@ -289,10 +302,11 @@ class _StudentViewState extends State<StudentView> {
                         ),
                       ),
                       selected: selected,
-                      selectedColor: const Color(0xFF0D9488),
+                      selectedColor: const Color(0xFF9E0B0F),
+                      checkmarkColor: Colors.white,
                       backgroundColor: Colors.white,
                       side: BorderSide(
-                        color: selected ? const Color(0xFF0D9488) : const Color(0xFFCBD5E1),
+                        color: selected ? const Color(0xFF9E0B0F) : const Color(0xFFE2E8F0),
                       ),
                       onSelected: (_) => widget.state.setActiveCourse(c.id),
                     );
@@ -305,124 +319,295 @@ class _StudentViewState extends State<StudentView> {
           if (widget.state.currentStudent != null && widget.state.courses.isEmpty) ...[
             _buildJoinSectionCard(context, isFirstEnroll: true),
           ] else ...[
-          // Course context standing card
+          // Hero Standing Banner Card (Stitch white academic surface)
           Container(
             width: double.infinity,
             padding: EdgeInsets.all(isMobile ? 16 : 24),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F766E),
-              borderRadius: BorderRadius.circular(16),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             child: Builder(builder: (_) {
+              final activeCourse = widget.state.activeCourse;
+              final termText = [
+                if (activeCourse.semester.isNotEmpty) activeCourse.semester,
+                if (activeCourse.schoolYear.isNotEmpty) activeCourse.schoolYear,
+              ].join(' · ');
+
               final courseBlock = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (termText.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            termText.toUpperCase(),
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.4,
+                              color: const Color(0xFF7F1D1D),
+                            ),
+                          ),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Text(
+                          'Section ${widget.state.activeSection.name}',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   Text(
-                    widget.state.activeCourse.subject,
-                    style: GoogleFonts.outfit(
-                      fontSize: isMobile ? 18 : 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                    activeCourse.subject,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: isMobile ? 19 : 22,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                      letterSpacing: -0.35,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Section ${widget.state.activeSection.name} • Schedule: ${widget.state.activeCourse.schedule}',
-                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFFCCFBF1)),
-                  ),
-                  const SizedBox(height: 14),
+                  if (activeCourse.schedule.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      activeCourse.schedule,
+                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569)),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       // shortcut: shown whenever a link is set, not only during the schedule window;
                       // parse the schedule if early joins become a problem.
-                      if (widget.state.activeCourse.meetingLink.isNotEmpty)
-                        ElevatedButton.icon(
-                          onPressed: () => _openUrl(widget.state.activeCourse.meetingLink),
-                          icon: const Icon(Icons.videocam, size: 16),
+                      if (activeCourse.meetingLink.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () => _openUrl(activeCourse.meetingLink),
+                          icon: const Icon(Icons.videocam_outlined, size: 17),
                           label: const Text('Join online class'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFBBF24),
-                            foregroundColor: const Color(0xFF0F172A),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF9E0B0F),
+                            side: const BorderSide(color: Color(0xFF9E0B0F)),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            textStyle: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
                       if (gradesVisible)
-                        ElevatedButton(
+                        ElevatedButton.icon(
                           onPressed: () {
                             widget.onNavigate('student-grade-summary');
                           },
+                          icon: const Icon(Icons.table_chart_outlined, size: 17),
+                          label: const Text('View Detailed Grade Summary'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF0D9488),
+                            backgroundColor: const Color(0xFF9E0B0F),
+                            foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                            textStyle: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: const Text('View Detailed Grade Summary'),
                         ),
                     ],
                   ),
                 ],
               );
 
-              final standingBlock = Column(
-                crossAxisAlignment: isMobile ? CrossAxisAlignment.start : CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Semester standing',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFFCCFBF1),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (!gradesVisible) ...[
-                    const Icon(Icons.lock_outline, color: Colors.white, size: 30),
-                    const SizedBox(height: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 220),
-                      child: Text(
-                        'Your instructor has not released grade standing for this course yet.',
-                        textAlign: isMobile ? TextAlign.left : TextAlign.right,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFCCFBF1),
-                        ),
+              final isPassed = equivRecord.remarks.toUpperCase() == 'PASSED';
+              final standingBlock = Container(
+                width: isMobile ? double.infinity : 330,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: !gradesVisible
+                    ? Column(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: const Icon(Icons.visibility_off_outlined,
+                                color: Color(0xFF475569), size: 19),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Grades not yet released by professor',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Your instructor has temporarily hidden grade standings for this subject.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: const Color(0xFF475569),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'MY SEMESTER STANDING',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.5,
+                                  color: const Color(0xFF475569),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isPassed
+                                      ? const Color(0xFFECFDF5)
+                                      : const Color(0xFFFFF1F2),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  equivRecord.remarks,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isPassed
+                                        ? const Color(0xFF065F46)
+                                        : const Color(0xFF9F1239),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${grandFinalPercent.toStringAsFixed(1)}%',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: isMobile ? 28 : 32,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F172A),
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'EQUIV. GRADE',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF475569),
+                                    ),
+                                  ),
+                                  Text(
+                                    equivRecord.numeric.toStringAsFixed(2),
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF9E0B0F),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.only(top: 10),
+                            decoration: const BoxDecoration(
+                              border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Midterm (MTG)',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11, color: const Color(0xFF475569)),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${midtermPercent.toStringAsFixed(1)}%',
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Final (FTG)',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11, color: const Color(0xFF475569)),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${finalPercent.toStringAsFixed(1)}%',
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ] else ...[
-                    Text(
-                      '${grandFinalPercent.toStringAsFixed(1)}%',
-                      style: GoogleFonts.outfit(
-                        fontSize: isMobile ? 30 : 36,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'Equiv: ${equivRecord.numeric.toStringAsFixed(2)} (${equivRecord.remarks})',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFCCFBF1),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Midterm: ${midtermPercent.toStringAsFixed(1)}% | Final: ${finalPercent.toStringAsFixed(1)}%',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: const Color(0xFFCCFBF1),
-                      ),
-                    ),
-                  ],
-                ],
               );
 
               if (isMobile) {
@@ -430,7 +615,7 @@ class _StudentViewState extends State<StudentView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     courseBlock,
-                    const Divider(height: 24, color: Color(0x44FFFFFF)),
+                    const SizedBox(height: 16),
                     standingBlock,
                   ],
                 );
@@ -497,10 +682,11 @@ class _StudentViewState extends State<StudentView> {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final lessons = widget.state.lessons.reversed.toList();
 
+    final totalUpdates = anns.length + lessons.length;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
@@ -515,13 +701,44 @@ class _StudentViewState extends State<StudentView> {
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
-            child: Text(
-              'Announcements & Lecture Updates',
-              style: GoogleFonts.outfit(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A),
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.campaign_outlined, size: 20, color: Color(0xFF9E0B0F)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Announcements & Lecture Updates',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$totalUpdates update${totalUpdates == 1 ? '' : 's'}',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (anns.isEmpty && lessons.isEmpty)
@@ -570,10 +787,10 @@ class _StudentViewState extends State<StudentView> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             'Enroll in a Subject',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
@@ -582,17 +799,18 @@ class _StudentViewState extends State<StudentView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Enter the Subject Sched ID provided by your professor.',
+                  'Enter the 5-digit Subject Sched ID provided by your professor.',
                   style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: codeCtrl,
                   textCapitalization: TextCapitalization.characters,
+                  style: GoogleFonts.jetBrainsMono(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: 'Subject Sched ID',
-                    hintText: 'e.g. IT101-301',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    hintText: 'e.g. 40192',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -620,16 +838,16 @@ class _StudentViewState extends State<StudentView> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Joined ${widget.state.activeCourse.subject}!'),
-                            backgroundColor: const Color(0xFF0D9488),
+                            backgroundColor: const Color(0xFF059669),
                           ),
                         );
                       }
                     },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D9488),
+                backgroundColor: const Color(0xFF9E0B0F),
                 foregroundColor: Colors.white,
               ),
-              child: Text(busy ? 'Joining...' : 'Join Subject'),
+              child: Text(busy ? 'Joining...' : 'Enroll Now'),
             ),
           ],
         ),
@@ -649,7 +867,7 @@ class _StudentViewState extends State<StudentView> {
               Expanded(
                 child: Text(
                   author,
-                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -677,7 +895,7 @@ class _StudentViewState extends State<StudentView> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFFE6F4F1),
+            color: const Color(0xFFFEF2F2),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
@@ -687,15 +905,15 @@ class _StudentViewState extends State<StudentView> {
                 label,
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0D9488),
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF9E0B0F),
                 ),
               ),
               const SizedBox(width: 4),
               const Icon(
                 Icons.arrow_forward_rounded,
                 size: 12,
-                color: Color(0xFF0D9488),
+                color: Color(0xFF9E0B0F),
               ),
             ],
           ),
@@ -766,14 +984,14 @@ class _StudentViewState extends State<StudentView> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDFA),
+        color: const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF99F6E4)),
+        border: Border.all(color: const Color(0xFFFECACA)),
       ),
       child: Row(
         children: [
           const Icon(Icons.notifications_active_outlined,
-              size: 18, color: Color(0xFF0F766E)),
+              size: 18, color: Color(0xFF9E0B0F)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -781,7 +999,7 @@ class _StudentViewState extends State<StudentView> {
                   ? 'On iPhone, tap Share → Add to Home Screen, then open CCS LMS from that icon to turn on notifications.'
                   : 'Get a notification when a teacher posts a new activity, lesson or announcement.',
               style: GoogleFonts.inter(
-                  fontSize: 12.5, color: const Color(0xFF0F766E)),
+                  fontSize: 12.5, color: const Color(0xFF9E0B0F)),
             ),
           ),
           if (!needsInstall) ...[
@@ -789,7 +1007,7 @@ class _StudentViewState extends State<StudentView> {
             ElevatedButton(
               onPressed: _pushBusy ? null : _enablePush,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D9488),
+                backgroundColor: const Color(0xFF9E0B0F),
                 foregroundColor: Colors.white,
               ),
               child: Text(_pushBusy ? 'Enabling…' : 'Enable'),
@@ -812,7 +1030,7 @@ class _StudentViewState extends State<StudentView> {
       content: Text(ok
           ? 'Notifications are on for this device.'
           : 'Notifications were not enabled — the browser blocked the prompt or you declined.'),
-      backgroundColor: ok ? const Color(0xFF0D9488) : Colors.red,
+      backgroundColor: ok ? const Color(0xFF059669) : Colors.red,
     ));
   }
 
@@ -829,19 +1047,45 @@ class _StudentViewState extends State<StudentView> {
       padding: EdgeInsets.all(_isNarrow ? 16 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Tasks & Deadlines',
-            style: GoogleFonts.outfit(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.task_alt_rounded, size: 19, color: Color(0xFF9E0B0F)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Tasks & Deadlines',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${activeActivities.length} task${activeActivities.length == 1 ? '' : 's'}',
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF7F1D1D),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (activeActivities.isEmpty)
@@ -909,7 +1153,7 @@ class _StudentViewState extends State<StudentView> {
                       statusColor = const Color(0xFFD97706); // Orange
                     } else {
                       statusText = 'Graded: ${record.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}';
-                      statusColor = Colors.green;
+                      statusColor = const Color(0xFF059669);
                     }
                   } else {
                     if (isNotYetAvailable) {
@@ -935,7 +1179,7 @@ class _StudentViewState extends State<StudentView> {
                       );
                     } else {
                       statusText = 'Interactive Quiz - Take Now!';
-                      statusColor = const Color(0xFF0D9488); // Teal
+                      statusColor = const Color(0xFF9E0B0F); // Crimson
                       actionWidget = _taskActionButton('Start', () => _confirmStartQuiz(activity));
                     }
                   }
@@ -953,12 +1197,12 @@ class _StudentViewState extends State<StudentView> {
                     statusText = (record?.rawScore ?? 0) > 0
                         ? 'Graded: ${record!.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}'
                         : 'Turned in';
-                    statusColor = Colors.green;
+                    statusColor = const Color(0xFF059669);
                     actionWidget =
                         _taskActionButton('View work', () => _showAssignmentWork(activity));
                   } else if (hasSubmitted) {
                     statusText = 'Graded: ${record.rawScore.toStringAsFixed(1)}/${activity.hps.toStringAsFixed(1)}';
-                    statusColor = Colors.green;
+                    statusColor = const Color(0xFF059669);
                   } else {
                     if (isNotYetAvailable) {
                       statusText = 'Locked';
@@ -1005,10 +1249,10 @@ class _StudentViewState extends State<StudentView> {
                             children: [
                               Text(
                                 activity.title,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1E293B),
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F172A),
                                 ),
                               ),
                               if (widget.state.activeCourse.schedule.contains('LAB:'))
@@ -1017,7 +1261,7 @@ class _StudentViewState extends State<StudentView> {
                                   decoration: BoxDecoration(
                                     color: activity.isLabActivity
                                         ? const Color(0xFFE0E7FF)
-                                        : const Color(0xFFCCFBF1),
+                                        : const Color(0xFFFEF2F2),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -1027,7 +1271,7 @@ class _StudentViewState extends State<StudentView> {
                                       fontWeight: FontWeight.w700,
                                       color: activity.isLabActivity
                                           ? const Color(0xFF3730A3)
-                                          : const Color(0xFF0F766E),
+                                          : const Color(0xFF9E0B0F),
                                     ),
                                   ),
                                 ),
@@ -1096,7 +1340,7 @@ class _StudentViewState extends State<StudentView> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.menu_book_outlined, size: 12, color: Color(0xFF0D9488)),
+                                const Icon(Icons.menu_book_outlined, size: 12, color: Color(0xFF9E0B0F)),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
@@ -1105,7 +1349,7 @@ class _StudentViewState extends State<StudentView> {
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0F766E),
+                                      color: const Color(0xFF9E0B0F),
                                     ),
                                   ),
                                 ),
@@ -1257,7 +1501,7 @@ class _StudentViewState extends State<StudentView> {
                 child: Row(
                   children: [
                     Icon(isLink ? Icons.link : Icons.attach_file,
-                        size: 16, color: const Color(0xFF0D9488)),
+                        size: 16, color: const Color(0xFF9E0B0F)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: InkWell(
@@ -1269,7 +1513,7 @@ class _StudentViewState extends State<StudentView> {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F766E),
+                            color: const Color(0xFF9E0B0F),
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -1289,8 +1533,8 @@ class _StudentViewState extends State<StudentView> {
             }
 
             final outlineStyle = OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF0D9488),
-              side: const BorderSide(color: Color(0xFF0D9488)),
+              foregroundColor: const Color(0xFF9E0B0F),
+              side: const BorderSide(color: Color(0xFF9E0B0F)),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             );
@@ -1308,8 +1552,8 @@ class _StudentViewState extends State<StudentView> {
                     children: [
                       Text(
                         'Your work',
-                        style: GoogleFonts.outfit(
-                            fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                       ),
                       const Spacer(),
                       Text(
@@ -1409,7 +1653,7 @@ class _StudentViewState extends State<StudentView> {
                               toast('Work turned in.');
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF9E0B0F),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1469,8 +1713,8 @@ class _StudentViewState extends State<StudentView> {
                     Expanded(
                       child: Text(
                         activity.title,
-                        style: GoogleFonts.outfit(
-                            fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 22, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                       ),
                     ),
                     IconButton(
@@ -1496,7 +1740,7 @@ class _StudentViewState extends State<StudentView> {
                             line.trim(),
                             style: GoogleFonts.inter(
                                 fontSize: 14,
-                                color: const Color(0xFF0D9488),
+                                color: const Color(0xFF9E0B0F),
                                 height: 1.6,
                                 decoration: TextDecoration.underline),
                           ),
@@ -1554,12 +1798,12 @@ class _StudentViewState extends State<StudentView> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.info_outline, color: Color(0xFF0D9488), size: 22),
+            const Icon(Icons.info_outline, color: Color(0xFF9E0B0F), size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Before You Start',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -1582,7 +1826,7 @@ class _StudentViewState extends State<StudentView> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.menu_book_outlined, size: 14, color: Color(0xFF0D9488)),
+                    const Icon(Icons.menu_book_outlined, size: 14, color: Color(0xFF9E0B0F)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -1590,7 +1834,7 @@ class _StudentViewState extends State<StudentView> {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F766E),
+                          color: const Color(0xFF9E0B0F),
                         ),
                       ),
                     ),
@@ -1702,10 +1946,10 @@ class _StudentViewState extends State<StudentView> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFF0FDFA) : Colors.white,
+                              color: isSelected ? const Color(0xFFFEF2F2) : Colors.white,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isSelected ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                                color: isSelected ? const Color(0xFF9E0B0F) : const Color(0xFFE2E8F0),
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
@@ -1717,10 +1961,10 @@ class _StudentViewState extends State<StudentView> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: isSelected ? const Color(0xFF0D9488) : const Color(0xFF94A3B8),
+                                      color: isSelected ? const Color(0xFF9E0B0F) : const Color(0xFF94A3B8),
                                       width: 2,
                                     ),
-                                    color: isSelected ? const Color(0xFF0D9488) : Colors.transparent,
+                                    color: isSelected ? const Color(0xFF9E0B0F) : Colors.transparent,
                                   ),
                                   child: isSelected
                                       ? const Icon(Icons.check, size: 14, color: Colors.white)
@@ -1769,7 +2013,7 @@ class _StudentViewState extends State<StudentView> {
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected 
-                                      ? (isTrueOption ? const Color(0xFF10B981) : const Color(0xFFEF4444)) 
+                                      ? (isTrueOption ? const Color(0xFF059669) : const Color(0xFFEF4444)) 
                                       : const Color(0xFFE2E8F0),
                                   width: isSelected ? 2 : 1,
                                 ),
@@ -1780,15 +2024,15 @@ class _StudentViewState extends State<StudentView> {
                                     isTrueOption ? Icons.check_circle_outline : Icons.cancel_outlined,
                                     size: 32,
                                     color: isSelected 
-                                        ? (isTrueOption ? const Color(0xFF10B981) : const Color(0xFFEF4444)) 
+                                        ? (isTrueOption ? const Color(0xFF059669) : const Color(0xFFEF4444)) 
                                         : const Color(0xFF94A3B8),
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
                                     option,
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w700,
                                       color: isSelected 
                                           ? (isTrueOption ? const Color(0xFF065F46) : const Color(0xFF991B1B)) 
                                           : const Color(0xFF334155),
@@ -1823,7 +2067,7 @@ class _StudentViewState extends State<StudentView> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 2),
+                        borderSide: const BorderSide(color: Color(0xFF9E0B0F), width: 2),
                       ),
                     ),
                     style: GoogleFonts.inter(fontSize: 14),
@@ -1840,15 +2084,15 @@ class _StudentViewState extends State<StudentView> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
-                          color: isChecked ? const Color(0xFFF0FDFA) : const Color(0xFFF8FAFC),
+                          color: isChecked ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isChecked ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                            color: isChecked ? const Color(0xFF9E0B0F) : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: CheckboxListTile(
                           value: isChecked,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           title: Text(opt, style: GoogleFonts.inter(fontSize: 13.5)),
                           onChanged: (v) {
                             setWizardState(() {
@@ -2008,8 +2252,8 @@ class _StudentViewState extends State<StudentView> {
                         icon: const Icon(Icons.upload_file, size: 18),
                         label: Text(uploadedUrl.isEmpty ? 'Upload File / Photo' : 'Replace File'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0D9488),
-                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          foregroundColor: const Color(0xFF9E0B0F),
+                          side: const BorderSide(color: Color(0xFF9E0B0F)),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         ),
                       ),
@@ -2050,7 +2294,7 @@ class _StudentViewState extends State<StudentView> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 2),
+                        borderSide: const BorderSide(color: Color(0xFF9E0B0F), width: 2),
                       ),
                     ),
                     style: GoogleFonts.inter(fontSize: 14, height: 1.5),
@@ -2131,7 +2375,7 @@ class _StudentViewState extends State<StudentView> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       title: Text(
                         'Quiz Submitted Successfully!',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                       ),
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -2157,7 +2401,7 @@ class _StudentViewState extends State<StudentView> {
                                 ),
                                 Text(
                                   '${calculatedScore.toStringAsFixed(1)} pts',
-                                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                                  style: GoogleFonts.jetBrainsMono(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF9E0B0F)),
                                 ),
                               ],
                             ),
@@ -2188,7 +2432,7 @@ class _StudentViewState extends State<StudentView> {
                           },
                           child: Text(
                             'Return to Workspace',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                            style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                           ),
                         ),
                       ],
@@ -2233,9 +2477,9 @@ class _StudentViewState extends State<StudentView> {
                                   children: [
                                     Text(
                                       activity.title,
-                                      style: GoogleFonts.outfit(
+                                      style: GoogleFonts.plusJakartaSans(
                                         fontSize: 20,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
                                       ),
                                     ),
@@ -2286,7 +2530,7 @@ class _StudentViewState extends State<StudentView> {
                                   child: LinearProgressIndicator(
                                     value: progress,
                                     backgroundColor: const Color(0xFFE2E8F0),
-                                    color: const Color(0xFF0D9488),
+                                    color: const Color(0xFF9E0B0F),
                                     minHeight: 8,
                                   ),
                                 ),
@@ -2319,17 +2563,17 @@ class _StudentViewState extends State<StudentView> {
                               children: [
                                 Text(
                                   'Q${currentQuestionIndex + 1}.',
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF0D9488),
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF9E0B0F),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     currentQuestion.questionText,
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFF0F172A),
@@ -2412,7 +2656,7 @@ class _StudentViewState extends State<StudentView> {
                           ElevatedButton(
                             onPressed: handleNext,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0D9488),
+                              backgroundColor: const Color(0xFF9E0B0F),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                               elevation: 0,
@@ -2444,9 +2688,9 @@ class _StudentViewState extends State<StudentView> {
       padding: EdgeInsets.all(_isNarrow ? 16 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isFirstEnroll ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+          color: isFirstEnroll ? const Color(0xFF9E0B0F) : const Color(0xFFE2E8F0),
         ),
       ),
       child: Column(
@@ -2454,9 +2698,9 @@ class _StudentViewState extends State<StudentView> {
         children: [
           Text(
             isFirstEnroll ? 'Enroll in Your First Subject' : 'Enroll in a Subject',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: isFirstEnroll ? 20 : 16,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               color: const Color(0xFF0F172A),
             ),
           ),
@@ -2494,7 +2738,7 @@ class _StudentViewState extends State<StudentView> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Enrolled in ${widget.state.activeCourse.subject}!'),
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF059669),
                       ),
                     );
                     codeController.clear();
@@ -2508,7 +2752,7 @@ class _StudentViewState extends State<StudentView> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

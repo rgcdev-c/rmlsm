@@ -115,7 +115,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Delete Activity',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           content: Text(
             'Delete "${activity.title}"? This removes the activity and its posted grades from every section it was assigned to. This cannot be undone.',
@@ -296,7 +296,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       builder: (ctx) => AlertDialog(
         title: Text(
           '${student.name} · ${activity.title}',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         content: SizedBox(
           width: 420,
@@ -317,7 +317,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     child: Row(
                       children: [
                         Icon(item.startsWith('http') ? Icons.link : Icons.attach_file,
-                            size: 16, color: const Color(0xFF0D9488)),
+                            size: 16, color: const Color(0xFF9E0B0F)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -327,7 +327,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF0F766E),
+                              color: const Color(0xFF9E0B0F),
                               decoration: TextDecoration.underline,
                             ),
                           ),
@@ -543,7 +543,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     const SizedBox(height: 4),
                     Text(
                       'Syllabus & Graded Activities',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: MediaQuery.sizeOf(context).width < 640 ? 22 : 28,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
@@ -600,7 +600,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 label: const Text('Create Graded Activity'),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -705,7 +705,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                               children: [
                                 Text(
                                   activity.title,
-                                  style: GoogleFonts.outfit(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: const Color(0xFF0F172A),
@@ -753,7 +753,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         children: [
                           Text(
                             '${activity.hps.toInt()} PTS',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF0F172A),
@@ -766,14 +766,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 width: 8,
                                 height: 8,
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFF10B981),
+                                  color: Color(0xFF059669),
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 'Excel Synced',
-                                style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF10B981), fontWeight: FontWeight.w600),
+                                style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF059669), fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -840,13 +840,13 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     const SizedBox(width: 12),
                     OutlinedButton.icon(
                       onPressed: () => _startEditActivity(activity),
-                      icon: const Icon(Icons.edit, size: 16, color: Color(0xFF0D9488)),
+                      icon: const Icon(Icons.edit, size: 16, color: Color(0xFF9E0B0F)),
                       label: Text(
                         'Edit Settings',
-                        style: GoogleFonts.inter(color: const Color(0xFF0D9488), fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: const Color(0xFF9E0B0F), fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF0D9488)),
+                        side: const BorderSide(color: Color(0xFF9E0B0F)),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
                     ),
@@ -932,7 +932,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         const SizedBox(height: 16),
                         Text(
                           activity.title,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF0F172A),
@@ -953,7 +953,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         const Divider(height: 32, color: Color(0xFFE2E8F0)),
                         Text(
                           'Instructions / Description',
-                          style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                          style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -966,7 +966,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           const Divider(height: 32, color: Color(0xFFE2E8F0)),
                           Text(
                             'Quiz Questions (${activity.questions.length} items)',
-                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 12),
                           ...activity.questions.asMap().entries.map((entry) {
@@ -988,7 +988,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     children: [
                                       Text(
                                         'Q${idx + 1} • ${q.type.replaceAll('_', ' ').toUpperCase()}',
-                                        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                                        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                                       ),
                                       Text(
                                         '${q.points.toInt()} PTS',
@@ -1012,7 +1012,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Correct Answer Key: ${q.correctAnswer}',
-                                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF10B981), fontWeight: FontWeight.bold),
+                                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF059669), fontWeight: FontWeight.bold),
                                     ),
                                   ],
                                 ],
@@ -1083,7 +1083,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   children: [
                     Text(
                       'Manual Grading Panel',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
@@ -1105,7 +1105,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 a.questionId == kAttachmentQuestionId ||
                                 a.questionId == kTurnInMarkerId);
                       }).length} of ${widget.state.students.length} turned in',
-                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF0D9488), fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF059669), fontWeight: FontWeight.w600),
                     ),
                     const Divider(height: 24, color: Color(0xFFE2E8F0)),
 
@@ -1140,7 +1140,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 backgroundColor: const Color(0xFFEEF2F6),
                                 child: Text(
                                   student.name[0],
-                                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -1205,7 +1205,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   if (val >= 0 && !exceeds) {
                                     final double ratio = (val / activity.hps) * 100;
                                     pct = '${ratio.toStringAsFixed(1)}%';
-                                    pctColor = ratio >= 70.0 ? const Color(0xFF0D9488) : const Color(0xFFEF4444);
+                                    pctColor = ratio >= 70.0 ? const Color(0xFF059669) : const Color(0xFFEF4444);
                                   }
 
                                   return Row(
@@ -1242,7 +1242,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                             errorStyle: GoogleFonts.inter(fontSize: 9),
                                             focusedBorder: OutlineInputBorder(
                                               borderRadius: BorderRadius.circular(6),
-                                              borderSide: BorderSide(color: exceeds || invalid ? Colors.red : const Color(0xFF0D9488)),
+                                              borderSide: BorderSide(color: exceeds || invalid ? Colors.red : const Color(0xFF059669)),
                                             ),
                                             enabledBorder: OutlineInputBorder(
                                               borderRadius: BorderRadius.circular(6),
@@ -1294,7 +1294,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Raw scores successfully verified and written to spreadsheet ledger!'),
-                              backgroundColor: Color(0xFF0D9488),
+                              backgroundColor: Color(0xFF059669),
                             ),
                           );
 
@@ -1302,7 +1302,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         },
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 18),
-                          backgroundColor: const Color(0xFF0D9488),
+                          backgroundColor: const Color(0xFF9E0B0F),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1360,7 +1360,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         children: [
           Text(
             'Visual Columns Mapping Flow',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -1381,7 +1381,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 'Source Entry',
                 'Raw Marks / HPS',
                 '${activity.title} (${activity.hps.toInt()} PTS)',
-                const Color(0xFF0D9488),
+                const Color(0xFF9E0B0F),
               );
 
               final step2 = _buildMappingStepCard(
@@ -1483,7 +1483,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
           const SizedBox(height: 4),
           Text(
             value,
-            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -1540,7 +1540,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       children: [
                         Text(
                           _editingActivityBase != null ? 'Edit Classwork / Quiz' : 'New Classwork / Quiz',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF0F172A),
@@ -1551,7 +1551,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0D9488),
+                            color: const Color(0xFF9E0B0F),
                           ),
                         ),
                       ],
@@ -1562,7 +1562,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       child: LinearProgressIndicator(
                         value: (safeStep + 1) / steps.length,
                         minHeight: 6,
-                        color: const Color(0xFF0D9488),
+                        color: const Color(0xFF9E0B0F),
                         backgroundColor: const Color(0xFFE2E8F0),
                       ),
                     ),
@@ -1576,12 +1576,12 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                             label: Text(steps[i]),
                             selected: safeStep == i,
                             showCheckmark: false,
-                            selectedColor: const Color(0xFFCCFBF1),
+                            selectedColor: const Color(0xFFFEF2F2),
                             labelStyle: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: safeStep == i ? FontWeight.w700 : FontWeight.w500,
                               color: safeStep == i
-                                  ? const Color(0xFF0F766E)
+                                  ? const Color(0xFF9E0B0F)
                                   : const Color(0xFF64748B),
                             ),
                             onSelected: (_) {
@@ -1615,12 +1615,12 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                               showCheckmark: false,
                               selectedColor: entry.$2
                                   ? const Color(0xFFE0E7FF)
-                                  : const Color(0xFFCCFBF1),
+                                  : const Color(0xFFFEF2F2),
                               labelStyle: GoogleFonts.inter(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: _isLabActivity == entry.$2
-                                    ? (entry.$2 ? const Color(0xFF3730A3) : const Color(0xFF0F766E))
+                                    ? (entry.$2 ? const Color(0xFF3730A3) : const Color(0xFF9E0B0F))
                                     : const Color(0xFF64748B),
                               ),
                               onSelected: (_) => setState(() {
@@ -1659,7 +1659,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         children: [
                           Checkbox(
                             value: _discussionGraded,
-                            activeColor: const Color(0xFF0D9488),
+                            activeColor: const Color(0xFF9E0B0F),
                             onChanged: (val) => setState(() => _discussionGraded = val ?? true),
                           ),
                           Text(
@@ -1890,7 +1890,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       children: [
                         Checkbox(
                           value: _syncGradebook,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           onChanged: (val) => setState(() => _syncGradebook = val ?? true),
                         ),
                         Text(
@@ -1903,7 +1903,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       children: [
                         Checkbox(
                           value: _studentSubmissions,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           onChanged: (val) => setState(() => _studentSubmissions = val ?? true),
                         ),
                         Text(
@@ -1917,7 +1917,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         children: [
                           Checkbox(
                             value: _linkOnlySubmission,
-                            activeColor: const Color(0xFF0D9488),
+                            activeColor: const Color(0xFF9E0B0F),
                             onChanged: (val) => setState(() => _linkOnlySubmission = val ?? false),
                           ),
                           Expanded(
@@ -1932,7 +1932,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       children: [
                         Checkbox(
                           value: _publishNow,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           onChanged: (val) => setState(() => _publishNow = val ?? true),
                         ),
                         Expanded(
@@ -2160,7 +2160,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   content: Text(_editingActivityBase != null
                                       ? 'Activity updated!'
                                       : 'Activity published!'),
-                                  backgroundColor: const Color(0xFF0D9488),
+                                  backgroundColor: const Color(0xFF059669),
                                 ),
                               );
 
@@ -2179,7 +2179,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           },
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                            backgroundColor: const Color(0xFF0D9488),
+                            backgroundColor: const Color(0xFF9E0B0F),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2223,7 +2223,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF9E0B0F), width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
@@ -2260,7 +2260,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
 
   Color _getActivityColor(String title) {
     final titleLower = title.toLowerCase();
-    if (titleLower.contains('quiz')) return const Color(0xFF0D9488); // Teal
+    if (titleLower.contains('quiz')) return const Color(0xFF9E0B0F); // Crimson
     if (titleLower.contains('assignment')) return const Color(0xFF2563EB); // Blue
     if (titleLower.contains('exam')) return const Color(0xFF7C3AED); // Purple
     if (titleLower.contains('discussion')) return const Color(0xFF4F46E5); // Indigo
@@ -2295,7 +2295,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
               children: [
                 Text(
                   'Quiz Questions Builder',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
@@ -2352,7 +2352,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D9488),
+                  color: const Color(0xFF9E0B0F),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -2411,7 +2411,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
     // editing one field (e.g. Correct Option) never wipes out another (e.g. Question Text).
     QuizQuestion current() => _quizQuestions[idx];
     final (typeLabel, typeColor, typeIcon) = switch (q.type) {
-      'multiple_choice' => ('MULTIPLE CHOICE', const Color(0xFF0D9488), Icons.radio_button_checked),
+      'multiple_choice' => ('MULTIPLE CHOICE', const Color(0xFF9E0B0F), Icons.radio_button_checked),
       'multiple_select' => ('MULTIPLE SELECT', const Color(0xFF0284C7), Icons.check_box_outlined),
       'true_false' => ('TRUE / FALSE', const Color(0xFF2563EB), Icons.toggle_on),
       'identification' => ('IDENTIFICATION', const Color(0xFF7C3AED), Icons.font_download),
@@ -2460,7 +2460,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       child: Text(
                         'Item ${idx + 1} • $typeLabel',
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: typeColor,
@@ -2701,7 +2701,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   children: [
                     Checkbox(
                       value: selectedSet.contains(optVal),
-                      activeColor: const Color(0xFF0D9488),
+                      activeColor: const Color(0xFF9E0B0F),
                       onChanged: (checked) {
                         setState(() {
                           final cur = current();
@@ -2916,11 +2916,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
           children: [
             Row(
               children: [
-                const Icon(Icons.assignment_ind, color: Color(0xFF0D9488), size: 20),
+                const Icon(Icons.assignment_ind, color: Color(0xFF9E0B0F), size: 20),
                 const SizedBox(width: 8),
                 Text(
                   'Assign To Overrides',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
@@ -2939,13 +2939,13 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   );
                 });
               },
-              icon: const Icon(Icons.add, size: 16, color: Color(0xFF0D9488)),
+              icon: const Icon(Icons.add, size: 16, color: Color(0xFF9E0B0F)),
               label: Text(
                 'Add Assign To Override',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0D9488),
+                  color: const Color(0xFF9E0B0F),
                 ),
               ),
             ),
@@ -3182,9 +3182,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   child: DropdownButton<String>(
                     hint: Text(
                       'Add target section...',
-                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0D9488), fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF9E0B0F), fontWeight: FontWeight.bold),
                     ),
-                    icon: const Icon(Icons.add_circle_outline, color: Color(0xFF0D9488), size: 16),
+                    icon: const Icon(Icons.add_circle_outline, color: Color(0xFF9E0B0F), size: 16),
                     items: dropdownOptions.map((opt) {
                       return DropdownMenuItem<String>(
                         value: opt['id'],
@@ -3287,7 +3287,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0D9488), // Teal color theme
+              primary: Color(0xFF9E0B0F), // Crimson color theme
               onPrimary: Colors.white,
               onSurface: Color(0xFF0F172A),
             ),
@@ -3308,7 +3308,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0D9488),
+              primary: Color(0xFF9E0B0F),
               onPrimary: Colors.white,
               onSurface: Color(0xFF0F172A),
             ),

@@ -79,7 +79,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                       const SizedBox(height: 4),
                       Text(
                         'System Administration',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -201,7 +201,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
@@ -668,7 +668,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Text(title, style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        title: Text(title, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
         content: Text(message, style: GoogleFonts.inter(fontSize: 13)),
         actions: [
           TextButton(
@@ -705,7 +705,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               title: Text(
                 'Change School Term',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               content: SizedBox(
                 width: 400,
@@ -755,7 +755,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Switched term to $sem $yr · archived $count course(s).'),
-                                backgroundColor: const Color(0xFF0D9488),
+                                backgroundColor: const Color(0xFF059669),
                               ),
                             );
                           }

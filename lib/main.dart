@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // State & Models
 import 'state/app_state.dart';
@@ -44,17 +45,24 @@ class GradeCraftApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const teal = Color(0xFF0D9488);
+    const crimson = Color(0xFF9E0B0F);
+    const emerald = Color(0xFF059669);
     const slate900 = Color(0xFF0F172A);
-    const slate500 = Color(0xFF64748B);
+    const slate600 = Color(0xFF475569);
     const borderCol = Color(0xFFCBD5E1);
     const surfaceBorder = Color(0xFFE2E8F0);
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: teal,
+      seedColor: crimson,
       brightness: Brightness.light,
     ).copyWith(
-      primary: teal,
+      primary: crimson,
       onPrimary: Colors.white,
+      primaryContainer: const Color(0xFFFEF2F2),
+      onPrimaryContainer: const Color(0xFF7F1D1D),
+      secondary: emerald,
+      onSecondary: Colors.white,
+      secondaryContainer: const Color(0xFFECFDF5),
+      onSecondaryContainer: const Color(0xFF065F46),
       surface: Colors.white,
       onSurface: slate900,
       surfaceContainerHighest: const Color(0xFFF1F5F9),
@@ -69,15 +77,19 @@ class GradeCraftApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: colorScheme,
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        primaryColor: teal,
+        primaryColor: crimson,
+        textTheme: GoogleFonts.interTextTheme(),
         dialogTheme: DialogThemeData(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           elevation: 6,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          titleTextStyle: const TextStyle(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: surfaceBorder),
+          ),
+          titleTextStyle: GoogleFonts.plusJakartaSans(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: slate900,
           ),
         ),
@@ -94,68 +106,70 @@ class GradeCraftApp extends StatelessWidget {
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          labelStyle: const TextStyle(fontSize: 13, color: slate500),
-          floatingLabelStyle: const TextStyle(fontSize: 13, color: teal, fontWeight: FontWeight.w600),
-          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          labelStyle: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w500, color: slate600),
+          floatingLabelStyle: GoogleFonts.inter(fontSize: 12.5, color: crimson, fontWeight: FontWeight.w600),
+          hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF627188)),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: borderCol),
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: surfaceBorder),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: borderCol),
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: surfaceBorder),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: teal, width: 1.5),
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: crimson, width: 1.5),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFDC2626)),
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Color(0xFFE11D48)),
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: teal,
+            backgroundColor: crimson,
             foregroundColor: Colors.white,
             elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            textStyle: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             foregroundColor: slate900,
-            side: const BorderSide(color: borderCol),
+            side: const BorderSide(color: surfaceBorder),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            textStyle: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: slate500,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            foregroundColor: slate600,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            textStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
           ),
         ),
         dividerTheme: const DividerThemeData(color: surfaceBorder, thickness: 1),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
+          backgroundColor: slate900,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         sliderTheme: SliderThemeData(
-          activeTrackColor: teal,
-          thumbColor: teal,
-          overlayColor: teal.withValues(alpha: 0.2),
+          activeTrackColor: crimson,
+          thumbColor: crimson,
+          overlayColor: crimson.withValues(alpha: 0.16),
         ),
         checkboxTheme: CheckboxThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           fillColor: WidgetStateProperty.resolveWith<Color>((states) {
             if (states.contains(WidgetState.selected)) {
-              return teal;
+              return crimson;
             }
             return Colors.transparent;
           }),
@@ -387,8 +401,8 @@ class _MainAppShellState extends State<MainAppShell> {
                     if (_stateController.isRefreshing)
                       const LinearProgressIndicator(
                         minHeight: 2,
-                        color: Color(0xFF0D9488),
-                        backgroundColor: Color(0xFFCCFBF1),
+                        color: Color(0xFF9E0B0F),
+                        backgroundColor: Color(0xFFFEF2F2),
                       ),
 
                     // Central Viewport Router Area with smooth fade transition
@@ -482,8 +496,8 @@ class _MainAppShellState extends State<MainAppShell> {
       currentIndex: activeIdx == -1 ? 0 : activeIdx,
       type: BottomNavigationBarType.fixed,
       backgroundColor: Colors.white,
-      selectedItemColor: const Color(0xFF0D9488),
-      unselectedItemColor: const Color(0xFF64748B),
+      selectedItemColor: const Color(0xFF9E0B0F),
+      unselectedItemColor: const Color(0xFF627188),
       selectedFontSize: 11,
       unselectedFontSize: 11,
       onTap: (index) => _stateController.navigateTo(items[index].$1),

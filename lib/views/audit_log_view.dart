@@ -78,7 +78,7 @@ class _AuditLogViewState extends State<AuditLogView> {
               const SizedBox(height: 4),
               Text(
                 'Grade History & Audit Trail',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF0F172A),
@@ -107,7 +107,7 @@ class _AuditLogViewState extends State<AuditLogView> {
                         child: ChoiceChip(
                           label: Text(f, style: GoogleFonts.inter(fontSize: 12)),
                           selected: _filter == f,
-                          selectedColor: const Color(0xFFCCFBF1),
+                          selectedColor: const Color(0xFFFEF2F2),
                           onSelected: (_) => setState(() => _filter = f),
                         ),
                       )),
@@ -133,7 +133,7 @@ class _AuditLogViewState extends State<AuditLogView> {
                         children: [
                           Text(
                             'Change Ledger (${widget.state.activeSubjectCode})',
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF0F172A),
@@ -144,7 +144,7 @@ class _AuditLogViewState extends State<AuditLogView> {
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0D9488),
+                              color: const Color(0xFF9E0B0F),
                             ),
                           ),
                         ],

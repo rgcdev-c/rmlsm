@@ -91,7 +91,8 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -99,21 +100,24 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                   for (final entry in [('LEC Grade', false), ('LAB Grade', true)])
                     InkWell(
                       onTap: () => setState(() => _isLabSheet = entry.$2),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
                           color: _isLabSheet == entry.$2 ? Colors.white : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(6),
+                          border: _isLabSheet == entry.$2
+                              ? Border.all(color: const Color(0xFFE2E8F0))
+                              : null,
                         ),
                         child: Text(
                           entry.$1,
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: _isLabSheet == entry.$2
-                                ? (entry.$2 ? const Color(0xFF3730A3) : const Color(0xFF0F766E))
-                                : const Color(0xFF64748B),
+                                ? const Color(0xFF9E0B0F)
+                                : const Color(0xFF475569),
                           ),
                         ),
                       ),
@@ -138,10 +142,11 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
               const SizedBox(height: 4),
               Text(
                 'Grade Breakdown',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F172A),
+                  letterSpacing: -0.5,
                 ),
               ),
             ],
@@ -156,22 +161,22 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                 'Semester Grade',
                 '${grandFinalPercent.toStringAsFixed(1)}%',
                 'Combined running final grade total',
-                const Color(0xFFCCFBF1),
-                const Color(0xFF115E59),
+                Colors.white,
+                const Color(0xFF0F172A),
               );
               final card2 = _buildMetricCard(
                 'Equivalent Numeric',
                 equivRecord.numeric.toStringAsFixed(2),
                 'Scale conversion formula equivalent',
-                const Color(0xFFE0E7FF),
-                const Color(0xFF3730A3),
+                const Color(0xFFFEF2F2),
+                const Color(0xFF9E0B0F),
               );
               final card3 = _buildMetricCard(
                 'Active Standing',
                 equivRecord.remarks,
                 'Institutional passing/failure status',
-                equivRecord.remarks == 'PASSED' ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
-                equivRecord.remarks == 'PASSED' ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                equivRecord.remarks == 'PASSED' ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
+                equivRecord.remarks == 'PASSED' ? const Color(0xFF065F46) : const Color(0xFF9F1239),
               );
 
               if (isWide) {
@@ -206,11 +211,11 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
             ),
             child: TabBar(
               controller: _tabController,
-              indicatorColor: const Color(0xFF0D9488),
-              labelColor: const Color(0xFF0D9488),
-              unselectedLabelColor: const Color(0xFF64748B),
-              labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15),
-              unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.normal, fontSize: 14),
+              indicatorColor: const Color(0xFF9E0B0F),
+              labelColor: const Color(0xFF9E0B0F),
+              unselectedLabelColor: const Color(0xFF475569),
+              labelStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14.5),
+              unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
               tabs: [
                 Tab(text: 'Midterm Period (Rating: ${midtermPercent.toStringAsFixed(1)}%)'),
                 Tab(text: 'Final Period (Rating: ${finalPercent.toStringAsFixed(1)}%)'),
@@ -250,7 +255,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Column(
@@ -263,9 +268,9 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                 ),
                 child: Text(
                   '${period == GradingPeriod.midterm ? "Midterm" : "Final"} Class Standing Components',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F172A),
                   ),
                 ),
@@ -307,7 +312,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                         children: [
                           Text(
                             cat.name,
-                            style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -326,10 +331,10 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                           catAverage == null
                               ? 'Not yet graded'
                               : 'Average: ${catAverage.toStringAsFixed(1)}%',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF334155),
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
                           ),
                         ),
                       ),
@@ -364,7 +369,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
                             ),
                             Text(
                               '${scoreMatch.rawScore.toInt()} / ${act.hps.toInt()}',
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                              style: GoogleFonts.jetBrainsMono(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
                             ),
                           ],
                         ),
@@ -382,7 +387,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Column(
@@ -391,15 +396,26 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                 decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                ),
-                child: Text(
-                  '${period == GradingPeriod.midterm ? "Prelim & Midterm" : "Final"} Exam Results',
-                  style: GoogleFonts.outfit(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                  color: Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(11),
+                    topRight: Radius.circular(11),
                   ),
+                  border: Border(bottom: BorderSide(color: Color(0xFFBFDBFE))),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_outline, size: 16, color: Color(0xFF1E40AF)),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${period == GradingPeriod.midterm ? "Prelim & Midterm" : "Final"} Exam Results',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF1E40AF),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -459,7 +475,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
           children: [
             Text(
               displayTitle,
-              style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
             ),
             const SizedBox(height: 2),
             Text(
@@ -473,12 +489,12 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
           children: [
             Text(
               '${rawScore.toInt()} / ${hps.toInt()}',
-              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+              style: GoogleFonts.jetBrainsMono(fontSize: 13.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
             ),
             const SizedBox(height: 2),
             Text(
               '(${scorePercent.toStringAsFixed(1)}%)',
-              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0D9488), fontWeight: FontWeight.w600),
+              style: GoogleFonts.jetBrainsMono(fontSize: 11.5, color: const Color(0xFF9E0B0F), fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -489,37 +505,39 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
   Widget _buildMetricCard(String label, String value, String desc, Color bgColor, Color textColor) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
+            label.toUpperCase(),
             style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: textColor.withOpacity(0.8),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: textColor.withValues(alpha: 0.8),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             value,
-            style: GoogleFonts.outfit(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
               color: textColor,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             desc,
             style: GoogleFonts.inter(
-              fontSize: 11,
-              color: textColor.withOpacity(0.7),
+              fontSize: 12,
+              color: textColor.withValues(alpha: 0.75),
             ),
           ),
         ],

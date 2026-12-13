@@ -3,13 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 
-/// The blue fill the spreadsheet uses for institution-fixed weights.
-const _kFixedFill = Color(0xFFBDD7EE);
+/// Stitch locked-surface fill for institution-fixed weights (Attendance & Term Exams).
+const _kFixedFill = Color(0xFFEFF6FF);
 
-/// The red the spreadsheet uses for its subtotal rows.
-const _kTotalText = Color(0xFFDC2626);
+/// GRC Crimson used for subtotal rows.
+const _kTotalText = Color(0xFF9E0B0F);
 
-const _kGridLine = Color(0xFFCBD5E1);
+const _kGridLine = Color(0xFFE2E8F0);
 const _kHeaderFill = Color(0xFFF1F5F9);
 
 /// Row order of the GF sheet's Class Standing and MTG blocks. Anything the
@@ -446,7 +446,7 @@ class _TemplateViewState extends State<TemplateView> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Add Class-Standing Category — ${_periodName(period)}',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
         content: SizedBox(
           width: 380,
           child: Column(
@@ -479,7 +479,7 @@ class _TemplateViewState extends State<TemplateView> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9E0B0F)),
             onPressed: () {
               final name = nameCtrl.text.trim();
               final w = double.tryParse(weightCtrl.text);
@@ -529,7 +529,7 @@ class _TemplateViewState extends State<TemplateView> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
-      backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0D9488),
+      backgroundColor: error ? const Color(0xFFE11D48) : const Color(0xFF059669),
     ));
   }
 
@@ -619,8 +619,8 @@ class _TemplateViewState extends State<TemplateView> {
             label,
             style: GoogleFonts.inter(
               fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? const Color(0xFF0F766E) : const Color(0xFF64748B),
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? const Color(0xFF9E0B0F) : const Color(0xFF475569),
             ),
           ),
         ),
@@ -703,10 +703,11 @@ class _TemplateViewState extends State<TemplateView> {
               const SizedBox(height: 4),
               Text(
                 'Grading Template Setup',
-                style: GoogleFonts.outfit(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F172A),
+                  letterSpacing: -0.5,
                 ),
               ),
             ],
@@ -730,7 +731,7 @@ class _TemplateViewState extends State<TemplateView> {
           label: const Text('Save & Apply Template'),
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            backgroundColor: const Color(0xFF0D9488),
+            backgroundColor: const Color(0xFF9E0B0F),
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -786,7 +787,7 @@ class _TemplateViewState extends State<TemplateView> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
@@ -805,9 +806,9 @@ class _TemplateViewState extends State<TemplateView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.plusJakartaSans(
                               fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF0F172A))),
                       const SizedBox(height: 2),
                       Text(subtitle,
@@ -890,7 +891,7 @@ class _TemplateViewState extends State<TemplateView> {
             onPressed: () => _showAddCategoryDialog(period),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Add category'),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF9E0B0F)),
           ),
         ),
       ],
@@ -925,7 +926,7 @@ class _TemplateViewState extends State<TemplateView> {
             onPressed: () => _showAddCategoryDialog(period),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Add category'),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF9E0B0F)),
           ),
         ),
         const SizedBox(height: 16),
@@ -945,9 +946,9 @@ class _TemplateViewState extends State<TemplateView> {
 
   Widget _blockLabel(String text) => Text(
         text,
-        style: GoogleFonts.outfit(
+        style: GoogleFonts.plusJakartaSans(
           fontSize: 14,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           color: const Color(0xFF0F172A),
         ),
       );
@@ -1062,7 +1063,7 @@ class _TemplateViewState extends State<TemplateView> {
                       isDense: true,
                       border: InputBorder.none,
                       focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFF0D9488)),
+                        borderSide: BorderSide(color: Color(0xFF9E0B0F)),
                       ),
                       contentPadding: EdgeInsets.symmetric(vertical: 4),
                       suffixIcon: Icon(Icons.edit_outlined, size: 13, color: Color(0xFF94A3B8)),
@@ -1082,7 +1083,7 @@ class _TemplateViewState extends State<TemplateView> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: d.isFixed ? const Color(0xFF1E40AF) : const Color(0xFF0F172A),
                     ),
                   ),
           ),
@@ -1090,7 +1091,7 @@ class _TemplateViewState extends State<TemplateView> {
           if (d.isFixed)
             const Tooltip(
               message: 'Fixed weight — set by the institution',
-              child: Icon(Icons.lock_outline, size: 14, color: Color(0xFF475569)),
+              child: Icon(Icons.lock_outline, size: 14, color: Color(0xFF1E40AF)),
             ),
         ],
       ),
@@ -1098,10 +1099,10 @@ class _TemplateViewState extends State<TemplateView> {
           ? _percentField(d)
           : Text(
               '${_fmt(d.percent)}%',
-              style: GoogleFonts.inter(
+              style: GoogleFonts.jetBrainsMono(
                 fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A),
+                fontWeight: FontWeight.w600,
+                color: d.isFixed ? const Color(0xFF1E40AF) : const Color(0xFF0F172A),
               ),
             ),
       action: removable
@@ -1124,7 +1125,7 @@ class _TemplateViewState extends State<TemplateView> {
         controller: _ctrl(d),
         keyboardType: TextInputType.number,
         textAlign: TextAlign.center,
-        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+        style: GoogleFonts.jetBrainsMono(fontSize: 12, fontWeight: FontWeight.w600),
         decoration: const InputDecoration(
           isDense: true,
           suffixText: '%',
@@ -1163,9 +1164,9 @@ class _TemplateViewState extends State<TemplateView> {
       ),
       value: Text(
         '${_fmt(value)}%',
-        style: GoogleFonts.inter(
+        style: GoogleFonts.jetBrainsMono(
           fontSize: 13,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           fontStyle: italic ? FontStyle.italic : FontStyle.normal,
           color: ok ? _kTotalText : const Color(0xFFBE123C),
         ),
@@ -1241,9 +1242,9 @@ class _TemplateViewState extends State<TemplateView> {
               s.transmutationBase == 0
                   ? 'group % = SUM(raw) / SUM(HPS) × 100'
                   : 'group % = SUM(raw) / SUM(HPS) × $span + $base',
-              style: GoogleFonts.robotoMono(
+              style: GoogleFonts.jetBrainsMono(
                 fontSize: 13,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: const Color(0xFF0F172A),
               ),
             ),
@@ -1307,7 +1308,7 @@ class _TemplateViewState extends State<TemplateView> {
         },
         icon: const Icon(Icons.add, size: 16),
         label: const Text('Add band'),
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFF9E0B0F)),
       ),
       child: Column(
         children: [
@@ -1461,7 +1462,7 @@ class _TemplateViewState extends State<TemplateView> {
       subtitle: 'Controls whether students of "${course.subject}" can see their computed standing',
       child: SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        activeThumbColor: const Color(0xFF0D9488),
+        activeThumbColor: const Color(0xFF9E0B0F),
         value: visible,
         title: Text(
           visible ? 'Grade standing is released to students' : 'Grade standing is hidden from students',

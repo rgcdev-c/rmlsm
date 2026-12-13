@@ -15,29 +15,37 @@ class LoginView extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginView> {
+  static const _crimson = Color(0xFF9E0B0F);
+  static const _crimsonSoft = Color(0xFFFEF2F2);
+  static const _onCrimsonSoft = Color(0xFF7F1D1D);
+  static const _bg = Color(0xFFF8FAFC);
+  static const _surface = Color(0xFFFFFFFF);
+  static const _surfaceSubtle = Color(0xFFF1F5F9);
+  static const _onSurface = Color(0xFF0F172A);
+  static const _muted = Color(0xFF475569);
+  static const _subtle = Color(0xFF627188);
+  static const _border = Color(0xFFE2E8F0);
+
   bool _isLoading = false;
   bool _showProfileForm = false;
   String _userEmail = '';
-  String _googleName = '';
 
-  // Student Number Onboarding Controller
   final _formKey = GlobalKey<FormState>();
   final _studentIdController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _schedIdController = TextEditingController();
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
-    debugPrint('[GC_AUTH] LoginView initState called');
     _checkInitialAuth();
 
-    // Listen for real-time authentication changes (e.g. from Google OAuth or email/password)
     final db = SupabaseService.instance;
-    debugPrint('[GC_AUTH] db.isConfigured = ${db.isConfigured}');
     if (db.isConfigured) {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
         final user = data.session?.user;
-        debugPrint('[GC_AUTH] onAuthStateChange event received: ${data.event}');
         if (user != null) {
           await _handleAuthenticatedUser(user);
         }
@@ -73,10 +81,16 @@ class _LoginViewState extends State<LoginView> {
             : ('$given $family').trim().isNotEmpty
                 ? ('$given $family').trim()
                 : email.split('@').first;
+        final parts = resolvedName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+        _firstNameController.text = given.isNotEmpty
+            ? given
+            : (parts.isNotEmpty ? parts.first : email.split('@').first);
+        _lastNameController.text = family.isNotEmpty
+            ? family
+            : (parts.length > 1 ? parts.sublist(1).join(' ') : '');
         setState(() {
           _showProfileForm = true;
           _userEmail = email;
-          _googleName = resolvedName;
           _isLoading = false;
         });
       } else {
@@ -90,7 +104,6 @@ class _LoginViewState extends State<LoginView> {
 
   Future<void> _checkInitialAuth() async {
     final db = SupabaseService.instance;
-    debugPrint('[GC_AUTH] _checkInitialAuth called. db.currentUser = ${db.currentUser?.email}');
     if (db.currentUser != null) {
       await _handleAuthenticatedUser(db.currentUser!);
     }
@@ -104,7 +117,7 @@ class _LoginViewState extends State<LoginView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Supabase is not configured yet. Please supply active keys.'),
-          backgroundColor: Colors.red,
+          backgroundColor: Color(0xFFE11D48),
         ),
       );
       setState(() => _isLoading = false);
@@ -112,21 +125,21 @@ class _LoginViewState extends State<LoginView> {
     }
     try {
       final cleanRedirectTo = '${Uri.base.origin}/';
-
-      // Direct Real Production Google OAuth Trigger
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: cleanRedirectTo,
       );
     } catch (e) {
       debugPrint('Google Sign-In Error: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Sign-in trigger error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sign-in trigger error: $e'),
+            backgroundColor: const Color(0xFFE11D48),
+          ),
+        );
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -136,9 +149,11 @@ class _LoginViewState extends State<LoginView> {
     setState(() => _isLoading = true);
 
     try {
-      final parts = _googleName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-      final firstName = parts.isNotEmpty ? parts.first : _userEmail.split('@').first;
-      final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+      final firstName = _firstNameController.text.trim().isNotEmpty
+          ? _firstNameController.text.trim()
+          : _userEmail.split('@').first;
+      final lastName = _lastNameController.text.trim();
+      final schedCode = _schedIdController.text.trim();
 
       await widget.state.registerStudentProfile(
         studentId: _studentIdController.text.trim(),
@@ -148,11 +163,20 @@ class _LoginViewState extends State<LoginView> {
         email: _userEmail,
       );
 
+      String? schedErr;
+      if (schedCode.isNotEmpty) {
+        schedErr = await widget.state.joinSectionByCode(schedCode);
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Welcome! Enter your Subject Sched ID to enroll in your classes.'),
-            backgroundColor: Color(0xFF0D9488),
+          SnackBar(
+            content: Text(
+              schedCode.isEmpty
+                  ? 'Welcome! Enter your Subject Sched ID to enroll in your classes.'
+                  : (schedErr ?? 'Registration complete and class enrolled!'),
+            ),
+            backgroundColor: schedErr != null ? const Color(0xFFD97706) : const Color(0xFF059669),
           ),
         );
       }
@@ -162,7 +186,7 @@ class _LoginViewState extends State<LoginView> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Registration failed: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -171,67 +195,180 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  Future<void> _cancelAndSignOut() async {
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _showProfileForm = false;
+        _isLoading = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _authSubscription?.cancel();
     _studentIdController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _schedIdController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 560;
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0D9488)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 480),
-              padding: const EdgeInsets.all(40),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.95),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+      backgroundColor: _bg,
+      body: Column(
+        children: [
+          // Minimal Collegiate Top Bar (70px)
+          Container(
+            height: 70,
+            padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 32),
+            decoration: const BoxDecoration(
+              color: _surface,
+              border: Border(bottom: BorderSide(color: _border)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: _surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _border),
                   ),
-                ],
-              ),
-              child: _isLoading
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0D9488)),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/grc_ccs_logo.png',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CCS LMS',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _onSurface,
+                          height: 1.2,
                         ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Signing in...',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF475569),
-                          ),
+                      ),
+                      Text(
+                        'Global Reciprocal Colleges • College of Computer Studies',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: _muted,
                         ),
-                      ],
-                    )
-                  : _showProfileForm
-                      ? _buildProfileForm()
-                      : _buildLoginOptions(),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!compact)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _surfaceSubtle,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _border),
+                    ),
+                    child: Text(
+                      'AY 2026–2027',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _muted,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
+
+          // Main Auth & Onboarding Area
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(compact ? 16 : 32),
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: _showProfileForm ? 500 : 460),
+                  padding: EdgeInsets.all(compact ? 24 : 32),
+                  decoration: BoxDecoration(
+                    color: _surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _border),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A0F172A),
+                        blurRadius: 20,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: _isLoading
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                valueColor: AlwaysStoppedAnimation<Color>(_crimson),
+                              ),
+                              const SizedBox(height: 20),
+                              Text(
+                                'Signing in to your academic workspace…',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: _muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _showProfileForm
+                          ? _buildProfileForm()
+                          : _buildLoginOptions(),
+                ),
+              ),
+            ),
+          ),
+
+          // Minimal Footer
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: const BoxDecoration(
+              color: _surface,
+              border: Border(top: BorderSide(color: _border)),
+            ),
+            child: Text(
+              'Global Reciprocal Colleges • College of Computer Studies • CCS LMS Academic Portal',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: _subtle,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -241,43 +378,104 @@ class _LoginViewState extends State<LoginView> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Brand Title
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF0D9488),
-                borderRadius: BorderRadius.circular(12),
+                color: _crimsonSoft,
+                borderRadius: BorderRadius.circular(999),
               ),
-              child: const Icon(Icons.school, color: Colors.white, size: 28),
+              child: Text(
+                'Sign-In Portal',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _onCrimsonSoft,
+                ),
+              ),
             ),
-            const SizedBox(width: 16),
             Text(
-              'CCS LMS',
-              style: GoogleFonts.outfit(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A),
-                letterSpacing: 0.5,
+              'SSO Enabled',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: _subtle,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
+
+        // GRC CCS Crest + Wordmark
+        Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: _surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: _border),
+              ),
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/images/grc_ccs_logo.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'CCS LMS',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: _onSurface,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  Text(
+                    'Global Reciprocal Colleges, College of Computer Studies',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: _muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+
         Text(
-          'Simple Gradebook & Class Manager',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF64748B),
+          'Sign in to your academic workspace',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            color: _onSurface,
+            letterSpacing: -0.25,
           ),
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 6),
+        Text(
+          'Access courses, classwork, attendance, and official grade records using your Google account.',
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            height: 1.5,
+            color: _muted,
+          ),
+        ),
+        const SizedBox(height: 24),
 
-        // Google Sign-In
+        // Primary Google Sign-In CTA
         ElevatedButton.icon(
           onPressed: _triggerGoogleSignIn,
           icon: Container(
@@ -288,38 +486,62 @@ class _LoginViewState extends State<LoginView> {
               color: Colors.white,
               shape: BoxShape.circle,
             ),
-            child: const Text(
+            child: Text(
               'G',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF4285F4),
-                fontFamily: 'Google Sans',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: _crimson,
               ),
             ),
           ),
           label: Text(
             'Continue with Google',
             style: GoogleFonts.inter(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0D9488),
+            backgroundColor: _crimson,
             foregroundColor: Colors.white,
             elevation: 0,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          'Sign in with your Google account — students, teachers, and program heads are matched automatically.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+        const SizedBox(height: 20),
+
+        // Role Access Helper Note
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _surfaceSubtle,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(Icons.info_outline_rounded, size: 18, color: _crimson),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Faculty accounts are pre-authorized by the Program Head. Students sign in with their Google account and enroll using a 5-digit Subject Sched ID.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: _muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -332,108 +554,242 @@ class _LoginViewState extends State<LoginView> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Enter Your Student Number',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0FDFA),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF99F6E4)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.verified_user_outlined, color: Color(0xFF0D9488), size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _googleName,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        _userEmail,
-                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
-                      ),
-                    ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _crimsonSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'First-Time Student Setup',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _onCrimsonSoft,
                   ),
                 ),
-              ],
-            ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.verified_user_outlined, size: 14, color: Color(0xFF065F46)),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Google Linked',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF065F46),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Complete Student Registration',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: _onSurface,
+                        letterSpacing: -0.25,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Enter your official GRC Student ID to link your student profile.',
+                      style: GoogleFonts.inter(fontSize: 13, color: _muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: _cancelAndSignOut,
+                tooltip: 'Cancel & Sign Out',
+                icon: const Icon(Icons.close, size: 18, color: _subtle),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
 
-          // Student Number Input
+          _fieldLabel('Student ID'),
+          const SizedBox(height: 6),
           TextFormField(
             controller: _studentIdController,
             autofocus: true,
-            style: GoogleFonts.inter(fontSize: 14),
+            style: GoogleFonts.jetBrainsMono(fontSize: 13.5, color: _onSurface),
             onFieldSubmitted: (_) => _submitProfile(),
-            decoration: InputDecoration(
-              labelText: 'Student Number',
-              labelStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-              hintText: 'e.g. 2026-0001',
-              helperText: 'You will enroll in your subjects using your Subject Sched ID next.',
-            ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Student number is required' : null,
+            decoration: _inputDecoration(hintText: 'e.g. 2024-07-00123'),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Student ID is required' : null,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
 
-          // Submit button
-          ElevatedButton(
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel('First Name'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _firstNameController,
+                      style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
+                      decoration: _inputDecoration(hintText: 'First name'),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel('Last Name'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _lastNameController,
+                      style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
+                      decoration: _inputDecoration(hintText: 'Last name'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _fieldLabel('Email Address'),
+              Text(
+                'Read-only from Google',
+                style: GoogleFonts.inter(fontSize: 11, color: _subtle),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: _surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _userEmail,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 13.5, color: _muted),
+                  ),
+                ),
+                const Icon(Icons.lock_outline, size: 16, color: _subtle),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _fieldLabel('Subject Sched ID'),
+              Text(
+                'Optional • 5 digits',
+                style: GoogleFonts.inter(fontSize: 11, color: _subtle),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _schedIdController,
+            style: GoogleFonts.jetBrainsMono(fontSize: 13.5, color: _onSurface),
+            onFieldSubmitted: (_) => _submitProfile(),
+            decoration: _inputDecoration(hintText: 'e.g. 40192'),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Enter your first 5-digit Sched ID to join a class immediately, or skip and add classes later.',
+            style: GoogleFonts.inter(fontSize: 12, color: _subtle, height: 1.4),
+          ),
+          const SizedBox(height: 22),
+
+          ElevatedButton.icon(
             onPressed: _submitProfile,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0D9488),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+            icon: const Icon(Icons.check_circle_outline, size: 18),
+            label: Text(
+              'Complete Registration',
+              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
             ),
-            child: Text(
-              'Continue to Student Homepage',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _crimson,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-
-          // Cancel/Sign out
+          const SizedBox(height: 8),
           TextButton(
-            onPressed: () async {
-              setState(() => _isLoading = true);
-              try {
-                await Supabase.instance.client.auth.signOut();
-              } catch (_) {}
-              if (mounted) {
-                setState(() {
-                  _showProfileForm = false;
-                  _isLoading = false;
-                });
-              }
-            },
+            onPressed: _cancelAndSignOut,
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFE11D48)),
-            child: const Text('Cancel & Sign Out'),
+            child: Text(
+              'Cancel & Sign Out',
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _fieldLabel(String label) {
+    return Text(
+      label,
+      style: GoogleFonts.inter(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: _onSurface,
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({required String hintText}) {
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: GoogleFonts.inter(fontSize: 13, color: _subtle),
+      filled: true,
+      fillColor: _bg,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _crimson, width: 1.5),
       ),
     );
   }

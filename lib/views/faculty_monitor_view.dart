@@ -48,7 +48,7 @@ class FacultyMonitorView extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Teachers',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -208,7 +208,7 @@ class FacultyMonitorView extends StatelessWidget {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Added ${nameCtrl.text.trim()} (${emailCtrl.text.trim().toLowerCase()}).'),
-                            backgroundColor: const Color(0xFF0D9488),
+                            backgroundColor: const Color(0xFF059669),
                           ),
                         );
                       }
@@ -237,7 +237,7 @@ class FacultyMonitorView extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: const Color(0xFF0D9488)),
+          Icon(icon, size: 15, color: const Color(0xFF9E0B0F)),
           const SizedBox(width: 6),
           Text(
             label,
@@ -283,10 +283,10 @@ class FacultyMonitorView extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 18,
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     child: Text(
                       teacher.name.isNotEmpty ? teacher.name[0].toUpperCase() : 'T',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
@@ -298,7 +298,7 @@ class FacultyMonitorView extends StatelessWidget {
                     children: [
                       Text(
                         teacher.name,
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -323,8 +323,8 @@ class FacultyMonitorView extends StatelessWidget {
                       icon: const Icon(Icons.assignment_ind_outlined, size: 15),
                       label: const Text('Assign Subject'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF0D9488),
-                        side: const BorderSide(color: Color(0xFF0D9488)),
+                        foregroundColor: const Color(0xFF9E0B0F),
+                        side: const BorderSide(color: Color(0xFF9E0B0F)),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       ),
                     ),
@@ -444,7 +444,7 @@ class FacultyMonitorView extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               title: Text(
                 'Change School Term',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               content: SizedBox(
                 width: 400,
@@ -496,7 +496,7 @@ class FacultyMonitorView extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Switched term to $sem $yr · archived $count course(s).'),
-                                backgroundColor: const Color(0xFF0D9488),
+                                backgroundColor: const Color(0xFF059669),
                               ),
                             );
                           }
@@ -531,7 +531,7 @@ class FacultyMonitorView extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               title: Text(
                 'Assign Subject Version · ${teacher.name}',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               content: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
@@ -561,7 +561,7 @@ class FacultyMonitorView extends StatelessWidget {
                                   course.schoolYear == state.currentSchoolYear;
                               return CheckboxListTile(
                                 value: checked,
-                                activeColor: const Color(0xFF0D9488),
+                                activeColor: const Color(0xFF9E0B0F),
                                 contentPadding: EdgeInsets.zero,
                                 title: Row(
                                   children: [
@@ -696,7 +696,7 @@ class FacultyMonitorView extends StatelessWidget {
                           if (dialogContext.mounted) Navigator.pop(dialogContext);
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                   ),
                   child: Text(busy ? 'Posting...' : 'Post & Save Assignment'),
@@ -713,7 +713,7 @@ class FacultyMonitorView extends StatelessWidget {
     final (label, bg, fg) = switch (role) {
       'super_admin' => ('Super Admin', const Color(0xFFF3E8FF), const Color(0xFF6B21A8)),
       'program_head' => ('Program Head', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
-      _ => ('Teacher', const Color(0xFFCCFBF1), const Color(0xFF115E59)),
+      _ => ('Teacher', const Color(0xFFFEF2F2), const Color(0xFF7F1D1D)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -850,8 +850,8 @@ class FacultyMonitorView extends StatelessWidget {
                     icon: const Icon(Icons.table_chart_outlined, size: 15),
                     label: const Text('Grade Sheet'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0D9488),
-                      side: const BorderSide(color: Color(0xFF0D9488)),
+                      foregroundColor: const Color(0xFF9E0B0F),
+                      side: const BorderSide(color: Color(0xFF9E0B0F)),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                   ),
@@ -960,11 +960,11 @@ void showDeployToTeachersDialog(
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Material(
-                            color: checked ? const Color(0xFFF0FDFA) : const Color(0xFFF8FAFC),
+                            color: checked ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                               side: BorderSide(
-                                color: checked ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                                color: checked ? const Color(0xFF9E0B0F) : const Color(0xFFE2E8F0),
                               ),
                             ),
                             child: Padding(
@@ -1073,7 +1073,7 @@ void showDeployToTeachersDialog(
                                   icon: const Icon(Icons.add, size: 16),
                                   label: const Text('Add another section'),
                                   style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xFF0D9488),
+                                    foregroundColor: const Color(0xFF9E0B0F),
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   ),
                                 ),
@@ -1147,7 +1147,7 @@ void showDeployToTeachersDialog(
                             SnackBar(
                               content: Text(msg),
                               backgroundColor:
-                                  res.errors.isEmpty ? const Color(0xFF0D9488) : Colors.orange,
+                                  res.errors.isEmpty ? const Color(0xFF9E0B0F) : Colors.orange,
                             ),
                           );
                         }

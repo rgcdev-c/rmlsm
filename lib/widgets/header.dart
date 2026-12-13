@@ -45,6 +45,17 @@ class HeaderWidget extends StatelessWidget {
     this.onMarkAllRead,
   }) : super(key: key);
 
+  static const _kPrimary = Color(0xFF9E0B0F);
+  static const _kPrimarySoft = Color(0xFFFEF2F2);
+  static const _kOnPrimarySoft = Color(0xFF7F1D1D);
+  static const _kSecondarySoft = Color(0xFFECFDF5);
+  static const _kOnSecondarySoft = Color(0xFF065F46);
+  static const _kOutlineVariant = Color(0xFFE2E8F0);
+  static const _kBackground = Color(0xFFF8FAFC);
+  static const _kOnSurface = Color(0xFF0F172A);
+  static const _kMuted = Color(0xFF475569);
+  static const _kSubtle = Color(0xFF627188);
+
   @override
   Widget build(BuildContext context) {
     final isTeacher = currentRole == 'teacher';
@@ -55,23 +66,34 @@ class HeaderWidget extends StatelessWidget {
     return Container(
       height: 70,
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: width < 600 ? 12 : 24),
+      padding: EdgeInsets.symmetric(horizontal: width < 600 ? 14 : 24),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+        border: Border(bottom: BorderSide(color: _kOutlineVariant)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (showMenuButton) ...[
-            IconButton(
-              icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
-              tooltip: 'Open navigation',
-              onPressed: () => Scaffold.of(context).openDrawer(),
+            InkWell(
+              onTap: () => Scaffold.of(context).openDrawer(),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _kOutlineVariant),
+                ),
+                child: const Icon(Icons.menu, size: 20, color: _kMuted),
+              ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 12),
           ],
-          // Left breadcrumb and Title
+
+          // Left Breadcrumb + Page Title
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -82,10 +104,10 @@ class HeaderWidget extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF94A3B8),
-                    letterSpacing: 0.5,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _kSubtle,
+                    letterSpacing: 0.6,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -93,10 +115,11 @@ class HeaderWidget extends StatelessWidget {
                   title,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: width < 600 ? 16 : 18,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                    fontWeight: FontWeight.w600,
+                    color: _kOnSurface,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ],
@@ -104,7 +127,7 @@ class HeaderWidget extends StatelessWidget {
           ),
           const SizedBox(width: 12),
 
-          // Right Subject Switcher, Search, Notifs and Profile Avatar
+          // Right Subject Switcher, Search, Notification Bell, Mode Pill
           Row(
             children: [
               if (activePersona != 'super_admin' &&
@@ -113,12 +136,12 @@ class HeaderWidget extends StatelessWidget {
                   onCourseChanged != null &&
                   width >= 640) ...[
                 Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  height: 38,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: _kBackground,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    border: Border.all(color: _kOutlineVariant),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
@@ -126,11 +149,11 @@ class HeaderWidget extends StatelessWidget {
                           ? activeCourseId
                           : availableCourses.first.id,
                       isDense: true,
-                      icon: const Icon(Icons.expand_more, size: 16, color: Color(0xFF475569)),
-                      style: GoogleFonts.inter(
+                      icon: const Icon(Icons.expand_more, size: 16, color: _kSubtle),
+                      style: GoogleFonts.jetBrainsMono(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
+                        fontWeight: FontWeight.w500,
+                        color: _kOnSurface,
                       ),
                       items: availableCourses
                           .map((c) => DropdownMenuItem(
@@ -146,25 +169,30 @@ class HeaderWidget extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
               ],
+
               if (showSearch) ...[
-                // Search input field
                 Container(
-                  width: width >= 1150 ? 240 : 180,
+                  width: width >= 1150 ? 240 : 188,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: _kBackground,
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _kOutlineVariant),
                   ),
                   child: TextField(
-                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A)),
+                    style: GoogleFonts.inter(fontSize: 13, color: _kOnSurface),
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF64748B)),
+                      filled: false,
+                      prefixIcon: const Icon(Icons.search, size: 17, color: _kSubtle),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 36),
                       hintText: 'Search classes...',
-                      hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      hintStyle: GoogleFonts.inter(fontSize: 12.5, color: _kSubtle),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 9),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                     ),
                     onSubmitted: (value) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,32 +204,47 @@ class HeaderWidget extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
 
-              // Notification bell trigger with unread badge count
+              // Notification Bell (40x40 bordered icon button + crimson numeric badge)
               Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.notifications_none_outlined, color: Color(0xFF475569)),
-                    onPressed: () {
-                      _showNotificationsDialog(context);
-                    },
+                  InkWell(
+                    onTap: () => _showNotificationsDialog(context),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _kOutlineVariant),
+                      ),
+                      child: const Icon(
+                        Icons.notifications_none_outlined,
+                        size: 20,
+                        color: _kMuted,
+                      ),
+                    ),
                   ),
                   if (unreadCount > 0)
                     Positioned(
-                      right: 4,
-                      top: 4,
+                      right: -5,
+                      top: -5,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                         alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _kPrimary,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
                         child: Text(
                           unreadCount > 9 ? '9+' : '$unreadCount',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                             color: Colors.white,
                           ),
                         ),
@@ -209,29 +252,30 @@ class HeaderWidget extends StatelessWidget {
                     ),
                 ],
               ),
+
               if (showRolePill) ...[
-                const SizedBox(width: 6),
-                // Active Role / Persona visual indicator pill
+                const SizedBox(width: 12),
                 Builder(builder: (_) {
                   final (label, bg, fg) = switch (activePersona) {
-                    'super_admin' => ('Super Admin', const Color(0xFFF3E8FF), const Color(0xFF6B21A8)),
-                    'program_head' => ('Program Head', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
-                    'student' => ('Student Mode', const Color(0xFFE0E7FF), const Color(0xFF3730A3)),
+                    'super_admin' => ('Super Admin', _kPrimarySoft, _kOnPrimarySoft),
+                    'program_head' => ('Program Head', const Color(0xFFFFFBEB), const Color(0xFF92400E)),
+                    'student' => ('Student Mode', _kSecondarySoft, _kOnSecondarySoft),
                     _ => isTeacher
-                        ? ('Teacher Mode', const Color(0xFFCCFBF1), const Color(0xFF115E59))
-                        : ('Student Mode', const Color(0xFFE0E7FF), const Color(0xFF3730A3)),
+                        ? ('Teacher Mode', _kPrimarySoft, _kOnPrimarySoft)
+                        : ('Student Mode', _kSecondarySoft, _kOnSecondarySoft),
                   };
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: bg,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _kOutlineVariant),
                     ),
                     child: Text(
                       label,
                       style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
                         color: fg,
                       ),
                     ),
@@ -250,37 +294,63 @@ class HeaderWidget extends StatelessWidget {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: _kOutlineVariant),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+          contentPadding: EdgeInsets.zero,
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Notifications', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+              Text(
+                'Notifications',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: _kOnSurface,
+                ),
+              ),
               if (unreadCount > 0 && onMarkAllRead != null)
                 TextButton(
                   onPressed: () {
                     onMarkAllRead!();
                     Navigator.of(dialogCtx).pop();
                   },
-                  child: const Text(
+                  child: Text(
                     'Mark all read',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF0D9488)),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: _kPrimary,
+                    ),
                   ),
                 ),
             ],
           ),
-          content: SizedBox(
-            width: 420,
+          content: Container(
+            width: 400,
+            constraints: const BoxConstraints(maxHeight: 380),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: _kOutlineVariant),
+                bottom: BorderSide(color: _kOutlineVariant),
+              ),
+            ),
             child: notifications.isEmpty
-                ? Text(
-                    'No notifications yet.',
-                    style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'No notifications yet.',
+                      style: GoogleFonts.inter(fontSize: 13, color: _kMuted),
+                    ),
                   )
                 : SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (var i = 0; i < notifications.length; i++) ...[
-                          if (i > 0) const Divider(height: 12),
+                          if (i > 0) const Divider(height: 1, color: _kOutlineVariant),
                           _buildNotificationAlert(
                             dialogCtx,
                             notifications[i],
@@ -291,10 +361,18 @@ class HeaderWidget extends StatelessWidget {
                     ),
                   ),
           ),
+          actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('Close', style: TextStyle(color: Color(0xFF0D9488))),
+              child: Text(
+                'Close',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: _kPrimary,
+                ),
+              ),
             ),
           ],
         );
@@ -307,18 +385,17 @@ class HeaderWidget extends StatelessWidget {
     HeaderNotification item, {
     required bool unread,
   }) {
-    final (IconData icon, Color color) = switch (item.kind) {
-      'announcement' => (Icons.campaign_outlined, const Color(0xFF0D9488)),
-      'quiz' => (Icons.quiz_outlined, const Color(0xFF7C3AED)),
-      'activity' => (Icons.assignment_outlined, const Color(0xFF2563EB)),
-      'lesson' => (Icons.menu_book_outlined, const Color(0xFFD97706)),
-      'grade' => (Icons.grade_outlined, const Color(0xFF059669)),
-      'comment' => (Icons.mode_comment_outlined, const Color(0xFFB45309)),
-      _ => (Icons.notifications_outlined, const Color(0xFF475569)),
+    final (IconData icon, Color bg, Color fg) = switch (item.kind) {
+      'announcement' => (Icons.campaign_outlined, _kPrimarySoft, _kOnPrimarySoft),
+      'quiz' => (Icons.quiz_outlined, const Color(0xFFFFFBEB), const Color(0xFF92400E)),
+      'activity' => (Icons.assignment_outlined, _kSecondarySoft, _kOnSecondarySoft),
+      'lesson' => (Icons.auto_stories_outlined, const Color(0xFFF1F5F9), _kMuted),
+      'grade' => (Icons.grade_outlined, const Color(0xFFEFF6FF), const Color(0xFF1E40AF)),
+      'comment' => (Icons.mode_comment_outlined, const Color(0xFFFFFBEB), const Color(0xFF92400E)),
+      _ => (Icons.notifications_outlined, const Color(0xFFF1F5F9), _kMuted),
     };
 
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
       onTap: onNotificationTap == null
           ? null
           : () {
@@ -326,16 +403,19 @@ class HeaderWidget extends StatelessWidget {
               onNotificationTap!(item);
             },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: unread ? const Color(0xFFF0FDFA) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        color: unread ? _kBackground : Colors.white,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 10),
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              child: Icon(icon, size: 16, color: fg),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,24 +423,29 @@ class HeaderWidget extends StatelessWidget {
                   Text(
                     item.title,
                     style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: unread ? FontWeight.bold : FontWeight.w600,
-                      color: const Color(0xFF1E293B),
+                      fontSize: 12.5,
+                      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+                      color: _kOnSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    item.body,
+                    item.time.isNotEmpty ? '${item.body} • ${item.time}' : item.body,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                    style: GoogleFonts.inter(fontSize: 12, color: _kMuted),
                   ),
                 ],
               ),
             ),
-            if (item.time.isNotEmpty) ...[
+            if (unread) ...[
               const SizedBox(width: 8),
-              Text(item.time, style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8))),
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.only(top: 5),
+                decoration: const BoxDecoration(color: _kPrimary, shape: BoxShape.circle),
+              ),
             ],
           ],
         ),

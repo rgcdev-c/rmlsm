@@ -155,7 +155,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                     const SizedBox(height: 4),
                     Text(
                       isQuiz ? 'Quiz Submission Review' : 'Evaluate Work Uploads',
-                      style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      style: GoogleFonts.plusJakartaSans(fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                     ),
                   ],
                 ),
@@ -209,7 +209,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                           const SizedBox(height: 16),
                           Text(
                             'No submission yet.',
-                            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF475569)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF475569)),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -226,7 +226,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                             children: [
                               Text(
                                 'STUDENT RESPONSES',
-                                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -267,7 +267,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                                     children: [
                                       Text(
                                         'Q${index + 1}.',
-                                        style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                                        style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -292,12 +292,12 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                                     decoration: BoxDecoration(
                                       color: isEssay
                                           ? const Color(0xFFF8FAFC)
-                                          : (isCorrect ? const Color(0xFFF0FDFA) : const Color(0xFFFEF2F2)),
+                                          : (isCorrect ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2)),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isEssay
                                             ? const Color(0xFFE2E8F0)
-                                            : (isCorrect ? const Color(0xFFCCFBF1) : const Color(0xFFFEE2E2)),
+                                            : (isCorrect ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2)),
                                       ),
                                     ),
                                     child: Column(
@@ -324,7 +324,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                                               const SizedBox(width: 8),
                                               Icon(
                                                 isCorrect ? Icons.check_circle : Icons.cancel,
-                                                color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                                color: isCorrect ? const Color(0xFF059669) : const Color(0xFFEF4444),
                                                 size: 16,
                                               ),
                                             ],
@@ -340,7 +340,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                                               ),
                                               Text(
                                                 q.correctAnswer,
-                                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF10B981)),
+                                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF059669)),
                                               ),
                                             ],
                                           ),
@@ -359,7 +359,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                     children: [
                       Text(
                         'Student Work',
-                        style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                       ),
                       const SizedBox(height: 12),
                       if (record.answers.where((a) => a.questionId == kAttachmentQuestionId).isEmpty)
@@ -392,7 +392,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.attach_file, size: 16, color: Color(0xFF0D9488)),
+                                  const Icon(Icons.attach_file, size: 16, color: Color(0xFF9E0B0F)),
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
@@ -400,7 +400,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                                       style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF0F766E),
+                                        color: const Color(0xFF9E0B0F),
                                         decoration: TextDecoration.underline,
                                       ),
                                     ),
@@ -457,7 +457,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
           children: [
             Text(
               'Quiz Evaluation Panel',
-              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+              style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
             ),
             const SizedBox(height: 8),
             Text(
@@ -531,7 +531,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                         ),
                         Text(
                           '${calculatedTotalScore.toStringAsFixed(1)} / ${activity.hps.toStringAsFixed(1)} pts',
-                          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                         ),
                       ],
                     ),
@@ -542,11 +542,11 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
 
               if (!hasEssays) ...[
                 const Spacer(),
-                const Icon(Icons.check_circle_outline, size: 48, color: Colors.green),
+                const Icon(Icons.check_circle_outline, size: 48, color: const Color(0xFF059669)),
                 const SizedBox(height: 12),
                 Text(
                   'No subjective questions',
-                  style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -558,7 +558,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
               ] else ...[
                 Text(
                   'SUBJECTIVE ESSAY GRADING',
-                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 16),
                 Expanded(
@@ -581,7 +581,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                           children: [
                             Text(
                               'Essay Question ${idx + 1}',
-                              style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -608,7 +608,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                               value: currentVal,
                               min: 0,
                               max: eq.points,
-                              activeColor: const Color(0xFF0D9488),
+                              activeColor: const Color(0xFF9E0B0F),
                               onChanged: (val) {
                                 setState(() {
                                   _essayScores[eq.id] = val;
@@ -670,7 +670,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
         children: [
           Text(
             'Evaluation Rubric',
-            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 8),
           Text(
@@ -689,7 +689,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
             value: _score,
             min: 0,
             max: activity.hps,
-            activeColor: const Color(0xFF0D9488),
+            activeColor: const Color(0xFF9E0B0F),
             onChanged: (val) {
               setState(() {
                 _score = val;
@@ -812,13 +812,13 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
               }
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text('Published to ${activity.categoryName} for $studentName.'),
-                backgroundColor: const Color(0xFF0D9488),
+                backgroundColor: const Color(0xFF059669),
               ));
               widget.state.navigateTo('gradebook');
             },
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 18),
-              backgroundColor: const Color(0xFF0D9488),
+              backgroundColor: const Color(0xFF9E0B0F),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -837,7 +837,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
         children: [
           Icon(
             isChecked ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: isChecked ? const Color(0xFF0D9488) : const Color(0xFF94A3B8),
+            color: isChecked ? const Color(0xFF9E0B0F) : const Color(0xFF94A3B8),
             size: 20,
           ),
           const SizedBox(width: 12),

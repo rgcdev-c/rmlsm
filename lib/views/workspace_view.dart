@@ -71,7 +71,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         return AlertDialog(
           title: Text(
             'Create New Course Section',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -119,13 +119,13 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Section $name created! Share invite code $inviteCode to self-enroll students.'),
-                      backgroundColor: const Color(0xFF0D9488),
+                      backgroundColor: const Color(0xFF059669),
                     ),
                   );
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D9488),
+                backgroundColor: const Color(0xFF9E0B0F),
                 foregroundColor: Colors.white,
               ),
               child: const Text('Add Section'),
@@ -153,7 +153,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             return AlertDialog(
               title: Text(
                 'Publish Class Announcement',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -205,7 +205,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
-                      activeColor: const Color(0xFF0D9488),
+                      activeColor: const Color(0xFF9E0B0F),
                       dense: true,
                     ),
                     if (!postToAllSections) ...[
@@ -222,8 +222,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                               onSelected: (on) => setDialogState(() => on
                                   ? selectedSectionIds.add(sec.id)
                                   : selectedSectionIds.remove(sec.id)),
-                              selectedColor: const Color(0xFFCCFBF1),
-                              checkmarkColor: const Color(0xFF0F766E),
+                              selectedColor: const Color(0xFFFEF2F2),
+                              checkmarkColor: const Color(0xFF9E0B0F),
                             ),
                         ],
                       ),
@@ -262,13 +262,13 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           content: Text(postToAllSections
                               ? 'Announcement "${ann.title}" published to all $multiSectionCount sections!'
                               : 'Announcement "${ann.title}" published!'),
-                          backgroundColor: const Color(0xFF0D9488),
+                          backgroundColor: const Color(0xFF059669),
                         ),
                       );
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Publish'),
@@ -356,7 +356,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+            colors: [Color(0xFF9E0B0F), Color(0xFF7F1D1D)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -365,7 +365,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFFEF2F2)),
             const SizedBox(width: 6),
             Text(
               _activeCourse.subject,
@@ -382,7 +382,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+            colors: [Color(0xFF9E0B0F), Color(0xFF7F1D1D)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -391,7 +391,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+            const Icon(Icons.school_outlined, size: 14, color: Color(0xFFFEF2F2)),
             const SizedBox(width: 6),
             Text(
               _activeCourse.subject,
@@ -411,7 +411,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F766E), Color(0xFF115E59)],
+          colors: [Color(0xFF9E0B0F), Color(0xFF7F1D1D)],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
@@ -420,16 +420,16 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.school_outlined, size: 14, color: Color(0xFFCCFBF1)),
+          const Icon(Icons.school_outlined, size: 14, color: Color(0xFFFEF2F2)),
           const SizedBox(width: 6),
           Text(
             'Course: ',
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFCCFBF1)),
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFFEF2F2)),
           ),
           DropdownButton<String>(
             value: safeActiveCourseId,
             underline: const SizedBox(),
-            icon: const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFFCCFBF1)),
+            icon: const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFFFEF2F2)),
             dropdownColor: const Color(0xFF0F172A),
             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
             items: courses.map((course) {
@@ -498,7 +498,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         bool isWide = constraints.maxWidth > 580;
                         final titleWidget = Text(
                           '${activeCourse.subject} (Section ${activeSection.name})',
-                          style: GoogleFonts.outfit(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF0F172A),
@@ -537,7 +537,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 label: Text(isStudent ? 'My Grade Book' : 'Active Gradebook'),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -568,7 +568,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     children: [
                       SelectableText(
                         activeSection.inviteCode,
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                       ),
                       const SizedBox(width: 6),
                       InkWell(
@@ -577,7 +577,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Copied section invite code "${activeSection.inviteCode}" to clipboard!'),
-                              backgroundColor: const Color(0xFF0D9488),
+                              backgroundColor: const Color(0xFF059669),
                             ),
                           );
                         },
@@ -598,11 +598,11 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
-              labelColor: const Color(0xFF0D9488),
+              labelColor: const Color(0xFF9E0B0F),
               unselectedLabelColor: const Color(0xFF64748B),
               labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
               unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
-              indicatorColor: const Color(0xFF0D9488),
+              indicatorColor: const Color(0xFF9E0B0F),
               indicatorWeight: 2,
               tabs: const [
                 Tab(text: 'Overview'),
@@ -683,7 +683,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           child: Text(
                             act.title,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF0F172A),
@@ -765,7 +765,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           Clipboard.setData(ClipboardData(text: _activeSection.inviteCode));
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Join code copied to clipboard.'),
-            backgroundColor: Color(0xFF0D9488),
+            backgroundColor: Color(0xFF059669),
           ));
         },
       );
@@ -783,7 +783,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           ),
           child: Row(
             children: [
-              const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF0D9488)),
+              const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF9E0B0F)),
               const SizedBox(width: 8),
               Text(
                 'Section ${_activeSection.name} · join code ',
@@ -791,7 +791,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               ),
               SelectableText(
                 _activeSection.inviteCode,
-                style: GoogleFonts.robotoMono(
+                style: GoogleFonts.jetBrainsMono(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF0F172A),
@@ -803,7 +803,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0D9488),
+                  color: const Color(0xFF9E0B0F),
                 ),
               ),
             ],
@@ -843,7 +843,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0D9488),
+                          color: const Color(0xFF9E0B0F),
                         ),
                       ),
                     ),
@@ -854,7 +854,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         children: [
                           Text(
                             s.name,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF0F172A),
@@ -914,7 +914,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             Icon(icon, size: 44, color: const Color(0xFFCBD5E1)),
             const SizedBox(height: 14),
             Text(title,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF334155))),
@@ -927,7 +927,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               ElevatedButton(
                 onPressed: onAction,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,
                   elevation: 0,
                 ),
@@ -957,7 +957,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               children: [
                 Text(
                   'Class Announcement Feed',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
@@ -966,7 +966,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 if (isTeacher)
                   IconButton(
                     onPressed: _showAddAnnouncementDialog,
-                    icon: const Icon(Icons.add_comment_outlined, size: 20, color: Color(0xFF0D9488)),
+                    icon: const Icon(Icons.add_comment_outlined, size: 20, color: Color(0xFF9E0B0F)),
                     tooltip: 'Publish Announcement',
                   ),
               ],
@@ -987,7 +987,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     const SizedBox(height: 12),
                     Text(
                       'No announcements yet',
-                      style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
+                      style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -999,7 +999,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               )
             else
               ...announcements.map((ann) {
-                Color catColor = const Color(0xFF0D9488);
+                Color catColor = const Color(0xFF9E0B0F);
                 if (ann.category == 'Midterm Milestone' || ann.category == 'Exam Reminder') {
                   catColor = const Color(0xFF4F46E5);
                 } else if (ann.category == 'Final Project') {
@@ -1125,7 +1125,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           const SizedBox(height: 12),
           Text(
             title,
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -1158,7 +1158,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         children: [
           Text(
             'Course Stats',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -1194,7 +1194,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             children: [
               Text(
                 'Course Sections & Codes',
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF0F172A),
@@ -1205,7 +1205,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: _showAddSectionDialog,
-                  icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF0D9488)),
+                  icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF9E0B0F)),
                 ),
             ],
           ),
@@ -1226,10 +1226,10 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isActive ? const Color(0xFFF0FDFA) : const Color(0xFFF8FAFC),
+                  color: isActive ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isActive ? const Color(0xFF99F6E4) : const Color(0xFFE2E8F0),
+                    color: isActive ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
                     width: isActive ? 1.5 : 1.0,
                   ),
                 ),
@@ -1255,7 +1255,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF0D9488),
+                                    color: const Color(0xFF9E0B0F),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -1276,7 +1276,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     ),
                     Text(
                       '$count Students',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D9488)),
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF9E0B0F)),
                     ),
                   ],
                 ),
@@ -1298,7 +1298,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: isHighlighted ? const Color(0xFF10B981) : const Color(0xFF0F172A),
+            color: isHighlighted ? const Color(0xFF059669) : const Color(0xFF0F172A),
           ),
         ),
       ],
@@ -1330,7 +1330,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             return AlertDialog(
               title: Text(
                 isEdit ? 'Edit Lesson Outline' : 'Add Lesson Outline',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
               ),
               content: SizedBox(
                 width: 600,
@@ -1456,7 +1456,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                                 attachedFiles.add(publicUrl);
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('File uploaded successfully!'), backgroundColor: Color(0xFF0D9488)),
+                                const SnackBar(content: Text('File uploaded successfully!'), backgroundColor: Color(0xFF059669)),
                               );
                             } else {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1468,8 +1468,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         icon: const Icon(Icons.upload_file, size: 18),
                         label: const Text('Attach File (DOC, PDF)'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0D9488),
-                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          foregroundColor: const Color(0xFF9E0B0F),
+                          side: const BorderSide(color: Color(0xFF9E0B0F)),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -1482,7 +1482,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           dense: true,
                         ),
                         if (!postToAllSections) ...[
@@ -1499,8 +1499,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                                   onSelected: (on) => setDialogState(() => on
                                       ? selectedSectionIds.add(sec.id)
                                       : selectedSectionIds.remove(sec.id)),
-                                  selectedColor: const Color(0xFFCCFBF1),
-                                  checkmarkColor: const Color(0xFF0F766E),
+                                  selectedColor: const Color(0xFFFEF2F2),
+                                  checkmarkColor: const Color(0xFF9E0B0F),
                                 ),
                             ],
                           ),
@@ -1549,12 +1549,12 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Lesson "${newLesson.title}" saved successfully!'),
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF059669),
                       ),
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                   ),
                   child: Text(isEdit ? 'Save Changes' : 'Create Lesson'),
@@ -1602,10 +1602,10 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
       child: ExpansionTile(
         key: PageStorageKey<String>(lesson.id),
         leading: isTeacher
-            ? Icon(Icons.school, color: lesson.isCompleted ? const Color(0xFF10B981) : const Color(0xFF0F766E))
+            ? Icon(Icons.school, color: lesson.isCompleted ? const Color(0xFF059669) : const Color(0xFF9E0B0F))
             : Checkbox(
                 value: lesson.isCompleted,
-                activeColor: const Color(0xFF0D9488),
+                activeColor: const Color(0xFF9E0B0F),
                 onChanged: (val) async {
                   if (val != null) {
                     final updated = Lesson(
@@ -1646,7 +1646,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             Expanded(
               child: Text(
                 lesson.title,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF0F172A),
@@ -1669,7 +1669,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.edit, size: 18, color: Color(0xFF0D9488)),
+                    icon: const Icon(Icons.edit, size: 18, color: Color(0xFF9E0B0F)),
                     onPressed: () => _showLessonDialog(existingLesson: lesson),
                   ),
                   IconButton(
@@ -1712,7 +1712,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 if (lesson.description.isNotEmpty) ...[
                   Text(
                     'Topic Description',
-                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1726,7 +1726,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 if (lesson.learningObjectives.isNotEmpty) ...[
                   Text(
                     'Learning Objectives',
-                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -1766,7 +1766,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 if (activity != null && activity.id.isNotEmpty) ...[
                   Text(
                     'Course Assessment Connection',
-                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
                   InkWell(
@@ -1803,7 +1803,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 if (lesson.resources.isNotEmpty) ...[
                   Text(
                     'Learning Materials & Resources',
-                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -1853,7 +1853,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text('Opening mock/local resource: $url'),
-                                    backgroundColor: const Color(0xFF0D9488),
+                                    backgroundColor: const Color(0xFF059669),
                                   ),
                                 );
                               }
@@ -1900,7 +1900,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 children: [
                   Text(
                     'Syllabus & Lesson Outline',
-                    style: GoogleFonts.outfit(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF0F172A),
@@ -1919,7 +1919,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   icon: const Icon(Icons.add_task, size: 16),
                   label: const Text('Add Lesson Outline'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1944,7 +1944,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   const SizedBox(height: 16),
                   Text(
                     'No Lesson Outlines Posted',
-                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF475569)),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF475569)),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1983,7 +1983,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         children: [
           Text(
             'Assessment Matrix for ${_activeCourse.subject}',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -2002,7 +2002,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('+ Create Activity'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D9488),
+                  backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2066,7 +2066,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF0F766E), Color(0xFF0F172A)],
+                colors: [Color(0xFF9E0B0F), Color(0xFF0F172A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -2080,16 +2080,16 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   children: [
                     Text(
                       'MY SEMESTER STANDING',
-                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFCCFBF1)),
+                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFFEF2F2)),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       '${grandFinalPercent.toStringAsFixed(1)}%',
-                      style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: GoogleFonts.plusJakartaSans(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     Text(
                       'Equivalent Grade: ${equivRecord.numeric.toStringAsFixed(2)} (${equivRecord.remarks})',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFFCCFBF1)),
+                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFFFEF2F2)),
                     ),
                   ],
                 ),
@@ -2098,12 +2098,12 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   children: [
                     Text(
                       'Midterm standing: ${midtermPercent.toStringAsFixed(1)}%',
-                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFCCFBF1)),
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFFEF2F2)),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Final standing: ${finalPercent.toStringAsFixed(1)}%',
-                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFCCFBF1)),
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFFEF2F2)),
                     ),
                   ],
                 ),
@@ -2114,7 +2114,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
 
           Text(
             'Section Gradebook Ledger',
-            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 12),
 
@@ -2150,7 +2150,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         children: [
                           Text(
                             activity.title,
-                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -2167,7 +2167,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: hasScore ? const Color(0xFF0D9488) : const Color(0xFF94A3B8),
+                              color: hasScore ? const Color(0xFF059669) : const Color(0xFF94A3B8),
                             ),
                           ),
                           if (hasScore) ...[
@@ -2201,7 +2201,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         children: [
           Text(
             'Attendance Sessions Logs',
-            style: GoogleFonts.outfit(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
@@ -2218,7 +2218,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             icon: const Icon(Icons.border_color, size: 16),
             label: const Text('Update Attendance Grid'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0D9488),
+              backgroundColor: const Color(0xFF9E0B0F),
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2251,7 +2251,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           // Stats Row
           Row(
             children: [
-              Expanded(child: _buildAttendanceStatPill('Present', presentCount, Colors.green)),
+              Expanded(child: _buildAttendanceStatPill('Present', presentCount, const Color(0xFF059669))),
               const SizedBox(width: 8),
               Expanded(child: _buildAttendanceStatPill('Late', lateCount, Colors.orange)),
               const SizedBox(width: 8),
@@ -2264,7 +2264,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
 
           Text(
             'Attendance Sessions History',
-            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 12),
 
@@ -2287,7 +2287,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 Color pillColor = Colors.grey;
                 if (status == AttendanceStatus.present) {
                   statusText = 'PRESENT';
-                  pillColor = Colors.green;
+                  pillColor = const Color(0xFF059669);
                 } else if (status == AttendanceStatus.late) {
                   statusText = 'LATE';
                   pillColor = Colors.orange;
@@ -2309,7 +2309,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                         children: [
                           Text(
                             session.title,
-                            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -2353,7 +2353,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         children: [
           Text(
             count.toString(),
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: color),
+            style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold, color: color),
           ),
           const SizedBox(height: 2),
           Text(

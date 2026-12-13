@@ -53,10 +53,11 @@ class PrintableReportView extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           'Printable Report of Grades',
-                          style: GoogleFonts.outfit(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F172A),
+                            letterSpacing: -0.5,
                           ),
                         ),
                       ],
@@ -67,8 +68,9 @@ class PrintableReportView extends StatelessWidget {
                     icon: const Icon(Icons.download, size: 16),
                     label: const Text('Export CSV'),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      foregroundColor: const Color(0xFF475569),
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      foregroundColor: const Color(0xFF0F172A),
                       side: const BorderSide(color: Color(0xFFE2E8F0)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -76,11 +78,11 @@ class PrintableReportView extends StatelessWidget {
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: () => _print(context, rows),
-                    icon: const Icon(Icons.print, size: 16),
+                    icon: const Icon(Icons.print_outlined, size: 16),
                     label: const Text('Print A4 Sheet'),
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      backgroundColor: const Color(0xFF0D9488),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      backgroundColor: const Color(0xFF9E0B0F),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -112,14 +114,42 @@ class PrintableReportView extends StatelessWidget {
                         Center(
                           child: Column(
                             children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: ClipOval(
+                                  child: Image.asset(
+                                    'assets/images/grc_ccs_logo.png',
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'GLOBAL RECIPROCAL COLLEGES • COLLEGE OF COMPUTER STUDIES',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.inter(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF475569),
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
                               Text(
                                 course.subject.toUpperCase(),
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF0D9488),
-                                  letterSpacing: 1.0,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF9E0B0F),
+                                  letterSpacing: 0.6,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -127,8 +157,8 @@ class PrintableReportView extends StatelessWidget {
                                 'OFFICIAL REPORT OF GRADES',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1E293B),
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F172A),
                                 ),
                               ),
                             ],
@@ -305,6 +335,7 @@ class PrintableReportView extends StatelessWidget {
 
     final body = StringBuffer()
       ..write('<div class="letterhead">'
+          '<div class="dept">GLOBAL RECIPROCAL COLLEGES • COLLEGE OF COMPUTER STUDIES</div>'
           '<div class="inst">${e(course.subject.toUpperCase())}</div>'
           '<div class="doc">OFFICIAL REPORT OF GRADES</div>'
           '</div><hr>')
@@ -349,7 +380,7 @@ class PrintableReportView extends StatelessWidget {
   void _toast(BuildContext context, String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
-      backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF0D9488),
+      backgroundColor: error ? const Color(0xFFE11D48) : const Color(0xFF059669),
     ));
   }
 
@@ -381,8 +412,11 @@ class PrintableReportView extends StatelessWidget {
         padding: const EdgeInsets.all(6.0),
         child: Text(text,
             textAlign: center ? TextAlign.center : TextAlign.start,
-            style: GoogleFonts.inter(
-                fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+            style: center
+                ? GoogleFonts.jetBrainsMono(
+                    fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))
+                : GoogleFonts.inter(
+                    fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
       );
 
   Widget _signature(String name, String role) => SizedBox(

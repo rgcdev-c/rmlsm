@@ -240,11 +240,11 @@ class SchedulePickerWidget extends StatelessWidget {
                   selected: selected,
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  selectedColor: const Color(0xFFCCFBF1),
+                  selectedColor: const Color(0xFFFEF2F2),
                   labelStyle: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: selected ? const Color(0xFF0F766E) : const Color(0xFF475569),
+                    color: selected ? const Color(0xFF9E0B0F) : const Color(0xFF475569),
                   ),
                   onSelected: enabled
                       ? (isSel) {

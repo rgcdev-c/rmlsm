@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
@@ -46,11 +47,11 @@ class _LessonsViewState extends State<LessonsView> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               title: Text(
                 isEdit ? 'Edit Lesson Outline' : 'Post Lesson Resource',
-                style: GoogleFonts.outfit(
-                  fontWeight: FontWeight.bold,
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F172A),
                 ),
               ),
@@ -156,7 +157,7 @@ class _LessonsViewState extends State<LessonsView> {
                                 attachedFiles.add(publicUrl);
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('File uploaded successfully!'), backgroundColor: Color(0xFF0D9488)),
+                                const SnackBar(content: Text('File uploaded successfully!'), backgroundColor: Color(0xFF059669)),
                               );
                             } else {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -168,8 +169,8 @@ class _LessonsViewState extends State<LessonsView> {
                         icon: const Icon(Icons.upload_file, size: 18),
                         label: const Text('Attach File (DOC, PDF)'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0D9488),
-                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          foregroundColor: const Color(0xFF9E0B0F),
+                          side: const BorderSide(color: Color(0xFF9E0B0F)),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -209,7 +210,7 @@ class _LessonsViewState extends State<LessonsView> {
                           title: Text('Post to all sections ($multiSectionCount)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
-                          activeColor: const Color(0xFF0D9488),
+                          activeColor: const Color(0xFF9E0B0F),
                           dense: true,
                         ),
                         if (!postToAllSections) ...[
@@ -226,8 +227,8 @@ class _LessonsViewState extends State<LessonsView> {
                                   onSelected: (on) => setDialogState(() => on
                                       ? selectedSectionIds.add(sec.id)
                                       : selectedSectionIds.remove(sec.id)),
-                                  selectedColor: const Color(0xFFCCFBF1),
-                                  checkmarkColor: const Color(0xFF0F766E),
+                                  selectedColor: const Color(0xFFFEF2F2),
+                                  checkmarkColor: const Color(0xFF9E0B0F),
                                 ),
                             ],
                           ),
@@ -275,17 +276,17 @@ class _LessonsViewState extends State<LessonsView> {
                               ? 'Lesson outline updated successfully!'
                               : 'New lesson outline published successfully!',
                         ),
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF059669),
                       ),
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: const Color(0xFF9E0B0F),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
-                  child: Text(isEdit ? 'Save Changes' : 'Post Lesson', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  child: Text(isEdit ? 'Save Changes' : 'Post Lesson', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                 ),
               ],
             );
@@ -300,10 +301,10 @@ class _LessonsViewState extends State<LessonsView> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             'Delete Lesson Outline',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
           ),
           content: Text(
             'Are you sure you want to delete "$title"? This will remove it from the students\' course outlines and syllabus feeds.',
@@ -381,10 +382,11 @@ class _LessonsViewState extends State<LessonsView> {
                     const SizedBox(height: 4),
                     Text(
                       'Lessons & Course Material',
-                      style: GoogleFonts.outfit(
-                        fontSize: isMobile ? 22 : 28,
-                        fontWeight: FontWeight.bold,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: isMobile ? 22 : 26,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFF0F172A),
+                        letterSpacing: -0.5,
                       ),
                     ),
                   ],
@@ -392,11 +394,14 @@ class _LessonsViewState extends State<LessonsView> {
                 if (isTeacher)
                   ElevatedButton.icon(
                     onPressed: () => _showLessonDialog(),
-                    icon: const Icon(Icons.upload_file, size: 16),
-                    label: const Text('Post Lesson Resource'),
+                    icon: const Icon(Icons.upload_file_outlined, size: 17),
+                    label: Text(
+                      'Post Lesson Resource',
+                      style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      backgroundColor: const Color(0xFF0D9488),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      backgroundColor: const Color(0xFF9E0B0F),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -423,10 +428,10 @@ class _LessonsViewState extends State<LessonsView> {
                     const SizedBox(height: 16),
                     Text(
                       'No lessons outline found.',
-                      style: GoogleFonts.outfit(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF475569),
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -495,26 +500,26 @@ class _LessonsViewState extends State<LessonsView> {
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF0D9488).withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(4),
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       groupName,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF0D9488),
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF7F1D1D),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
                                   Text(
                                     'Course Modules & Deliverables',
-                                    style: GoogleFonts.outfit(
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 15,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w700,
                                       color: const Color(0xFF0F172A),
                                     ),
                                   ),
@@ -593,11 +598,11 @@ class _LessonsViewState extends State<LessonsView> {
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,6 +619,7 @@ class _LessonsViewState extends State<LessonsView> {
                   child: Transform.scale(
                     scale: 1.1,
                     child: Checkbox(
+                      activeColor: const Color(0xFF9E0B0F),
                       value: lesson.isCompleted,
                       onChanged: (val) async {
                         final updatedLesson = Lesson(
@@ -656,9 +662,9 @@ class _LessonsViewState extends State<LessonsView> {
                           Expanded(
                             child: Text(
                               lesson.title,
-                              style: GoogleFonts.outfit(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F172A),
                                 decoration: lesson.isCompleted ? TextDecoration.lineThrough : null,
                               ),
@@ -667,48 +673,29 @@ class _LessonsViewState extends State<LessonsView> {
                           if (lesson.isCompleted)
                             Container(
                               margin: const EdgeInsets.only(left: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0D9488).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(4),
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
                                 'Completed',
                                 style: GoogleFonts.inter(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF0D9488),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF065F46),
                                 ),
                               ),
                             ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      // shortcut: only a URL on its own line is clickable; add a URL matcher if inline links show up.
-                      for (final line in (lesson.description.isNotEmpty
-                              ? lesson.description
-                              : 'No description provided for this lesson module.')
-                          .split('\n'))
-                        line.trim().startsWith('http')
-                            ? InkWell(
-                                onTap: () => _openResource(line.trim()),
-                                child: Text(
-                                  line.trim(),
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13,
-                                    color: const Color(0xFF0D9488),
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              )
-                            : Text(
-                                line,
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  color: const Color(0xFF475569),
-                                  height: 1.4,
-                                ),
-                              ),
+                      _LinkifiedText(
+                        text: lesson.description.isNotEmpty
+                            ? lesson.description
+                            : 'No description provided for this lesson module.',
+                        onOpenUrl: _openResource,
+                      ),
 
 
                     ],
@@ -722,12 +709,12 @@ class _LessonsViewState extends State<LessonsView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF0284C7)),
+                        icon: const Icon(Icons.edit_outlined, size: 19, color: Color(0xFF9E0B0F)),
                         onPressed: () => _showLessonDialog(lesson: lesson),
                         tooltip: 'Edit outline',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                        icon: const Icon(Icons.delete_outline, size: 19, color: Color(0xFFE11D48)),
                         onPressed: () => _confirmDeleteLesson(lesson.id, lesson.title),
                         tooltip: 'Delete outline',
                       ),
@@ -778,7 +765,7 @@ class _LessonsViewState extends State<LessonsView> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.attach_file, size: 14, color: Color(0xFF0D9488)),
+                                const Icon(Icons.attach_file, size: 14, color: Color(0xFF9E0B0F)),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
@@ -788,7 +775,7 @@ class _LessonsViewState extends State<LessonsView> {
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
-                                      color: const Color(0xFF0D9488),
+                                      color: const Color(0xFF9E0B0F),
                                     ),
                                   ),
                                 ),
@@ -863,5 +850,92 @@ class _LessonsViewState extends State<LessonsView> {
         ],
       ),
     );
+  }
+}
+
+class _LinkifiedText extends StatefulWidget {
+  final String text;
+  final ValueChanged<String> onOpenUrl;
+
+  const _LinkifiedText({required this.text, required this.onOpenUrl});
+
+  @override
+  State<_LinkifiedText> createState() => _LinkifiedTextState();
+}
+
+class _LinkifiedTextState extends State<_LinkifiedText> {
+  static final _urlRegex = RegExp(r'https?://[^\s<>"]+');
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  void _disposeRecognizers() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LinkifiedText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _disposeRecognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _disposeRecognizers();
+    final baseStyle = GoogleFonts.inter(
+      fontSize: 13.5,
+      color: const Color(0xFF475569),
+      height: 1.5,
+    );
+    final linkStyle = GoogleFonts.inter(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w500,
+      color: const Color(0xFF9E0B0F),
+      decoration: TextDecoration.underline,
+      decorationColor: const Color(0xFF9E0B0F),
+      height: 1.5,
+    );
+
+    final spans = <InlineSpan>[];
+    int cursor = 0;
+    for (final match in _urlRegex.allMatches(widget.text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: widget.text.substring(cursor, match.start)));
+      }
+      var url = match.group(0)!;
+      var trailing = '';
+      while (url.isNotEmpty && '.,;:!?)'.contains(url[url.length - 1])) {
+        trailing = url[url.length - 1] + trailing;
+        url = url.substring(0, url.length - 1);
+      }
+      final recognizer = TapGestureRecognizer()..onTap = () => widget.onOpenUrl(url);
+      _recognizers.add(recognizer);
+      spans.add(
+        TextSpan(
+          text: url,
+          style: linkStyle,
+          mouseCursor: SystemMouseCursors.click,
+          recognizer: recognizer,
+        ),
+      );
+      if (trailing.isNotEmpty) {
+        spans.add(TextSpan(text: trailing));
+      }
+      cursor = match.end;
+    }
+    if (cursor < widget.text.length) {
+      spans.add(TextSpan(text: widget.text.substring(cursor)));
+    }
+
+    return Text.rich(TextSpan(style: baseStyle, children: spans));
   }
 }

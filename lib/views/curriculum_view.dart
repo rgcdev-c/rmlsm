@@ -229,7 +229,7 @@ class _CurriculumViewState extends State<CurriculumView> {
                       const SizedBox(height: 4),
                       Text(
                         'Subjects to Deploy',
-                        style: GoogleFonts.outfit(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -255,7 +255,7 @@ class _CurriculumViewState extends State<CurriculumView> {
               if (unassignedTemplates.isNotEmpty) ...[
                 Text(
                   'Ready to Deploy (${unassignedTemplates.length})',
-                  style: GoogleFonts.outfit(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
@@ -271,9 +271,9 @@ class _CurriculumViewState extends State<CurriculumView> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDFA),
+                      color: const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF99F6E4)),
+                      border: Border.all(color: const Color(0xFFFECACA)),
                     ),
                     child: Wrap(
                       spacing: 12,
@@ -334,11 +334,11 @@ class _CurriculumViewState extends State<CurriculumView> {
                     label: Text(isCurrent ? '$term (Active)' : term),
                     selected: active,
                     showCheckmark: false,
-                    selectedColor: const Color(0xFFCCFBF1),
+                    selectedColor: const Color(0xFFFEF2F2),
                     labelStyle: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: active ? const Color(0xFF0F766E) : const Color(0xFF475569),
+                      color: active ? const Color(0xFF9E0B0F) : const Color(0xFF475569),
                     ),
                     onSelected: (_) => setState(() => _selectedTerm = term),
                   );
@@ -428,7 +428,7 @@ class _CurriculumViewState extends State<CurriculumView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFCCFBF1) : const Color(0xFFE2E8F0),
+                color: selected ? const Color(0xFFFEF2F2) : const Color(0xFFE2E8F0),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -436,7 +436,7 @@ class _CurriculumViewState extends State<CurriculumView> {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: selected ? const Color(0xFF0F766E) : const Color(0xFF475569),
+                  color: selected ? const Color(0xFF9E0B0F) : const Color(0xFF475569),
                 ),
               ),
             ),
@@ -486,7 +486,7 @@ class _CurriculumViewState extends State<CurriculumView> {
                     ),
                     child: Text(
                       sub.code,
-                      style: GoogleFonts.robotoMono(
+                      style: GoogleFonts.jetBrainsMono(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
@@ -525,7 +525,7 @@ class _CurriculumViewState extends State<CurriculumView> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('${sub.code} added to ${widget.state.currentTermLabel}.'),
-                          backgroundColor: const Color(0xFF0D9488),
+                          backgroundColor: const Color(0xFF059669),
                         ),
                       );
                     }
