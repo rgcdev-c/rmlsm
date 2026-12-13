@@ -1801,9 +1801,7 @@ class _CoursesViewState extends State<CoursesView> {
 
   // --- MODAL FORMS ---
   void _showEditScheduleModal(BuildContext context, Course course) {
-    final scheduleValue = SchedulePickerValue(
-      hasLab: course.schedule.contains('LAB:'),
-    );
+    final scheduleValue = SchedulePickerValue.fromSchedule(course.schedule);
     final meetingCtrl = TextEditingController(text: course.meetingLink);
     String? error;
 

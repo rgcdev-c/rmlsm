@@ -36,6 +36,67 @@ class SchedulePickerValue {
   })  : lecDays = lecDays ?? {'M', 'W'},
         labDays = labDays ?? {'T', 'Th'};
 
+  /// Parses "LEC: MW 9:00 AM - 10:30 AM | LAB: F 6:00 PM - 9:00 PM" back into the
+  /// picker. A part that cannot be parsed keeps its defaults.
+  factory SchedulePickerValue.fromSchedule(String schedule) {
+    final value = SchedulePickerValue(hasLab: schedule.toUpperCase().contains('LAB:'));
+    for (final part in schedule.split('|')) {
+      final text = part.trim();
+      final upper = text.toUpperCase();
+      final isLab = upper.startsWith('LAB:');
+      final isLec = upper.startsWith('LEC:');
+      if (!isLab && !isLec) continue;
+      final match = RegExp(r'^([A-Za-z]+)\s+(.+?)\s*-\s*(.+)$')
+          .firstMatch(text.substring(4).trim());
+      if (match == null) continue;
+      final days = _parseDays(match.group(1)!);
+      final start = _parseTime(match.group(2)!);
+      final end = _parseTime(match.group(3)!);
+      if (days.isEmpty || start == null || end == null) continue;
+      if (isLab) {
+        value.hasLab = true;
+        value.labDays
+          ..clear()
+          ..addAll(days);
+        value.labStart = start;
+        value.labEnd = end;
+      } else {
+        value.hasLec = true;
+        value.lecDays
+          ..clear()
+          ..addAll(days);
+        value.lecStart = start;
+        value.lecEnd = end;
+      }
+    }
+    return value;
+  }
+
+  static Set<String> _parseDays(String raw) {
+    final text = raw.replaceAll(RegExp(r'[,\s]'), '');
+    final days = <String>{};
+    for (var i = 0; i < text.length; i++) {
+      if (i + 1 < text.length && text.substring(i, i + 2).toLowerCase() == 'th') {
+        days.add('Th');
+        i++;
+      } else {
+        final day = text[i].toUpperCase();
+        if (dayOrder.contains(day)) days.add(day);
+      }
+    }
+    return days;
+  }
+
+  static int? _parseTime(String raw) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*([AaPp][Mm])$').firstMatch(raw.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour == 12) hour = 0;
+    if (match.group(3)!.toUpperCase() == 'PM') hour += 12;
+    return hour * 60 + minute;
+  }
+
   static String formatTime(int totalMinutes) {
     final hour24 = totalMinutes ~/ 60;
     final minute = totalMinutes % 60;

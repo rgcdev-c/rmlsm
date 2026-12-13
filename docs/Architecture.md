@@ -27,3 +27,4 @@ Part of [[Home]].
 - `section_switch_activity_detail_test.dart` — Switching sections closes an activity opened from the old section
 - `submission_comment_test.dart` — Teacher comments append to the turn-in without touching the score, and never count as a submission
 - `rename_subject_test.dart` — An assigned teacher can rename a subject; blank titles are ignored
+- `schedule_picker_test.dart` — Saved "LEC/LAB: MW 9:00 AM - 10:30 AM" schedules reopen with their own days and times

@@ -593,10 +593,13 @@ class _StudentViewState extends State<StudentView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                author,
-                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+              Expanded(
+                child: Text(
+                  author,
+                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                ),
               ),
+              const SizedBox(width: 12),
               Text(
                 time,
                 style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
@@ -879,71 +882,48 @@ class _StudentViewState extends State<StudentView> {
                                   color: statusColor,
                                 ),
                               ),
-                              if (parsedDueDate != null) ...[
+                              if (parsedDueDate != null)
                                 Text(
-                                  '•',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                ),
-                                Text(
-                                  'Due: ${formatDateTime(parsedDueDate)}',
+                                  '• Due: ${formatDateTime(parsedDueDate)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
                                   ),
                                 ),
-                              ],
-                              if (availableFrom != null && isNotYetAvailable) ...[
+                              if (availableFrom != null && isNotYetAvailable)
                                 Text(
-                                  '•',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                ),
-                                Text(
-                                  'Opens: ${formatDateTime(availableFrom)}',
+                                  '• Opens: ${formatDateTime(availableFrom)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFFE11D48), // Highlighted lock time
                                     fontWeight: FontWeight.w600,
                                   ),
-                                ),
-                              ] else if (availableFrom != null) ...[
+                                )
+                              else if (availableFrom != null)
                                 Text(
-                                  '•',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                ),
-                                Text(
-                                  'Opened: ${formatDateTime(availableFrom)}',
+                                  '• Opened: ${formatDateTime(availableFrom)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
                                   ),
                                 ),
-                              ],
-                              if (until != null && isPastUntil) ...[
+                              if (until != null && isPastUntil)
                                 Text(
-                                  '•',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                ),
-                                Text(
-                                  'Closed: ${formatDateTime(until)}',
+                                  '• Closed: ${formatDateTime(until)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFFEF4444),
                                     fontWeight: FontWeight.w600,
                                   ),
-                                ),
-                              ] else if (until != null) ...[
+                                )
+                              else if (until != null)
                                 Text(
-                                  '•',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                ),
-                                Text(
-                                  'Closes: ${formatDateTime(until)}',
+                                  '• Closes: ${formatDateTime(until)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
                                   ),
                                 ),
-                              ],
                             ],
                           ),
                           if (_linkedLessonFor(activity) != null) ...[
