@@ -202,7 +202,6 @@ class _MainAppShellState extends State<MainAppShell> {
 
   // Route-specific headers mapping
   Map<String, Map<String, String>> _getRouteHeaderConfig() {
-    final activeSubject = _stateController.activeCourse.subject;
     return {
       'dashboard': {
         'title': 'Home',
@@ -213,7 +212,7 @@ class _MainAppShellState extends State<MainAppShell> {
         'breadcrumb': 'Main / Courses',
       },
       'workspace': {
-        'title': activeSubject,
+        'title': 'Class Page',
         'breadcrumb': 'Main / Class Page',
       },
       'lessons': {
