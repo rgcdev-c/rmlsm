@@ -804,7 +804,6 @@ class AppStateController extends ChangeNotifier {
   final List<Section> _sections = [];
   final List<Lesson> _lessons = [];
   final List<Announcement> _announcements = [];
-  final List<DiscussionReply> _discussionReplies = [];
   final List<EquivalentGradeRule> _equivalentRules = [];
   GradingSettings _gradingSettings = kDefaultGradingSettings;
 
@@ -1525,7 +1524,6 @@ class AppStateController extends ChangeNotifier {
         resources: List<String>.from(lesson.resources),
         isCompleted: false,
         learningObjectives: lesson.learningObjectives,
-        discussionPrompt: lesson.discussionPrompt,
         relatedActivityId: lesson.relatedActivityId.isNotEmpty
             ? (activityIdMap[lesson.relatedActivityId] ?? lesson.relatedActivityId)
             : '',
@@ -1793,10 +1791,6 @@ class AppStateController extends ChangeNotifier {
   List<Lesson> get lessons => List.unmodifiable(_lessons.where((l) => l.sectionId == _activeSectionId));
   List<Lesson> get allLessons => List.unmodifiable(_lessons);
   List<Announcement> get announcements => List.unmodifiable(_announcements.where((a) => a.sectionId == _activeSectionId));
-  List<DiscussionReply> get discussionReplies {
-    final activeLessonIds = lessons.map((l) => l.id).toSet();
-    return List.unmodifiable(_discussionReplies.where((r) => activeLessonIds.contains(r.lessonId)));
-  }
 
   /// Returns all sections belonging to the active course.
   List<Section> get activeCourseSections {
@@ -2071,7 +2065,6 @@ class AppStateController extends ChangeNotifier {
         db.getAttendanceSessions(sectionId: scopedSectionId, studentId: scopedStudentId),
         db.getLessons(),
         db.getAnnouncements(),
-        db.getDiscussionReplies(),
         if (authStudent == null) db.getAuditLogs(limit: 200) else Future.value(<AuditLogEntry>[]),
         db.getEnrollments(
           studentId: scopedStudentId,
@@ -2084,10 +2077,9 @@ class AppStateController extends ChangeNotifier {
       final dbAttendance = scoped[2] as List<AttendanceSession>;
       final dbLessons = scoped[3] as List<Lesson>;
       final dbAnnouncements = scoped[4] as List<Announcement>;
-      final dbReplies = scoped[5] as List<DiscussionReply>;
-      final dbAudit = scoped[6] as List<AuditLogEntry>;
+      final dbAudit = scoped[5] as List<AuditLogEntry>;
       final dbEnrollments =
-          scoped[7] as List<({String studentId, String sectionId, bool hasLec, bool hasLab})>;
+          scoped[6] as List<({String studentId, String sectionId, bool hasLec, bool hasLab})>;
 
       _studentSectionIds.clear();
       _enrollmentFlags.clear();
@@ -2129,9 +2121,6 @@ class AppStateController extends ChangeNotifier {
       _announcements
         ..clear()
         ..addAll(dbAnnouncements);
-      _discussionReplies
-        ..clear()
-        ..addAll(dbReplies);
       _auditLog
         ..clear()
         ..addAll(dbAudit);
@@ -3203,7 +3192,6 @@ class AppStateController extends ChangeNotifier {
                   resources: lesson.resources,
                   isCompleted: lesson.isCompleted,
                   learningObjectives: lesson.learningObjectives,
-                  discussionPrompt: lesson.discussionPrompt,
                   relatedActivityId: lesson.relatedActivityId,
                   sectionId: sec.id,
                   courseId: sec.courseId,
@@ -3306,34 +3294,6 @@ class AppStateController extends ChangeNotifier {
       addAuditItem(
         'ANNOUNCEMENT DELETED',
         'Deleted announcement "${ann.title}".',
-        _currentRole == 'teacher' ? _currentTeacher.name : 'System',
-      );
-      notifyListeners();
-    }
-  }
-
-  // --- DISCUSSION REPLY MUTATORS ---
-
-  Future<void> addDiscussionReply(DiscussionReply reply) async {
-    _discussionReplies.add(reply);
-    await SupabaseService.instance.upsertDiscussionReply(reply);
-    addAuditItem(
-      'DISCUSSION REPLY POSTED',
-      'Student "${reply.studentName}" replied to discussion prompt for lesson ${reply.lessonId}.',
-      reply.studentName,
-    );
-    notifyListeners();
-  }
-
-  Future<void> deleteDiscussionReply(String replyId) async {
-    final idx = _discussionReplies.indexWhere((r) => r.id == replyId);
-    if (idx != -1) {
-      final reply = _discussionReplies[idx];
-      _discussionReplies.removeAt(idx);
-      await SupabaseService.instance.deleteDiscussionReply(replyId);
-      addAuditItem(
-        'DISCUSSION REPLY DELETED',
-        'Deleted discussion reply by ${reply.studentName}.',
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
       notifyListeners();

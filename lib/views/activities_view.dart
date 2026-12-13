@@ -2148,7 +2148,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     resources: lesson.resources,
                                     isCompleted: lesson.isCompleted,
                                     learningObjectives: lesson.learningObjectives,
-                                    discussionPrompt: lesson.discussionPrompt,
                                     relatedActivityId: linkedActId,
                                     sectionId: lesson.sectionId,
                                     courseId: lesson.courseId,

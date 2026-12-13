@@ -134,7 +134,6 @@ class Lesson {
   final List<String> resources;
   final bool isCompleted;
   final String learningObjectives;
-  final String discussionPrompt;
   final String relatedActivityId;
   final String sectionId;
   final String courseId;
@@ -147,7 +146,6 @@ class Lesson {
     required this.resources,
     this.isCompleted = false,
     this.learningObjectives = '',
-    this.discussionPrompt = '',
     this.relatedActivityId = '',
     this.sectionId = '',
     this.courseId = '',
@@ -161,7 +159,6 @@ class Lesson {
         'resources': resources,
         'isCompleted': isCompleted,
         'learningObjectives': learningObjectives,
-        'discussionPrompt': discussionPrompt,
         'relatedActivityId': relatedActivityId,
         'sectionId': sectionId,
         'courseId': courseId,
@@ -175,7 +172,6 @@ class Lesson {
         resources: List<String>.from(json['resources'] as List? ?? []),
         isCompleted: json['isCompleted'] as bool? ?? false,
         learningObjectives: json['learningObjectives'] as String? ?? '',
-        discussionPrompt: json['discussionPrompt'] as String? ?? '',
         relatedActivityId: json['relatedActivityId'] as String? ?? '',
         sectionId: json['sectionId'] as String? ?? '',
         courseId: json['courseId'] as String? ?? '',
@@ -1148,40 +1144,3 @@ class Announcement {
         courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
       );
 }
-
-class DiscussionReply {
-  final String id;
-  final String lessonId;
-  final String studentId;
-  final String studentName;
-  final String content;
-  final String createdAt;
-
-  const DiscussionReply({
-    required this.id,
-    required this.lessonId,
-    required this.studentId,
-    required this.studentName,
-    required this.content,
-    required this.createdAt,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'lessonId': lessonId,
-        'studentId': studentId,
-        'studentName': studentName,
-        'content': content,
-        'createdAt': createdAt,
-      };
-
-  factory DiscussionReply.fromJson(Map<String, dynamic> json) => DiscussionReply(
-        id: json['id'] as String? ?? '',
-        lessonId: (json['lesson_id'] ?? json['lessonId'] ?? '') as String,
-        studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
-        studentName: (json['student_name'] ?? json['studentName'] ?? '') as String,
-        content: json['content'] as String? ?? '',
-        createdAt: (json['created_at'] ?? json['createdAt'] ?? '') as String,
-      );
-}
-

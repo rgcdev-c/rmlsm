@@ -256,7 +256,6 @@ class _LessonsViewState extends State<LessonsView> {
                       resources: resourceList,
                       isCompleted: lesson?.isCompleted ?? false,
                       learningObjectives: '',
-                      discussionPrompt: '',
                       relatedActivityId: selectedActivityId,
                       sectionId: widget.state.activeSectionId,
                       courseId: _getCourseId(),
@@ -625,7 +624,6 @@ class _LessonsViewState extends State<LessonsView> {
                           resources: lesson.resources,
                           isCompleted: val ?? false,
                           learningObjectives: lesson.learningObjectives,
-                          discussionPrompt: lesson.discussionPrompt,
                           relatedActivityId: lesson.relatedActivityId,
                           sectionId: lesson.sectionId,
                           courseId: lesson.courseId,
@@ -741,14 +739,12 @@ class _LessonsViewState extends State<LessonsView> {
 
           // Divider if there are items below
           if (lesson.resources.isNotEmpty ||
-              linkedActivity != null ||
-              lesson.discussionPrompt.isNotEmpty)
+              linkedActivity != null)
             const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
           // Bottom section: Resources & Badges
           if (lesson.resources.isNotEmpty ||
-              linkedActivity != null ||
-              lesson.discussionPrompt.isNotEmpty)
+              linkedActivity != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
@@ -804,14 +800,13 @@ class _LessonsViewState extends State<LessonsView> {
                     ),
                   ],
 
-                  // Activity and Discussion Prompts Badges
-                  if (linkedActivity != null || lesson.discussionPrompt.isNotEmpty) ...[
+                  // Connected Activity Badge
+                  if (linkedActivity != null) ...[
                     if (lesson.resources.isNotEmpty) const SizedBox(height: 12),
                     Row(
                       children: [
                         // Linked Activity Badge
-                        if (linkedActivity != null)
-                          Expanded(
+                        Expanded(
                             child: Card(
                               elevation: 0,
                               color: const Color(0xFFEFF6FF),

@@ -12,7 +12,6 @@ import 'views/workspace_view.dart';
 import 'views/lessons_view.dart';
 import 'views/attendance_view.dart';
 import 'views/activities_view.dart';
-import 'views/discussions_view.dart';
 import 'views/submission_checking_view.dart';
 import 'views/gradebook_view.dart';
 import 'views/template_view.dart';
@@ -214,10 +213,6 @@ class _MainAppShellState extends State<MainAppShell> {
         'title': 'Classwork & Quizzes',
         'breadcrumb': 'Class Tools / Classwork',
       },
-      'discussions': {
-        'title': 'Discussions',
-        'breadcrumb': 'Class Tools / Discussions',
-      },
       'submission-checking': {
         'title': 'Check Student Work',
         'breadcrumb': 'Class Tools / Submissions',
@@ -378,7 +373,6 @@ class _MainAppShellState extends State<MainAppShell> {
                         'lessons',
                         'attendance',
                         'activities',
-                        'discussions',
                         'submission-checking',
                         'gradebook',
                         'report',
@@ -522,8 +516,6 @@ class _MainAppShellState extends State<MainAppShell> {
         return AttendanceView(state: _stateController);
       case 'activities':
         return ActivitiesView(state: _stateController);
-      case 'discussions':
-        return DiscussionsView(state: _stateController);
       case 'submission-checking':
         return SubmissionCheckingView(state: _stateController);
       case 'gradebook':

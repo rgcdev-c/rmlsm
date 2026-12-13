@@ -25,7 +25,6 @@ class WorkspaceView extends StatefulWidget {
 
 class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  // Discussions and Reply Input variables removed
 
   Section get _activeSection {
     final sections = widget.state.activeCourseSections;
@@ -608,7 +607,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               tabs: const [
                 Tab(text: 'Overview'),
                 Tab(text: 'Lessons'),
-                Tab(text: 'Discussions'),
                 Tab(text: 'Activities'),
                 Tab(text: 'Attendance'),
                 Tab(text: 'Students'),
@@ -625,7 +623,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
               children: [
                 _buildOverviewTab(),
                 _buildLessonsTab(),
-                _buildDiscussionsTab(),
                 _buildActivitiesTab(),
                 _buildAttendanceTab(),
                 _buildStudentsTab(),
@@ -635,108 +632,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           ),
         ],
       ),
-    );
-  }
-
-  // ------------------------------------------------------- DISCUSSIONS TAB ---
-
-  /// Lessons carrying a discussion prompt form the course's discussion boards.
-  /// Boards linked to a graded activity are marked as such; the rest are open
-  /// forums that carry no score.
-  Widget _buildDiscussionsTab() {
-    final boards = widget.state.lessons
-        .where((l) => l.discussionPrompt.trim().isNotEmpty)
-        .toList();
-
-    if (boards.isEmpty) {
-      return _tabEmptyState(
-        icon: Icons.forum_outlined,
-        title: 'No discussion boards yet',
-        message: 'Add a discussion prompt to a lesson to open a board for this section.',
-        actionLabel: 'Go to Lessons',
-        onAction: () => widget.onNavigate('lessons'),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: boards.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final lesson = boards[index];
-        final replies =
-            widget.state.discussionReplies.where((r) => r.lessonId == lesson.id).toList();
-
-        Activity? linked;
-        if (lesson.relatedActivityId.isNotEmpty) {
-          for (final a in widget.state.activities) {
-            if (a.id == lesson.relatedActivityId) linked = a;
-          }
-        }
-        final graded = linked != null;
-
-        return Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: graded ? const Color(0xFFE0F2FE) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      graded ? 'GRADED · ${linked.categoryName.toUpperCase()}' : 'OPEN FORUM',
-                      style: GoogleFonts.inter(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: graded ? const Color(0xFF0369A1) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${replies.length} ${replies.length == 1 ? 'reply' : 'replies'}',
-                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                lesson.discussionPrompt,
-                style: GoogleFonts.outfit(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'From lesson: ${lesson.title}',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => widget.onNavigate('discussions'),
-                  icon: const Icon(Icons.open_in_new, size: 15),
-                  label: const Text('Open board'),
-                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF0D9488)),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -1638,7 +1533,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       resources: links,
                       isCompleted: existingLesson?.isCompleted ?? false,
                       learningObjectives: '',
-                      discussionPrompt: '',
                       relatedActivityId: selectedActivityId ?? '',
                       sectionId: widget.state.activeSectionId,
                       courseId: courseId,
@@ -1722,7 +1616,6 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       resources: lesson.resources,
                       isCompleted: val,
                       learningObjectives: lesson.learningObjectives,
-                      discussionPrompt: lesson.discussionPrompt,
                       relatedActivityId: lesson.relatedActivityId,
                       sectionId: lesson.sectionId,
                       courseId: lesson.courseId,
@@ -2015,7 +1908,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Organized modules and weekly lessons linked to assessments and discussions.',
+                    'Organized modules and weekly lessons linked to assessments.',
                     style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                   ),
                 ],

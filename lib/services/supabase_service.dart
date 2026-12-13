@@ -886,7 +886,6 @@ class SupabaseService {
         resources: List<String>.from(json['resources'] as List? ?? []),
         isCompleted: json['is_completed'] as bool? ?? false,
         learningObjectives: json['learning_objectives'] as String? ?? '',
-        discussionPrompt: json['discussion_prompt'] as String? ?? '',
         relatedActivityId: json['related_activity_id'] as String? ?? '',
         sectionId: json['section_id'] as String? ?? '',
         courseId: json['course_id'] as String? ?? '',
@@ -908,7 +907,6 @@ class SupabaseService {
         'resources': lesson.resources,
         'is_completed': lesson.isCompleted,
         'learning_objectives': lesson.learningObjectives,
-        'discussion_prompt': lesson.discussionPrompt,
         'related_activity_id': lesson.relatedActivityId.isEmpty ? null : lesson.relatedActivityId,
         'section_id': lesson.sectionId,
         'course_id': lesson.courseId,
@@ -987,44 +985,6 @@ class SupabaseService {
     }
   }
 
-  // --- DISCUSSION REPLIES METHODS ---
-
-  Future<List<DiscussionReply>> getDiscussionReplies() async {
-    if (!_initialized) return [];
-    try {
-      final res = await _client.from('discussion_replies').select();
-      return (res as List).map((json) => DiscussionReply.fromJson(json)).toList();
-    } catch (e) {
-      debugPrint('Error fetching discussion replies: $e');
-      return [];
-    }
-  }
-
-  Future<void> upsertDiscussionReply(DiscussionReply reply) async {
-    if (!_initialized) return;
-    try {
-      await _client.from('discussion_replies').upsert({
-        'id': reply.id,
-        'lesson_id': reply.lessonId,
-        'student_id': reply.studentId,
-        'student_name': reply.studentName,
-        'content': reply.content,
-        'created_at': reply.createdAt,
-      });
-    } catch (e) {
-      debugPrint('Error upserting discussion reply: $e');
-    }
-  }
-
-  Future<void> deleteDiscussionReply(String id) async {
-    if (!_initialized) return;
-    try {
-      await _client.from('discussion_replies').delete().eq('id', id);
-    } catch (e) {
-      debugPrint('Error deleting discussion reply: $e');
-    }
-  }
-
   // --- REALTIME LIVE SYNC (TEACHER / PROGRAM HEAD) ---
 
   RealtimeChannel? _liveChannel;
@@ -1045,7 +1005,6 @@ class SupabaseService {
       'attendance_records',
       'courses',
       'sections',
-      'discussion_replies',
       'audit_logs',
     ];
     for (final table in tables) {
