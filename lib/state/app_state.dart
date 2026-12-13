@@ -1523,6 +1523,7 @@ class AppStateController extends ChangeNotifier {
         duration: lesson.duration,
         resources: List<String>.from(lesson.resources),
         isCompleted: false,
+        isPublished: lesson.isPublished,
         learningObjectives: lesson.learningObjectives,
         relatedActivityId: lesson.relatedActivityId.isNotEmpty
             ? (activityIdMap[lesson.relatedActivityId] ?? lesson.relatedActivityId)
@@ -1788,7 +1789,8 @@ class AppStateController extends ChangeNotifier {
     return null;
   }
   List<AttendanceSession> get attendanceSessions => List.unmodifiable(_attendanceSessions.where((s) => s.sectionId == _activeSectionId));
-  List<Lesson> get lessons => List.unmodifiable(_lessons.where((l) => l.sectionId == _activeSectionId));
+  List<Lesson> get lessons => List.unmodifiable(_lessons.where(
+      (l) => l.sectionId == _activeSectionId && (_currentRole != 'student' || l.isPublished)));
   List<Lesson> get allLessons => List.unmodifiable(_lessons);
   List<Announcement> get announcements => List.unmodifiable(_announcements.where((a) => a.sectionId == _activeSectionId));
 
@@ -3191,6 +3193,7 @@ class AppStateController extends ChangeNotifier {
                   duration: lesson.duration,
                   resources: lesson.resources,
                   isCompleted: lesson.isCompleted,
+                  isPublished: lesson.isPublished,
                   learningObjectives: lesson.learningObjectives,
                   relatedActivityId: lesson.relatedActivityId,
                   sectionId: sec.id,

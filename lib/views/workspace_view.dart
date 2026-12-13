@@ -1379,6 +1379,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     List<String> attachedFiles = List.from(existingLesson?.resources ?? []);
     // Default related activity selection
     String? selectedActivityId = existingLesson?.relatedActivityId;
+    bool published = existingLesson?.isPublished ?? true;
     if (selectedActivityId != null && !widget.state.activities.any((a) => a.id == selectedActivityId)) {
       selectedActivityId = null;
     }
@@ -1539,6 +1540,19 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
+                      SwitchListTile(
+                        value: published,
+                        onChanged: (v) => setDialogState(() => published = v),
+                        title: Text('Visible to students',
+                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+                        subtitle: Text('Draft lessons are hidden from students',
+                            style: GoogleFonts.inter(
+                                fontSize: 11.5, color: const Color(0xFF64748B))),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: const Color(0xFF9E0B0F),
+                        dense: true,
+                      ),
                       if (!isEdit && multiSectionCount > 1) ...[
                         const SizedBox(height: 8),
                         CheckboxListTile(
@@ -1597,6 +1611,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       duration: durationController.text.trim(),
                       resources: links,
                       isCompleted: existingLesson?.isCompleted ?? false,
+                      isPublished: published,
                       learningObjectives: '',
                       relatedActivityId: selectedActivityId ?? '',
                       sectionId: widget.state.activeSectionId,
@@ -1680,6 +1695,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       duration: lesson.duration,
                       resources: lesson.resources,
                       isCompleted: val,
+                      isPublished: lesson.isPublished,
                       learningObjectives: lesson.learningObjectives,
                       relatedActivityId: lesson.relatedActivityId,
                       sectionId: lesson.sectionId,

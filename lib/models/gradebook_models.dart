@@ -133,6 +133,7 @@ class Lesson {
   final String duration;
   final List<String> resources;
   final bool isCompleted;
+  final bool isPublished;
   final String learningObjectives;
   final String relatedActivityId;
   final String sectionId;
@@ -145,6 +146,7 @@ class Lesson {
     required this.duration,
     required this.resources,
     this.isCompleted = false,
+    this.isPublished = true,
     this.learningObjectives = '',
     this.relatedActivityId = '',
     this.sectionId = '',
@@ -158,6 +160,7 @@ class Lesson {
         'duration': duration,
         'resources': resources,
         'isCompleted': isCompleted,
+        'isPublished': isPublished,
         'learningObjectives': learningObjectives,
         'relatedActivityId': relatedActivityId,
         'sectionId': sectionId,
@@ -171,6 +174,7 @@ class Lesson {
         duration: json['duration'] as String,
         resources: List<String>.from(json['resources'] as List? ?? []),
         isCompleted: json['isCompleted'] as bool? ?? false,
+        isPublished: (json['isPublished'] ?? json['is_published']) as bool? ?? true,
         learningObjectives: json['learningObjectives'] as String? ?? '',
         relatedActivityId: json['relatedActivityId'] as String? ?? '',
         sectionId: json['sectionId'] as String? ?? '',

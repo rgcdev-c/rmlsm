@@ -31,3 +31,4 @@ Part of [[Home]].
 - `schedule_picker_test.dart` — Saved "LEC/LAB: MW 9:00 AM - 10:30 AM" schedules reopen with their own days and times
 - `curriculum_view_test.dart` — Program Head master subject cards render at desktop/mobile widths
 - `workspace_view_test.dart` — Teacher Class Page header card, tabs, and announcement form render at desktop/mobile widths
+- `lessons_view_test.dart` — Lessons stat cards, status filters, and module groups render at desktop/mobile widths

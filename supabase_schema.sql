@@ -288,6 +288,7 @@ CREATE TABLE IF NOT EXISTS lessons (
     duration TEXT NOT NULL,
     resources TEXT[] DEFAULT '{}'::TEXT[],
     is_completed BOOLEAN DEFAULT FALSE,
+    is_published BOOLEAN DEFAULT TRUE,
     learning_objectives TEXT DEFAULT '',
     discussion_prompt TEXT DEFAULT '',
     related_activity_id TEXT REFERENCES activities(id) ON DELETE SET NULL,

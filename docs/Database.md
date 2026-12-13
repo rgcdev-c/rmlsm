@@ -25,6 +25,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `015_push_subscriptions.sql` — `push_subscriptions` (Web Push endpoints) with per-user RLS
   - `016_activity_reminders.sql` — `activities.reminder_sent_at` + an hourly `pg_cron` job calling the `send-push` Edge Function (service-role key read from Vault)
   - `017_reset_activity_reminder.sql` — moving an activity's `date` clears `reminder_sent_at` so the new deadline reminds again
+  - `018_add_lesson_is_published.sql` — `lessons.is_published` for draft lessons hidden from students
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 
