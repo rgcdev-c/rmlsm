@@ -79,6 +79,9 @@ class _StudentViewState extends State<StudentView> {
     );
   }
 
+  /// Phone widths get tighter page and card insets.
+  bool get _isNarrow => MediaQuery.sizeOf(context).width < 640;
+
   @override
   Widget build(BuildContext context) {
     final String activeStudentId = widget.state.activeStudentId;
@@ -113,10 +116,10 @@ class _StudentViewState extends State<StudentView> {
 
     // The teacher controls whether computed standing is released to students.
     final bool gradesVisible = widget.state.activeCourseGradesVisible;
-    final bool isMobile = MediaQuery.sizeOf(context).width < 640;
+    final bool isMobile = _isNarrow;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(isMobile ? 14.0 : 24.0),
+      padding: EdgeInsets.all(isMobile ? 16.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -191,18 +194,10 @@ class _StudentViewState extends State<StudentView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome back, ${widget.state.activeStudent?.name ?? 'Student'}! Check your current subject standing and tasks below.',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: const Color(0xFF475569),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
                     'Student Workspace Hub',
                     style: GoogleFonts.outfit(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                      fontSize: isMobile ? 22 : 28,
+                      fontWeight: FontWeight.w600,
                       color: const Color(0xFF0F172A),
                     ),
                   ),
@@ -315,11 +310,7 @@ class _StudentViewState extends State<StudentView> {
             width: double.infinity,
             padding: EdgeInsets.all(isMobile ? 16 : 24),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0D9488), Color(0xFF0F766E)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: const Color(0xFF0F766E),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Builder(builder: (_) {
@@ -382,10 +373,10 @@ class _StudentViewState extends State<StudentView> {
                 crossAxisAlignment: isMobile ? CrossAxisAlignment.start : CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'MY SEMESTER STANDING',
+                    'Semester standing',
                     style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: const Color(0xFFCCFBF1),
                     ),
                   ),
@@ -426,7 +417,7 @@ class _StudentViewState extends State<StudentView> {
                     Text(
                       'Midterm: ${midtermPercent.toStringAsFixed(1)}% | Final: ${finalPercent.toStringAsFixed(1)}%',
                       style: GoogleFonts.inter(
-                        fontSize: 9.5,
+                        fontSize: 11,
                         color: const Color(0xFFCCFBF1),
                       ),
                     ),
@@ -517,7 +508,10 @@ class _StudentViewState extends State<StudentView> {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: _isNarrow ? 16 : 24,
+              vertical: 16,
+            ),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
@@ -532,7 +526,7 @@ class _StudentViewState extends State<StudentView> {
           ),
           if (anns.isEmpty && lessons.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: EdgeInsets.all(_isNarrow ? 16.0 : 24.0),
               child: Text(
                 'No announcements or lessons posted yet.',
                 style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
@@ -645,7 +639,7 @@ class _StudentViewState extends State<StudentView> {
 
   Widget _buildAnnouncementRow(String author, String time, String content) {
     return Padding(
-      padding: const EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(_isNarrow ? 16.0 : 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -832,7 +826,7 @@ class _StudentViewState extends State<StudentView> {
         .toList();
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(_isNarrow ? 16 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -2447,7 +2441,7 @@ class _StudentViewState extends State<StudentView> {
 
     return Container(
       margin: EdgeInsets.only(top: isFirstEnroll ? 0 : 24),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(_isNarrow ? 16 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
