@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/gradebook_models.dart';
+import '../models/syllabus_model.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -1103,5 +1104,53 @@ class SupabaseService {
           'body': body,
         })
         .then((_) {}, onError: (Object e) => debugPrint('Push send failed: $e'));
+  }
+
+  Future<List<SyllabusVersion>> getSyllabusVersions(String subjectCode) async {
+    if (!_initialized || subjectCode.trim().isEmpty) return [];
+    try {
+      final res = await _client
+          .from('course_syllabi')
+          .select()
+          .eq('subject_code', subjectCode.trim().toUpperCase())
+          .order('version_number', ascending: false) as List;
+      return res
+          .map((row) => SyllabusVersion.fromJson(Map<String, dynamic>.from(row as Map)))
+          .toList();
+    } catch (e) {
+      debugPrint('Error fetching syllabus versions: $e');
+      return [];
+    }
+  }
+
+  Future<SyllabusVersion?> insertSyllabusVersion({
+    required String subjectCode,
+    String? courseId,
+    required int versionNumber,
+    required CourseSyllabus data,
+    required String changeNote,
+    required String updatedBy,
+    required String updatedByRole,
+  }) async {
+    if (!_initialized) return null;
+    try {
+      final res = await _client
+          .from('course_syllabi')
+          .insert({
+            'subject_code': subjectCode.trim().toUpperCase(),
+            'course_id': (courseId == null || courseId.isEmpty) ? null : courseId,
+            'version_number': versionNumber,
+            'data': data.toJson(),
+            'change_note': changeNote.trim(),
+            'updated_by': updatedBy.trim(),
+            'updated_by_role': updatedByRole,
+          })
+          .select()
+          .single();
+      return SyllabusVersion.fromJson(Map<String, dynamic>.from(res));
+    } catch (e) {
+      debugPrint('Error inserting syllabus version: $e');
+      rethrow;
+    }
   }
 }

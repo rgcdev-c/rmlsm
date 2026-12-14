@@ -9,7 +9,7 @@ Part of [[Home]].
 ## Layers
 - **Entry:** `lib/main.dart`
 - **State:** `lib/state/app_state.dart` — central app state connecting [[Views]] and [[Services]]
-- **Models:** `lib/models/gradebook_models.dart` — submission payloads ride in `grade_records.answers` under pseudo-ids (`__attachment__`, `__turned_in__`, `__comment__`)
+- **Models:** `lib/models/gradebook_models.dart` (submission payloads ride in `grade_records.answers` under pseudo-ids `__attachment__`, `__turned_in__`, `__comment__`), `lib/models/syllabus_model.dart` (versioned GRC CCS Course Syllabus model)
 - **Services:** `lib/services/` — see [[Services]]
 - **Push:** `web/sw.js` + `web/manifest.json` make the app installable; a new activity/lesson/announcement POSTs to the `send-push` Edge Function, which holds the VAPID private key and pushes to `push_subscriptions`. The same function reminds a section 24 h before a published activity's deadline — `pg_cron` calls it hourly with the service-role key from Vault
 - **UI:** `lib/views/` and `lib/widgets/` — see [[Views]]
@@ -32,3 +32,4 @@ Part of [[Home]].
 - `curriculum_view_test.dart` — Program Head master subject cards render at desktop/mobile widths
 - `workspace_view_test.dart` — Teacher Class Page header card, tabs, and announcement form render at desktop/mobile widths
 - `lessons_view_test.dart` — Lessons stat cards, status filters, and module groups render at desktop/mobile widths
+- `syllabus_view_test.dart` — CourseSyllabus JSON round-trip and SyllabusView version history tracking

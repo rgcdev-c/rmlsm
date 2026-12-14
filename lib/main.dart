@@ -23,6 +23,7 @@ import 'views/audit_log_view.dart';
 import 'views/login_view.dart';
 import 'views/faculty_monitor_view.dart';
 import 'views/curriculum_view.dart';
+import 'views/syllabus_view.dart';
 import 'views/admin_accounts_view.dart';
 import 'services/supabase_service.dart';
 import 'services/push_service.dart';
@@ -263,6 +264,10 @@ class _MainAppShellState extends State<MainAppShell> {
         'title': 'Master Curriculum & Deployment',
         'breadcrumb': 'Department / Subjects',
       },
+      'syllabus': {
+        'title': 'Course Syllabus',
+        'breadcrumb': 'Class Tools / Syllabus',
+      },
       'admin-accounts': {
         'title': 'Accounts & School Year',
         'breadcrumb': 'Admin / Accounts & School Year',
@@ -389,6 +394,7 @@ class _MainAppShellState extends State<MainAppShell> {
                       // Only show the subject switcher on screens scoped to a single course.
                       onCourseChanged: const {
                         'workspace',
+                        'syllabus',
                         'lessons',
                         'attendance',
                         'activities',
@@ -565,6 +571,11 @@ class _MainAppShellState extends State<MainAppShell> {
           state: _stateController,
           onNavigate: _stateController.navigateTo,
           searchQuery: _headerSearch,
+        );
+      case 'syllabus':
+        return SyllabusView(
+          state: _stateController,
+          onNavigate: _stateController.navigateTo,
         );
       case 'admin-accounts':
         return AdminAccountsView(state: _stateController);

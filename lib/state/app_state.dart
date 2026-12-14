@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/gradebook_models.dart';
+import '../models/syllabus_model.dart';
 import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/load_assignment_parser.dart';
@@ -3505,5 +3506,97 @@ class AppStateController extends ChangeNotifier {
       );
       notifyListeners();
     }
+  }
+
+  // --------------------------------------------------- VERSIONED SYLLABUS ---
+
+  final Map<String, List<SyllabusVersion>> _syllabusVersionsByCode = {};
+
+  List<SyllabusVersion> syllabusVersionsFor(String subjectCode) {
+    final key = subjectCode.trim().toUpperCase();
+    return List.unmodifiable(_syllabusVersionsByCode[key] ?? const []);
+  }
+
+  SyllabusVersion? latestSyllabusFor(String subjectCode) {
+    final list = syllabusVersionsFor(subjectCode);
+    return list.isEmpty ? null : list.first;
+  }
+
+  Future<List<SyllabusVersion>> loadSyllabusVersions(String subjectCode) async {
+    final key = subjectCode.trim().toUpperCase();
+    if (key.isEmpty) return const [];
+    final db = SupabaseService.instance;
+    if (db.isConfigured) {
+      final fetched = await db.getSyllabusVersions(key);
+      _syllabusVersionsByCode[key] = fetched;
+      notifyListeners();
+    }
+    return syllabusVersionsFor(key);
+  }
+
+  Future<SyllabusVersion> saveSyllabusVersion({
+    required String subjectCode,
+    String? courseId,
+    required CourseSyllabus data,
+    required String changeNote,
+  }) async {
+    final key = subjectCode.trim().toUpperCase();
+    final existing = List<SyllabusVersion>.from(_syllabusVersionsByCode[key] ?? const []);
+    final nextVersion = existing.isEmpty
+        ? 1
+        : existing.map((v) => v.versionNumber).reduce((a, b) => a > b ? a : b) + 1;
+    final actor = _currentTeacher.name.trim().isNotEmpty ? _currentTeacher.name.trim() : 'Faculty';
+    final role = _activePersona == 'super_admin'
+        ? 'super_admin'
+        : (isProgramHead ? 'program_head' : 'teacher');
+
+    SyllabusVersion saved;
+    final db = SupabaseService.instance;
+    if (db.isConfigured) {
+      final inserted = await db.insertSyllabusVersion(
+        subjectCode: key,
+        courseId: courseId,
+        versionNumber: nextVersion,
+        data: data,
+        changeNote: changeNote,
+        updatedBy: actor,
+        updatedByRole: role,
+      );
+      saved = inserted ??
+          SyllabusVersion(
+            id: 'local-$key-v$nextVersion',
+            subjectCode: key,
+            courseId: courseId ?? '',
+            versionNumber: nextVersion,
+            data: data,
+            changeNote: changeNote.trim(),
+            updatedBy: actor,
+            updatedByRole: role,
+            createdAt: DateTime.now(),
+          );
+    } else {
+      saved = SyllabusVersion(
+        id: 'local-$key-v$nextVersion',
+        subjectCode: key,
+        courseId: courseId ?? '',
+        versionNumber: nextVersion,
+        data: data,
+        changeNote: changeNote.trim(),
+        updatedBy: actor,
+        updatedByRole: role,
+        createdAt: DateTime.now(),
+      );
+    }
+
+    _syllabusVersionsByCode[key] = [saved, ...existing];
+    addAuditItem(
+      'SYLLABUS UPDATED',
+      'Saved $key syllabus ${saved.versionLabel}${changeNote.trim().isEmpty ? '' : ': ${changeNote.trim()}'}.',
+      actor,
+      newValue: saved.versionLabel,
+      sourceLabel: 'Course Syllabus',
+    );
+    notifyListeners();
+    return saved;
   }
 }

@@ -559,10 +559,10 @@ class _CurriculumViewState extends State<CurriculumView> {
           : OutlinedButton.icon(
               onPressed: () {
                 widget.state.setActiveCourse(existing.id);
-                widget.onNavigate('activities');
+                widget.onNavigate('syllabus');
               },
               icon: const Icon(Icons.edit_outlined, size: 15),
-              label: const Text('Edit Syllabus & Quizzes'),
+              label: const Text('Edit Syllabus'),
             ),
       deployButton: ElevatedButton.icon(
         onPressed: () async {
@@ -595,10 +595,10 @@ class _CurriculumViewState extends State<CurriculumView> {
       editButton: OutlinedButton.icon(
         onPressed: () {
           widget.state.setActiveCourse(course.id);
-          widget.onNavigate('activities');
+          widget.onNavigate('syllabus');
         },
         icon: const Icon(Icons.edit_outlined, size: 15),
-        label: const Text('Edit Syllabus & Quizzes'),
+        label: const Text('Edit Syllabus'),
       ),
       deployButton: ElevatedButton.icon(
         onPressed: () => showDeployToTeachersDialog(context, widget.state, course),

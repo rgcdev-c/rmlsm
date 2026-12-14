@@ -7,7 +7,7 @@ Part of [[Home]]. Driven by `app_state.dart` ([[Architecture]]) and [[Services]]
 - Shared widgets: `lib/widgets/header.dart`, `lib/widgets/sidebar.dart`, `lib/widgets/schedule_picker.dart`
 
 ## Teaching & Grading
-- `courses_view.dart`, `lessons_view.dart`
+- `courses_view.dart`, `lessons_view.dart`, `syllabus_view.dart` — versioned GRC CCS Course Syllabus editor, version history, and A4 print
 - `activities_view.dart`, `submission_checking_view.dart`, `attendance_view.dart`
 - `gradebook_view.dart`, `template_view.dart`, `printable_report_view.dart`
 
