@@ -33,16 +33,32 @@ bool downloadTextFile(String fileName, String content, String mimeType) {
   }
 }
 
+/// Prints [bodyHtml] via a hidden same-page iframe so the browser never opens a new tab.
 bool printHtmlDocument(String title, String bodyHtml) {
   try {
-    final win = web.window.open('', '_blank');
-    // Popup blocked — caller falls back to downloading the document instead.
-    // ignore: unnecessary_null_comparison
-    if (win == null) return false;
+    const frameId = 'ccs-lms-print-frame';
+    web.document.getElementById(frameId)?.remove();
 
-    win.document.open();
-    win.document.write(_wrapPrintable(title, bodyHtml).toJS);
-    win.document.close();
+    final iframe = web.document.createElement('iframe') as web.HTMLIFrameElement
+      ..id = frameId
+      ..style.position = 'fixed'
+      ..style.right = '0'
+      ..style.bottom = '0'
+      ..style.width = '0'
+      ..style.height = '0'
+      ..style.border = '0'
+      ..style.visibility = 'hidden';
+
+    web.document.body?.appendChild(iframe);
+    final doc = iframe.contentDocument;
+    if (doc == null) {
+      iframe.remove();
+      return false;
+    }
+
+    doc.open();
+    doc.write(_wrapPrintable(title, bodyHtml).toJS);
+    doc.close();
     return true;
   } catch (_) {
     return false;
