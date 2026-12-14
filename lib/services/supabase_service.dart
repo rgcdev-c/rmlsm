@@ -878,19 +878,28 @@ class SupabaseService {
     if (!_initialized) return [];
     try {
       final res = await _client.from('lessons').select();
-      return (res as List).map((json) => Lesson(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        description: json['description'] as String,
-        duration: json['duration'] as String,
-        resources: List<String>.from(json['resources'] as List? ?? []),
-        isCompleted: json['is_completed'] as bool? ?? false,
-        isPublished: json['is_published'] as bool? ?? true,
-        learningObjectives: json['learning_objectives'] as String? ?? '',
-        relatedActivityId: json['related_activity_id'] as String? ?? '',
-        sectionId: json['section_id'] as String? ?? '',
-        courseId: json['course_id'] as String? ?? '',
-      )).toList();
+      return (res as List).map((json) {
+        final rawPeriod = (json['period'] ?? 'prelim').toString();
+        final period = GradingPeriod.values.firstWhere(
+          (p) => p.name == rawPeriod,
+          orElse: () => GradingPeriod.prelim,
+        );
+        return Lesson(
+          id: json['id'] as String,
+          title: json['title'] as String,
+          description: json['description'] as String,
+          duration: json['duration'] as String,
+          resources: List<String>.from(json['resources'] as List? ?? []),
+          isCompleted: json['is_completed'] as bool? ?? false,
+          isPublished: json['is_published'] as bool? ?? true,
+          period: period,
+          sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+          learningObjectives: json['learning_objectives'] as String? ?? '',
+          relatedActivityId: json['related_activity_id'] as String? ?? '',
+          sectionId: json['section_id'] as String? ?? '',
+          courseId: json['course_id'] as String? ?? '',
+        );
+      }).toList();
     } catch (e) {
       debugPrint('Error fetching lessons: $e');
       return [];
@@ -907,6 +916,8 @@ class SupabaseService {
       'resources': lesson.resources,
       'is_completed': lesson.isCompleted,
       'is_published': lesson.isPublished,
+      'period': lesson.period.name,
+      'sort_order': lesson.sortOrder,
       'learning_objectives': lesson.learningObjectives,
       'related_activity_id': lesson.relatedActivityId.isEmpty ? null : lesson.relatedActivityId,
       'section_id': lesson.sectionId,
@@ -916,9 +927,13 @@ class SupabaseService {
       await _client.from('lessons').upsert(payload);
       return true;
     } catch (e) {
-      if (e.toString().contains('is_published')) {
+      final msg = e.toString();
+      if (msg.contains('is_published') || msg.contains('period') || msg.contains('sort_order')) {
         try {
-          payload.remove('is_published');
+          payload
+            ..remove('is_published')
+            ..remove('period')
+            ..remove('sort_order');
           await _client.from('lessons').upsert(payload);
           return true;
         } catch (retryErr) {

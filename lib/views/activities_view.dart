@@ -2136,9 +2136,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                   );
                                   if (existingIds.contains(actId)) {
-                                    widget.state.updateActivity(newAct);
+                                    await widget.state.updateActivity(newAct);
                                   } else {
-                                    widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                    await widget.state.addActivity(newAct, targetSectionId: targetSecId);
                                   }
                                   postedIds.add(actId);
                                 }
@@ -2148,25 +2148,26 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 await widget.state.deleteActivity(staleId);
                               }
 
-                              // Link chosen lesson to this activity so students see which lecture it aligns to.
+                              // Link chosen lesson (and its matching copies in other assigned sections)
+                              // after the activity rows exist in Supabase so the FK constraint holds.
                               if (_linkedLessonId != null) {
                                 final lIdx = widget.state.lessons
                                     .indexWhere((l) => l.id == _linkedLessonId);
                                 if (lIdx != -1) {
-                                  final lesson = widget.state.lessons[lIdx];
-                                  final linkedActId = '${baseId}_${lesson.sectionId.isNotEmpty ? lesson.sectionId : widget.state.activeSectionId}';
-                                  await widget.state.updateLesson(Lesson(
-                                    id: lesson.id,
-                                    title: lesson.title,
-                                    description: lesson.description,
-                                    duration: lesson.duration,
-                                    resources: lesson.resources,
-                                    isCompleted: lesson.isCompleted,
-                                    learningObjectives: lesson.learningObjectives,
-                                    relatedActivityId: linkedActId,
-                                    sectionId: lesson.sectionId,
-                                    courseId: lesson.courseId,
-                                  ));
+                                  final chosen = widget.state.lessons[lIdx];
+                                  final matchingLessons = widget.state.allLessons.where((l) {
+                                    final actIdForSec = '${baseId}_${l.sectionId}';
+                                    if (!postedIds.contains(actIdForSec)) return false;
+                                    return l.id == chosen.id ||
+                                        (l.title == chosen.title && l.duration == chosen.duration);
+                                  }).toList();
+                                  for (final lesson in matchingLessons) {
+                                    await widget.state.updateLesson(
+                                      lesson.copyWith(
+                                        relatedActivityId: '${baseId}_${lesson.sectionId}',
+                                      ),
+                                    );
+                                  }
                                 }
                               }
 

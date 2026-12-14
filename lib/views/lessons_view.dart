@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
 import '../services/supabase_service.dart';
+import '../utils/date_format.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -36,6 +37,7 @@ class _LessonsViewState extends State<LessonsView> {
     final titleController = TextEditingController(text: lesson?.title ?? '');
     final descController = TextEditingController(text: lesson?.description ?? '');
     final durationController = TextEditingController(text: lesson?.duration ?? 'Week 1');
+    GradingPeriod selectedPeriod = lesson?.period ?? GradingPeriod.prelim;
     List<String> attachedFiles = List.from(lesson?.resources ?? []);
     String selectedActivityId = lesson?.relatedActivityId ?? '';
     bool published = lesson?.isPublished ?? true;
@@ -92,15 +94,55 @@ class _LessonsViewState extends State<LessonsView> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
-                        controller: durationController,
-                        style: GoogleFonts.inter(fontSize: 14),
-                        decoration: InputDecoration(
-                          labelText: 'Duration / Week',
-                          hintText: 'e.g. Week 1 or Module 1',
-                          labelStyle: GoogleFonts.inter(fontSize: 13),
-                          border: const OutlineInputBorder(),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: durationController,
+                              style: GoogleFonts.inter(fontSize: 14),
+                              decoration: InputDecoration(
+                                labelText: 'Duration / Week',
+                                hintText: 'e.g. Week 1 or Module 1',
+                                labelStyle: GoogleFonts.inter(fontSize: 13),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: DropdownButtonFormField<GradingPeriod>(
+                              value: selectedPeriod,
+                              style: GoogleFonts.inter(
+                                  fontSize: 14, color: const Color(0xFF0F172A)),
+                              decoration: InputDecoration(
+                                labelText: 'Grading Period',
+                                labelStyle: GoogleFonts.inter(fontSize: 13),
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: GradingPeriod.prelim,
+                                  child: Text('Prelim'),
+                                ),
+                                DropdownMenuItem(
+                                  value: GradingPeriod.midterm,
+                                  child: Text('Midterm'),
+                                ),
+                                DropdownMenuItem(
+                                  value: GradingPeriod.finalPeriod,
+                                  child: Text('Finals'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setDialogState(() => selectedPeriod = val);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -268,6 +310,11 @@ class _LessonsViewState extends State<LessonsView> {
 
                     final resourceList = attachedFiles;
 
+                    final existingOrders = widget.state.lessons.map((l) => l.sortOrder);
+                    final nextOrder = existingOrders.isEmpty
+                        ? 0
+                        : existingOrders.reduce((a, b) => a > b ? a : b) + 1;
+
                     final newLesson = Lesson(
                       id: lesson?.id ?? 'les-${DateTime.now().millisecondsSinceEpoch}',
                       title: titleController.text.trim(),
@@ -276,7 +323,9 @@ class _LessonsViewState extends State<LessonsView> {
                       resources: resourceList,
                       isCompleted: lesson?.isCompleted ?? false,
                       isPublished: published,
-                      learningObjectives: '',
+                      period: selectedPeriod,
+                      sortOrder: lesson?.sortOrder ?? nextOrder,
+                      learningObjectives: lesson?.learningObjectives ?? '',
                       relatedActivityId: selectedActivityId,
                       sectionId: widget.state.activeSectionId,
                       courseId: _getCourseId(),
@@ -289,6 +338,14 @@ class _LessonsViewState extends State<LessonsView> {
                             allSections: postToAllSections,
                             sectionIds: selectedSectionIds,
                           );
+                    if (ok && selectedActivityId.isNotEmpty) {
+                      final linked = widget.state.activities
+                          .where((a) => a.id == selectedActivityId)
+                          .toList();
+                      if (linked.isNotEmpty && linked.first.period != selectedPeriod) {
+                        widget.state.remapActivity(selectedActivityId, period: selectedPeriod);
+                      }
+                    }
                     if (!context.mounted) return;
                     if (!ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -408,15 +465,40 @@ class _LessonsViewState extends State<LessonsView> {
           l.resources.any((r) => r.toLowerCase().contains(q));
     }).toList();
 
-    // Group lessons by duration field (e.g. Week 1, Week 2)
+    // Group lessons by duration field (e.g. Week 1, Week 2) and bucket by grading period.
     final Map<String, List<Lesson>> groupedLessons = {};
     for (var l in filtered) {
       final key = l.duration.isNotEmpty ? l.duration : 'General Modules';
       groupedLessons.putIfAbsent(key, () => []).add(l);
     }
-    final sortedKeys = groupedLessons.keys.toList()..sort();
+
+    int compareGroups(String a, String b) {
+      final la = groupedLessons[a]!;
+      final lb = groupedLessons[b]!;
+      final oa = la.map((l) => l.sortOrder).reduce((x, y) => x < y ? x : y);
+      final ob = lb.map((l) => l.sortOrder).reduce((x, y) => x < y ? x : y);
+      if (oa != ob) return oa.compareTo(ob);
+      final na = int.tryParse(RegExp(r'\d+').firstMatch(a)?.group(0) ?? '');
+      final nb = int.tryParse(RegExp(r'\d+').firstMatch(b)?.group(0) ?? '');
+      if (na != null && nb != null && na != nb) return na.compareTo(nb);
+      return a.compareTo(b);
+    }
+
+    final Map<GradingPeriod, List<String>> keysByPeriod = {
+      for (final p in GradingPeriod.values) p: <String>[],
+    };
+    for (final entry in groupedLessons.entries) {
+      keysByPeriod[entry.value.first.period]!.add(entry.key);
+    }
+    for (final list in keysByPeriod.values) {
+      list.sort(compareGroups);
+    }
+    final sortedKeys = [
+      for (final p in GradingPeriod.values) ...keysByPeriod[p]!,
+    ];
     final allExpanded = sortedKeys.isNotEmpty &&
         sortedKeys.every((k) => _expandedGroups[k] ?? k == sortedKeys.first);
+    final canDragWeeks = isTeacher && _filter == 'All' && q.isEmpty;
 
     final isMobile = MediaQuery.sizeOf(context).width < 640;
     final subtitle = [
@@ -609,122 +691,337 @@ class _LessonsViewState extends State<LessonsView> {
                 style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
               ),
             )
+          else if (canDragWeeks)
+            _buildReorderablePeriodWeeks(
+              keysByPeriod: keysByPeriod,
+              groupedLessons: groupedLessons,
+              firstGroupKey: sortedKeys.isNotEmpty ? sortedKeys.first : '',
+              isTeacher: isTeacher,
+            )
           else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: sortedKeys.length,
-              itemBuilder: (context, index) {
-                final groupName = sortedKeys[index];
-                final lessonsInGroup = groupedLessons[groupName]!;
-                final isExpanded = _expandedGroups[groupName] ?? index == 0;
-                final groupDrafts = lessonsInGroup.where((l) => !l.isPublished).length;
-                final statusLabel = groupDrafts == 0
-                    ? 'Published'
-                    : groupDrafts == lessonsInGroup.length
-                        ? 'Draft'
-                        : 'Mixed';
-                final statusBg = statusLabel == 'Published'
-                    ? const Color(0xFFECFDF5)
-                    : const Color(0xFFFFFBEB);
-                final statusFg = statusLabel == 'Published'
-                    ? const Color(0xFF065F46)
-                    : const Color(0xFF92400E);
-                final resourceCount =
-                    lessonsInGroup.fold(0, (sum, l) => sum + l.resources.length);
-                final itemsLabel = resourceCount > 0 ? resourceCount : lessonsInGroup.length;
-                final statusText = groupDrafts == 0
-                    ? 'Visible to students'
-                    : groupDrafts == lessonsInGroup.length
-                        ? 'Not visible to students'
-                        : '$groupDrafts drafts';
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            _expandedGroups[groupName] = !isExpanded;
-                          });
-                        },
-                        borderRadius: isExpanded
-                            ? const BorderRadius.only(
-                                topLeft: Radius.circular(11),
-                                topRight: Radius.circular(11),
-                              )
-                            : BorderRadius.circular(11),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                          child: Row(
-                            children: [
-                              Icon(
-                                isExpanded ? Icons.expand_less : Icons.expand_more,
-                                size: 20,
-                                color: const Color(0xFF64748B),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      groupName,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '$itemsLabel items • $statusText',
-                                      style: GoogleFonts.inter(
-                                          fontSize: 12.5, color: const Color(0xFF64748B)),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _statChip(statusLabel, statusBg, statusFg),
-                            ],
-                          ),
-                        ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final period in GradingPeriod.values)
+                  if (keysByPeriod[period]!.isNotEmpty) ...[
+                    _buildPeriodHeader(
+                      period,
+                      keysByPeriod[period]!.length,
+                      showDropHint: false,
+                    ),
+                    for (final groupName in keysByPeriod[period]!)
+                      _buildWeekGroupCard(
+                        key: ValueKey('week_$groupName'),
+                        groupName: groupName,
+                        lessonsInGroup: groupedLessons[groupName]!,
+                        defaultExpanded:
+                            sortedKeys.isNotEmpty && groupName == sortedKeys.first,
+                        isTeacher: isTeacher,
+                        dragIndex: null,
                       ),
-                      if (isExpanded) ...[
-                        const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < lessonsInGroup.length; i++) ...[
-                                if (i > 0)
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 16),
-                                    child: Divider(height: 1, color: Color(0xFFF1F5F9)),
-                                  ),
-                                _buildLessonCard(lessonsInGroup[i], isTeacher),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
+                  ],
+              ],
             ),
         ],
       ),
     );
   }
 
+
+  static String _periodTitle(GradingPeriod period) => switch (period) {
+        GradingPeriod.prelim => 'PRELIM',
+        GradingPeriod.midterm => 'MIDTERM',
+        GradingPeriod.finalPeriod => 'FINALS',
+      };
+
+  Activity? _linkedActivityFor(Lesson lesson, bool isTeacher) {
+    if (lesson.relatedActivityId.isEmpty) return null;
+    for (final act in widget.state.activities) {
+      if (act.id == lesson.relatedActivityId && !act.id.startsWith('att_')) {
+        if (!isTeacher && !act.isPublished) return null;
+        return act;
+      }
+    }
+    return null;
+  }
+
+  Widget _buildPeriodHeader(
+    GradingPeriod period,
+    int weekCount, {
+    Key? key,
+    required bool showDropHint,
+  }) {
+    final label = _periodTitle(period);
+    return Container(
+      key: key,
+      margin: const EdgeInsets.only(top: 6, bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '$label PERIOD',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: const Color(0xFF9E0B0F),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              weekCount == 0 && showDropHint
+                  ? 'No weeks yet — drag a week up or down into $label'
+                  : '$weekCount ${weekCount == 1 ? 'week' : 'weeks'}',
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: const Color(0xFF64748B),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReorderablePeriodWeeks({
+    required Map<GradingPeriod, List<String>> keysByPeriod,
+    required Map<String, List<Lesson>> groupedLessons,
+    required String firstGroupKey,
+    required bool isTeacher,
+  }) {
+    final entries = <({GradingPeriod? headerPeriod, String? groupName})>[
+      for (final p in GradingPeriod.values) ...[
+        (headerPeriod: p, groupName: null),
+        for (final g in keysByPeriod[p]!) (headerPeriod: null, groupName: g),
+      ],
+    ];
+
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: entries.length,
+      onReorder: (oldIndex, newIndex) async {
+        final moved = entries[oldIndex];
+        if (moved.groupName == null) return;
+        if (newIndex > oldIndex) newIndex -= 1;
+        // Keep index 0 (PRELIM header) anchored so every week belongs to a period.
+        if (newIndex < 1) newIndex = 1;
+
+        final oldPeriod = groupedLessons[moved.groupName!]!.first.period;
+        final updated = List.of(entries)..removeAt(oldIndex);
+        updated.insert(newIndex, moved);
+
+        var currentPeriod = GradingPeriod.prelim;
+        var order = 0;
+        GradingPeriod? newMovedPeriod;
+        final orderedWeeks = <({String groupName, GradingPeriod period, int sortOrder})>[];
+        for (final item in updated) {
+          if (item.headerPeriod != null) {
+            currentPeriod = item.headerPeriod!;
+          } else {
+            if (item.groupName == moved.groupName) newMovedPeriod = currentPeriod;
+            orderedWeeks.add((
+              groupName: item.groupName!,
+              period: currentPeriod,
+              sortOrder: order++,
+            ));
+          }
+        }
+
+        await widget.state.reorderLessonWeeks(orderedWeeks);
+        if (newMovedPeriod != null && newMovedPeriod != oldPeriod) {
+          _toast('Moved "${moved.groupName}" to ${_periodTitle(newMovedPeriod)}.');
+        }
+      },
+      itemBuilder: (context, index) {
+        final item = entries[index];
+        if (item.headerPeriod != null) {
+          final p = item.headerPeriod!;
+          return _buildPeriodHeader(
+            p,
+            keysByPeriod[p]!.length,
+            key: ValueKey('period_hdr_${p.name}'),
+            showDropHint: true,
+          );
+        }
+        final groupName = item.groupName!;
+        return _buildWeekGroupCard(
+          key: ValueKey('week_$groupName'),
+          groupName: groupName,
+          lessonsInGroup: groupedLessons[groupName]!,
+          defaultExpanded: groupName == firstGroupKey,
+          isTeacher: isTeacher,
+          dragIndex: index,
+        );
+      },
+    );
+  }
+
+  Widget _buildWeekGroupCard({
+    required Key key,
+    required String groupName,
+    required List<Lesson> lessonsInGroup,
+    required bool defaultExpanded,
+    required bool isTeacher,
+    required int? dragIndex,
+  }) {
+    final isExpanded = _expandedGroups[groupName] ?? defaultExpanded;
+    final groupDrafts = lessonsInGroup.where((l) => !l.isPublished).length;
+    final statusLabel = groupDrafts == 0
+        ? 'Published'
+        : groupDrafts == lessonsInGroup.length
+            ? 'Draft'
+            : 'Mixed';
+    final statusBg =
+        statusLabel == 'Published' ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB);
+    final statusFg =
+        statusLabel == 'Published' ? const Color(0xFF065F46) : const Color(0xFF92400E);
+    final resourceCount = lessonsInGroup.fold(0, (sum, l) => sum + l.resources.length);
+    final itemsLabel = resourceCount > 0 ? resourceCount : lessonsInGroup.length;
+    final statusText = groupDrafts == 0
+        ? 'Visible to students'
+        : groupDrafts == lessonsInGroup.length
+            ? 'Not visible to students'
+            : '$groupDrafts drafts';
+
+    final linkedActs = <String, Activity>{};
+    for (final l in lessonsInGroup) {
+      final act = _linkedActivityFor(l, isTeacher);
+      if (act != null) linkedActs[act.id] = act;
+    }
+    final hasQuiz = linkedActs.values.any(
+      (a) => a.questions.isNotEmpty || a.activityType.toLowerCase().contains('quiz'),
+    );
+    final actBadgeLabel = linkedActs.isEmpty
+        ? null
+        : linkedActs.length == 1
+            ? (hasQuiz ? '1 Quiz' : '1 Activity')
+            : '${linkedActs.length} Activities';
+
+    return Container(
+      key: key,
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () {
+              setState(() {
+                _expandedGroups[groupName] = !isExpanded;
+              });
+            },
+            borderRadius: isExpanded
+                ? const BorderRadius.only(
+                    topLeft: Radius.circular(11),
+                    topRight: Radius.circular(11),
+                  )
+                : BorderRadius.circular(11),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  if (dragIndex != null) ...[
+                    ReorderableDragStartListener(
+                      index: dragIndex,
+                      child: Tooltip(
+                        message: 'Drag to reorder week or move across periods',
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: const Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: Icon(
+                              Icons.drag_indicator,
+                              size: 20,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Icon(
+                    isExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          groupName,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$itemsLabel items${actBadgeLabel != null ? ' • $actBadgeLabel assigned' : ''} • $statusText',
+                          style:
+                              GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (actBadgeLabel != null) ...[
+                    const SizedBox(width: 6),
+                    _statChip(
+                      actBadgeLabel,
+                      const Color(0xFFFEF2F2),
+                      const Color(0xFF9E0B0F),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _statChip(statusLabel, statusBg, statusFg),
+                ],
+              ),
+            ),
+          ),
+          if (isExpanded) ...[
+            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+              child: Column(
+                children: [
+                  for (var i = 0; i < lessonsInGroup.length; i++) ...[
+                    if (i > 0)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                      ),
+                    _buildLessonCard(lessonsInGroup[i], isTeacher),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   void _toast(String message) {
     if (!mounted) return;
@@ -922,16 +1219,10 @@ class _LessonsViewState extends State<LessonsView> {
   }
 
   Widget _buildLessonCard(Lesson lesson, bool isTeacher) {
-    // Look up linked activity details
-    Activity? linkedActivity;
-    if (lesson.relatedActivityId.isNotEmpty) {
-      for (var act in widget.state.activities) {
-        if (act.id == lesson.relatedActivityId) {
-          linkedActivity = act;
-          break;
-        }
-      }
-    }
+    final linkedActivity = _linkedActivityFor(lesson, isTeacher);
+    final isQuiz = linkedActivity != null &&
+        (linkedActivity.questions.isNotEmpty ||
+            linkedActivity.activityType.toLowerCase().contains('quiz'));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -945,20 +1236,9 @@ class _LessonsViewState extends State<LessonsView> {
                 activeColor: const Color(0xFF9E0B0F),
                 value: lesson.isCompleted,
                 onChanged: (val) async {
-                  final updatedLesson = Lesson(
-                    id: lesson.id,
-                    title: lesson.title,
-                    description: lesson.description,
-                    duration: lesson.duration,
-                    resources: lesson.resources,
-                    isCompleted: val ?? false,
-                    isPublished: lesson.isPublished,
-                    learningObjectives: lesson.learningObjectives,
-                    relatedActivityId: lesson.relatedActivityId,
-                    sectionId: lesson.sectionId,
-                    courseId: lesson.courseId,
-                  );
+                  final updatedLesson = lesson.copyWith(isCompleted: val ?? false);
                   await widget.state.updateLesson(updatedLesson);
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
@@ -1042,46 +1322,108 @@ class _LessonsViewState extends State<LessonsView> {
         if (linkedActivity != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(44, 12, 0, 0),
-            child: Card(
-              elevation: 0,
-              color: const Color(0xFFEFF6FF),
-              shape: RoundedRectangleBorder(
-                side: const BorderSide(color: Color(0xFFDBEAFE)),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: InkWell(
+              onTap: () => widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.assignment_outlined, size: 16, color: Color(0xFF2563EB)),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Connected Activity',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF2563EB),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Icon(
+                            isQuiz ? Icons.quiz_outlined : Icons.assignment_outlined,
+                            size: 17,
+                            color: const Color(0xFF9E0B0F),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    isQuiz ? 'ASSIGNED QUIZ' : 'ASSIGNED ACTIVITY',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.4,
+                                      color: const Color(0xFF9E0B0F),
+                                    ),
+                                  ),
+                                  _statChip(
+                                    _periodTitle(linkedActivity.period),
+                                    Colors.white,
+                                    const Color(0xFF475569),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                linkedActivity.title,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${linkedActivity.categoryName} • ${linkedActivity.hps.toInt()} PTS'
+                                '${linkedActivity.date.isNotEmpty ? ' • Due ${formatRawDateTime(linkedActivity.date)}' : ''}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: const Color(0xFF475569),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      linkedActivity.title,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1E3A8A),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
+                      icon: Icon(
+                        isTeacher ? Icons.open_in_new : Icons.arrow_forward,
+                        size: 14,
                       ),
-                    ),
-                    Text(
-                      'Category: ${linkedActivity.categoryName} • HPS: ${linkedActivity.hps.toInt()}',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: const Color(0xFF2563EB),
+                      label: Text(
+                        isTeacher
+                            ? 'Open Classwork'
+                            : (isQuiz ? 'Take Quiz' : 'View Task'),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF9E0B0F),
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFF9E0B0F)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        minimumSize: const Size(0, 32),
+                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],

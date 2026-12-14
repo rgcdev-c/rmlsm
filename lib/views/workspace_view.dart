@@ -1711,20 +1711,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 activeColor: const Color(0xFF9E0B0F),
                 onChanged: (val) async {
                   if (val != null) {
-                    final updated = Lesson(
-                      id: lesson.id,
-                      title: lesson.title,
-                      description: lesson.description,
-                      duration: lesson.duration,
-                      resources: lesson.resources,
-                      isCompleted: val,
-                      isPublished: lesson.isPublished,
-                      learningObjectives: lesson.learningObjectives,
-                      relatedActivityId: lesson.relatedActivityId,
-                      sectionId: lesson.sectionId,
-                      courseId: lesson.courseId,
-                    );
-                    await widget.state.updateLesson(updated);
+                    await widget.state.updateLesson(lesson.copyWith(isCompleted: val));
                     setState(() {});
                   }
                 },

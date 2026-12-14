@@ -1594,15 +1594,10 @@ class AppStateController extends ChangeNotifier {
     // Clone lessons from the source course.
     final sourceLessons = _lessons.where((l) => l.courseId == source.id).toList();
     for (final lesson in sourceLessons) {
-      final newLesson = Lesson(
+      final newLesson = lesson.copyWith(
         id: '${lesson.id}_${nextVersion}_$ts',
-        title: lesson.title,
-        description: lesson.description,
-        duration: lesson.duration,
         resources: List<String>.from(lesson.resources),
         isCompleted: false,
-        isPublished: lesson.isPublished,
-        learningObjectives: lesson.learningObjectives,
         relatedActivityId: lesson.relatedActivityId.isNotEmpty
             ? (activityIdMap[lesson.relatedActivityId] ?? lesson.relatedActivityId)
             : '',
@@ -2311,14 +2306,13 @@ class AppStateController extends ChangeNotifier {
     }
   }
 
-  void addActivity(Activity activity, {String? targetSectionId}) {
+  Future<void> addActivity(Activity activity, {String? targetSectionId}) async {
     final finalSectionId = targetSectionId ?? activity.sectionId;
     // copyWith keeps every field (instructions, availability window, online
     // submission, gradebook linkage, draft state) — rebuilding the object by
     // hand silently dropped them before.
     final sectionedActivity = activity.copyWith(sectionId: finalSectionId);
     _activities.add(sectionedActivity);
-    SupabaseService.instance.upsertActivity(sectionedActivity);
 
     // Batch-insert 0.0 defaults for all students in the target section (1 HTTP call).
     final targetStudents = _students.where((s) => s.sectionId == finalSectionId).toList();
@@ -2330,6 +2324,9 @@ class AppStateController extends ChangeNotifier {
             ))
         .toList();
     _scores.addAll(defaultRecords);
+    notifyListeners();
+
+    await SupabaseService.instance.upsertActivity(sectionedActivity);
     SupabaseService.instance.upsertGradeRecords(defaultRecords);
 
     // Drafts stay out of the students' feed, so they must not buzz phones either.
@@ -2347,8 +2344,6 @@ class AppStateController extends ChangeNotifier {
       sourceLabel: activity.title,
     );
     _bumpCourseMinorVersion(_activeCourseId);
-
-    notifyListeners();
   }
 
   Future<void> deleteActivity(String activityId) async {
@@ -3288,19 +3283,24 @@ class AppStateController extends ChangeNotifier {
         ? [lesson]
         : subjectSections
             .where((sec) => selected.contains(sec.id))
-            .map((sec) => Lesson(
-                  id: '${lesson.id}_${sec.id}',
-                  title: lesson.title,
-                  description: lesson.description,
-                  duration: lesson.duration,
-                  resources: lesson.resources,
-                  isCompleted: lesson.isCompleted,
-                  isPublished: lesson.isPublished,
-                  learningObjectives: lesson.learningObjectives,
-                  relatedActivityId: lesson.relatedActivityId,
-                  sectionId: sec.id,
-                  courseId: sec.courseId,
-                ))
+            .map((sec) {
+              var relId = lesson.relatedActivityId;
+              if (relId.isNotEmpty &&
+                  lesson.sectionId.isNotEmpty &&
+                  relId.endsWith('_${lesson.sectionId}')) {
+                final candidate =
+                    '${relId.substring(0, relId.length - lesson.sectionId.length - 1)}_${sec.id}';
+                if (_activities.isEmpty || _activities.any((a) => a.id == candidate)) {
+                  relId = candidate;
+                }
+              }
+              return lesson.copyWith(
+                id: '${lesson.id}_${sec.id}',
+                relatedActivityId: relId,
+                sectionId: sec.id,
+                courseId: sec.courseId,
+              );
+            })
             .toList();
 
     final saved = <Lesson>[];
@@ -3334,6 +3334,43 @@ class AppStateController extends ChangeNotifier {
     _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
     notifyListeners();
     return true;
+  }
+
+  /// Persists a new ordering and grading period assignment for week groups in
+  /// the active section, and syncs any linked quiz/activity's grading period.
+  Future<void> reorderLessonWeeks(
+    List<({String groupName, GradingPeriod period, int sortOrder})> orderedWeeks,
+  ) async {
+    final byGroup = {for (final w in orderedWeeks) w.groupName: w};
+    final toPersist = <Lesson>[];
+    final remappedActivities = <(String, GradingPeriod)>[];
+
+    for (var i = 0; i < _lessons.length; i++) {
+      final l = _lessons[i];
+      if (l.sectionId != _activeSectionId) continue;
+      final key = l.duration.isNotEmpty ? l.duration : 'General Modules';
+      final target = byGroup[key];
+      if (target == null) continue;
+      final periodChanged = l.period != target.period;
+      if (!periodChanged && l.sortOrder == target.sortOrder) continue;
+      final updated = l.copyWith(period: target.period, sortOrder: target.sortOrder);
+      _lessons[i] = updated;
+      toPersist.add(updated);
+      if (l.relatedActivityId.isNotEmpty) {
+        final actIdx = _activities.indexWhere((a) => a.id == l.relatedActivityId);
+        if (actIdx != -1 && _activities[actIdx].period != target.period) {
+          remappedActivities.add((l.relatedActivityId, target.period));
+        }
+      }
+    }
+
+    for (final (actId, newPeriod) in remappedActivities) {
+      remapActivity(actId, period: newPeriod);
+    }
+    notifyListeners();
+    for (final l in toPersist) {
+      await SupabaseService.instance.upsertLesson(l);
+    }
   }
 
   Future<void> deleteLesson(String lessonId) async {

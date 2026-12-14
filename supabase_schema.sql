@@ -289,6 +289,8 @@ CREATE TABLE IF NOT EXISTS lessons (
     resources TEXT[] DEFAULT '{}'::TEXT[],
     is_completed BOOLEAN DEFAULT FALSE,
     is_published BOOLEAN DEFAULT TRUE,
+    period TEXT DEFAULT 'prelim',
+    sort_order INTEGER DEFAULT 0,
     learning_objectives TEXT DEFAULT '',
     discussion_prompt TEXT DEFAULT '',
     related_activity_id TEXT REFERENCES activities(id) ON DELETE SET NULL,

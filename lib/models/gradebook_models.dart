@@ -134,6 +134,8 @@ class Lesson {
   final List<String> resources;
   final bool isCompleted;
   final bool isPublished;
+  final GradingPeriod period;
+  final int sortOrder;
   final String learningObjectives;
   final String relatedActivityId;
   final String sectionId;
@@ -147,11 +149,52 @@ class Lesson {
     required this.resources,
     this.isCompleted = false,
     this.isPublished = true,
+    this.period = GradingPeriod.prelim,
+    this.sortOrder = 0,
     this.learningObjectives = '',
     this.relatedActivityId = '',
     this.sectionId = '',
     this.courseId = '',
   });
+
+  Lesson copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? duration,
+    List<String>? resources,
+    bool? isCompleted,
+    bool? isPublished,
+    GradingPeriod? period,
+    int? sortOrder,
+    String? learningObjectives,
+    String? relatedActivityId,
+    String? sectionId,
+    String? courseId,
+  }) =>
+      Lesson(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        description: description ?? this.description,
+        duration: duration ?? this.duration,
+        resources: resources ?? this.resources,
+        isCompleted: isCompleted ?? this.isCompleted,
+        isPublished: isPublished ?? this.isPublished,
+        period: period ?? this.period,
+        sortOrder: sortOrder ?? this.sortOrder,
+        learningObjectives: learningObjectives ?? this.learningObjectives,
+        relatedActivityId: relatedActivityId ?? this.relatedActivityId,
+        sectionId: sectionId ?? this.sectionId,
+        courseId: courseId ?? this.courseId,
+      );
+
+  static GradingPeriod _parsePeriod(Object? raw) {
+    final name = (raw ?? 'prelim').toString();
+    for (final p in GradingPeriod.values) {
+      if (p.name == name) return p;
+    }
+    return GradingPeriod.prelim;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -161,6 +204,8 @@ class Lesson {
         'resources': resources,
         'isCompleted': isCompleted,
         'isPublished': isPublished,
+        'period': period.name,
+        'sortOrder': sortOrder,
         'learningObjectives': learningObjectives,
         'relatedActivityId': relatedActivityId,
         'sectionId': sectionId,
@@ -175,6 +220,8 @@ class Lesson {
         resources: List<String>.from(json['resources'] as List? ?? []),
         isCompleted: json['isCompleted'] as bool? ?? false,
         isPublished: (json['isPublished'] ?? json['is_published']) as bool? ?? true,
+        period: _parsePeriod(json['period']),
+        sortOrder: (json['sortOrder'] ?? json['sort_order'] ?? 0) as int,
         learningObjectives: json['learningObjectives'] as String? ?? '',
         relatedActivityId: json['relatedActivityId'] as String? ?? '',
         sectionId: json['sectionId'] as String? ?? '',
