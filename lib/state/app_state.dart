@@ -3278,7 +3278,7 @@ class AppStateController extends ChangeNotifier {
 
   /// Posts to [sectionIds] when given (one lesson per section), otherwise to
   /// the lesson's own section. [allSections] selects every subject section.
-  Future<void> addLesson(Lesson lesson, {bool allSections = false, Set<String>? sectionIds}) async {
+  Future<bool> addLesson(Lesson lesson, {bool allSections = false, Set<String>? sectionIds}) async {
     final subjectSections = activeSubjectSections;
     final selected = allSections
         ? subjectSections.map((s) => s.id).toSet()
@@ -3303,34 +3303,37 @@ class AppStateController extends ChangeNotifier {
                 ))
             .toList();
 
+    final saved = <Lesson>[];
     for (final item in targets) {
+      if (!await SupabaseService.instance.upsertLesson(item)) continue;
       _lessons.add(item);
-      await SupabaseService.instance.upsertLesson(item);
+      saved.add(item);
       addAuditItem(
         'LESSON CREATED',
         'Created lesson "${item.title}" for section ${item.sectionId}.',
         _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       );
     }
-    _notifyStudents('New lesson', lesson.title, targets.map((t) => t.sectionId));
+    if (saved.isEmpty) return false;
+    _notifyStudents('New lesson', lesson.title, saved.map((t) => t.sectionId));
     _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
     notifyListeners();
+    return true;
   }
 
-  Future<void> updateLesson(Lesson lesson) async {
+  Future<bool> updateLesson(Lesson lesson) async {
     final idx = _lessons.indexWhere((l) => l.id == lesson.id);
-    if (idx != -1) {
-      _lessons[idx] = lesson;
-      await SupabaseService.instance.upsertLesson(lesson);
-      
-      addAuditItem(
-        'LESSON UPDATED',
-        'Updated lesson "${lesson.title}" metadata.',
-        _currentRole == 'teacher' ? _currentTeacher.name : 'System',
-      );
-      _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
-      notifyListeners();
-    }
+    if (idx == -1) return false;
+    if (!await SupabaseService.instance.upsertLesson(lesson)) return false;
+    _lessons[idx] = lesson;
+    addAuditItem(
+      'LESSON UPDATED',
+      'Updated lesson "${lesson.title}" metadata.',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+    );
+    _bumpCourseMinorVersion(lesson.courseId.isNotEmpty ? lesson.courseId : _activeCourseId);
+    notifyListeners();
+    return true;
   }
 
   Future<void> deleteLesson(String lessonId) async {

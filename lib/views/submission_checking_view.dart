@@ -27,7 +27,8 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
     // never had seed data.
     _selectedStudentId =
         widget.state.students.isEmpty ? '' : widget.state.students.first.studentId;
-    final activities = widget.state.activities;
+    final activities =
+        widget.state.activities.where((a) => !a.id.startsWith('att_')).toList();
     _selectedActivityId = activities.isEmpty
         ? ''
         : activities
@@ -69,7 +70,8 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
   @override
   Widget build(BuildContext context) {
     final students = widget.state.students;
-    final activities = widget.state.activities;
+    final activities =
+        widget.state.activities.where((a) => !a.id.startsWith('att_')).toList();
     if (students.isEmpty || activities.isEmpty) {
       return const Center(child: Text('No students or activities in this section yet.'));
     }
@@ -177,7 +179,10 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                   const SizedBox(width: 12),
                   _buildDropdown<String>(
                     _selectedActivityId,
-                    widget.state.activities.map((a) => DropdownMenuItem(value: a.id, child: Text(a.title))).toList(),
+                    widget.state.activities
+                        .where((a) => !a.id.startsWith('att_'))
+                        .map((a) => DropdownMenuItem(value: a.id, child: Text(a.title)))
+                        .toList(),
                     (val) {
                       setState(() {
                         _selectedActivityId = val!;

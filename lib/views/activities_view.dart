@@ -497,7 +497,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
     // without this the grading panel keeps stale controllers for the old
     // section's students and the whole view fails to build.
     final selected = _selectedActivity;
-    if (selected != null && !widget.state.activities.any((a) => a.id == selected.id)) {
+    if (selected != null &&
+        (selected.id.startsWith('att_') ||
+            !widget.state.activities.any((a) => a.id == selected.id))) {
       _selectedActivity = null;
       _currentMode = 'list';
     }
@@ -516,7 +518,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   // TAB 1: ACTIVITY LIST LEDGER
   // ==========================================
   Widget _buildListView() {
-    final activitiesList = widget.state.activities;
+    final activitiesList =
+        widget.state.activities.where((a) => !a.id.startsWith('att_')).toList();
 
     return SingleChildScrollView(
       key: const ValueKey('list'),

@@ -206,7 +206,9 @@ class _LessonsViewState extends State<LessonsView> {
                             value: null,
                             child: Text('None / Unlinked'),
                           ),
-                          ...widget.state.activities.map((act) {
+                          ...widget.state.activities
+                              .where((a) => !a.id.startsWith('att_'))
+                              .map((act) {
                             return DropdownMenuItem<String>(
                               value: act.id,
                               child: Text('${act.title} (${act.categoryName})'),
@@ -280,10 +282,22 @@ class _LessonsViewState extends State<LessonsView> {
                       courseId: _getCourseId(),
                     );
 
-                    if (isEdit) {
-                      await widget.state.updateLesson(newLesson);
-                    } else {
-                      await widget.state.addLesson(newLesson, allSections: postToAllSections, sectionIds: selectedSectionIds);
+                    final ok = isEdit
+                        ? await widget.state.updateLesson(newLesson)
+                        : await widget.state.addLesson(
+                            newLesson,
+                            allSections: postToAllSections,
+                            sectionIds: selectedSectionIds,
+                          );
+                    if (!context.mounted) return;
+                    if (!ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Failed to save module. Please try again.'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
                     }
 
                     Navigator.of(context).pop();

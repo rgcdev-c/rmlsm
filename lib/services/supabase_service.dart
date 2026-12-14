@@ -897,24 +897,37 @@ class SupabaseService {
     }
   }
 
-  Future<void> upsertLesson(Lesson lesson) async {
-    if (!_initialized) return;
+  Future<bool> upsertLesson(Lesson lesson) async {
+    if (!_initialized) return true;
+    final payload = <String, dynamic>{
+      'id': lesson.id,
+      'title': lesson.title,
+      'description': lesson.description,
+      'duration': lesson.duration,
+      'resources': lesson.resources,
+      'is_completed': lesson.isCompleted,
+      'is_published': lesson.isPublished,
+      'learning_objectives': lesson.learningObjectives,
+      'related_activity_id': lesson.relatedActivityId.isEmpty ? null : lesson.relatedActivityId,
+      'section_id': lesson.sectionId,
+      'course_id': lesson.courseId,
+    };
     try {
-      await _client.from('lessons').upsert({
-        'id': lesson.id,
-        'title': lesson.title,
-        'description': lesson.description,
-        'duration': lesson.duration,
-        'resources': lesson.resources,
-        'is_completed': lesson.isCompleted,
-        'is_published': lesson.isPublished,
-        'learning_objectives': lesson.learningObjectives,
-        'related_activity_id': lesson.relatedActivityId.isEmpty ? null : lesson.relatedActivityId,
-        'section_id': lesson.sectionId,
-        'course_id': lesson.courseId,
-      });
+      await _client.from('lessons').upsert(payload);
+      return true;
     } catch (e) {
+      if (e.toString().contains('is_published')) {
+        try {
+          payload.remove('is_published');
+          await _client.from('lessons').upsert(payload);
+          return true;
+        } catch (retryErr) {
+          debugPrint('Error upserting lesson fallback: $retryErr');
+          return false;
+        }
+      }
       debugPrint('Error upserting lesson: $e');
+      return false;
     }
   }
 

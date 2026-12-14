@@ -627,7 +627,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 _workspaceTab(
                     Icons.campaign_outlined, 'Announcements', widget.state.announcements.length),
                 _workspaceTab(Icons.menu_book_outlined, 'Lessons', widget.state.lessons.length),
-                _workspaceTab(Icons.quiz_outlined, 'Activities', widget.state.activities.length),
+                _workspaceTab(Icons.quiz_outlined, 'Activities',
+                    widget.state.activities.where((a) => !a.id.startsWith('att_')).length),
                 _workspaceTab(Icons.fact_check_outlined, 'Attendance', null),
                 _workspaceTab(Icons.people_outline, 'Students', null),
                 _workspaceTab(Icons.table_chart_outlined, 'Grades', null),
@@ -657,7 +658,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
   // -------------------------------------------------------- ACTIVITIES TAB ---
 
   Widget _buildActivitiesTab() {
-    final activities = [...widget.state.activities]
+    final activities = widget.state.activities
+        .where((a) => !a.id.startsWith('att_'))
+        .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
     if (activities.isEmpty) {
@@ -1194,8 +1197,12 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           _buildStatTile(Icons.people_outline, const Color(0xFFECFDF5),
               const Color(0xFF065F46), 'Active Section Roster', '${widget.state.students.length}'),
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          _buildStatTile(Icons.fact_check_outlined, const Color(0xFFFFFBEB),
-              const Color(0xFF92400E), 'Graded Section Items', '${widget.state.activities.length}'),
+          _buildStatTile(
+              Icons.fact_check_outlined,
+              const Color(0xFFFFFBEB),
+              const Color(0xFF92400E),
+              'Graded Section Items',
+              '${widget.state.activities.where((a) => !a.id.startsWith('att_')).length}'),
         ],
       ),
     );
@@ -1380,7 +1387,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     // Default related activity selection
     String? selectedActivityId = existingLesson?.relatedActivityId;
     bool published = existingLesson?.isPublished ?? true;
-    if (selectedActivityId != null && !widget.state.activities.any((a) => a.id == selectedActivityId)) {
+    if (selectedActivityId != null &&
+        (selectedActivityId.startsWith('att_') ||
+            !widget.state.activities.any((a) => a.id == selectedActivityId))) {
       selectedActivityId = null;
     }
     bool postToAllSections = false;
@@ -1449,7 +1458,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                                   value: null,
                                   child: Text('None'),
                                 ),
-                                ...widget.state.activities.map((a) {
+                                ...widget.state.activities
+                                    .where((a) => !a.id.startsWith('att_'))
+                                    .map((a) {
                                   return DropdownMenuItem<String>(
                                     value: a.id,
                                     child: Text(a.title),
@@ -1618,10 +1629,22 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       courseId: courseId,
                     );
 
-                    if (isEdit) {
-                      await widget.state.updateLesson(newLesson);
-                    } else {
-                      await widget.state.addLesson(newLesson, allSections: postToAllSections, sectionIds: selectedSectionIds);
+                    final ok = isEdit
+                        ? await widget.state.updateLesson(newLesson)
+                        : await widget.state.addLesson(
+                            newLesson,
+                            allSections: postToAllSections,
+                            sectionIds: selectedSectionIds,
+                          );
+                    if (!context.mounted) return;
+                    if (!ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Failed to save lesson. Please try again.'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
                     }
 
                     setState(() {});
