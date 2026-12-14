@@ -19,7 +19,7 @@ Part of [[Home]].
 - `quiz_grading_test.dart`
 - `assignment_conflict_test.dart`
 - `template_view_test.dart`
-- `sched_id_test.dart` — Sched ID must be exactly 5 numbers
+- `sched_id_test.dart` — Sched ID validation, deferred sign-up Sched ID join, and additive admin section enrollment
 - `student_pagination_test.dart` — student list pagination slicing and bounds clamping
 - `load_assignment_test.dart` — Excel load-assignment parsing and LEC/LAB dual Sched ID enrollment
 - `post_all_sections_test.dart` — Posting lessons and announcements to all or selected sections of the active course

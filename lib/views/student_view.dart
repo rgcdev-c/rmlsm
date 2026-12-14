@@ -27,6 +27,13 @@ class StudentView extends StatefulWidget {
 class _StudentViewState extends State<StudentView> {
   bool _pushOn = false;
   bool _pushBusy = false;
+  final TextEditingController _firstJoinCodeController = TextEditingController();
+
+  @override
+  void dispose() {
+    _firstJoinCodeController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -217,7 +224,7 @@ class _StudentViewState extends State<StudentView> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (!(widget.state.currentStudent != null && widget.state.courses.isEmpty))
+                  if (activeStudentId.isNotEmpty && widget.state.courses.isNotEmpty)
                     OutlinedButton.icon(
                       onPressed: () => _showJoinSubjectDialog(context),
                       icon: const Icon(Icons.add, size: 17),
@@ -233,7 +240,7 @@ class _StudentViewState extends State<StudentView> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
-                  if (widget.state.currentStudent == null && widget.state.students.isNotEmpty)
+                  if (widget.state.currentStudent == null && widget.state.allStudents.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
@@ -257,19 +264,23 @@ class _StudentViewState extends State<StudentView> {
                           const SizedBox(width: 8),
                           DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
-                              value: activeStudentId,
+                              value: widget.state.allStudents.any((s) => s.studentId == activeStudentId)
+                                  ? activeStudentId
+                                  : null,
                               isDense: true,
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: const Color(0xFF0F172A),
                               ),
-                              items: widget.state.students
-                                  .map((s) => DropdownMenuItem(
-                                        value: s.studentId,
-                                        child: Text('${s.name} (${s.studentId})'),
-                                      ))
-                                  .toList(),
+                              items: widget.state.allStudents.map((s) {
+                                final count = widget.state.enrolledSectionIdsFor(s.studentId).length;
+                                final suffix = count == 0 ? ' · 0 classes' : '';
+                                return DropdownMenuItem(
+                                  value: s.studentId,
+                                  child: Text('${s.name} (${s.studentId})$suffix'),
+                                );
+                              }).toList(),
                               onChanged: (id) {
                                 if (id != null) widget.state.setPreviewStudent(id);
                               },
@@ -316,7 +327,7 @@ class _StudentViewState extends State<StudentView> {
           ],
           const SizedBox(height: 20),
 
-          if (widget.state.currentStudent != null && widget.state.courses.isEmpty) ...[
+          if (activeStudentId.isNotEmpty && widget.state.courses.isEmpty) ...[
             _buildJoinSectionCard(context, isFirstEnroll: true),
           ] else ...[
           // Hero Standing Banner Card (Stitch white academic surface)
@@ -798,6 +809,17 @@ class _StudentViewState extends State<StudentView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (widget.state.currentStudent == null && widget.state.activeStudent != null) ...[
+                  Text(
+                    'Enrolling: ${widget.state.activeStudent!.name} (${widget.state.activeStudent!.studentId})',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF9E0B0F),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Text(
                   'Enter the 5-digit Subject Sched ID provided by your professor.',
                   style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
@@ -2681,7 +2703,30 @@ class _StudentViewState extends State<StudentView> {
   }
 
   Widget _buildJoinSectionCard(BuildContext context, {bool isFirstEnroll = false}) {
-    final TextEditingController codeController = TextEditingController();
+    Future<void> submit() async {
+      final code = _firstJoinCodeController.text.trim();
+      if (code.isEmpty) return;
+
+      final err = await widget.state.joinSectionByCode(code);
+      if (!context.mounted) return;
+      if (err == null) {
+        _firstJoinCodeController.clear();
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Enrolled in ${widget.state.activeCourse.subject}!'),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
 
     return Container(
       margin: EdgeInsets.only(top: isFirstEnroll ? 0 : 24),
@@ -2706,7 +2751,7 @@ class _StudentViewState extends State<StudentView> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Enter the Subject Sched ID shared by your professor to join your class.',
+            'Enter the 5-digit Subject Sched ID shared by your professor to join your class.',
             style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B), height: 1.4),
           ),
           const SizedBox(height: 16),
@@ -2714,12 +2759,13 @@ class _StudentViewState extends State<StudentView> {
             children: [
               Expanded(
                 child: TextField(
-                  controller: codeController,
+                  controller: _firstJoinCodeController,
                   textCapitalization: TextCapitalization.characters,
-                  style: GoogleFonts.inter(fontSize: 13),
+                  onSubmitted: (_) => submit(),
+                  style: GoogleFonts.jetBrainsMono(fontSize: 13.5),
                   decoration: InputDecoration(
                     labelText: 'Subject Sched ID',
-                    hintText: 'e.g. IT101-301',
+                    hintText: 'e.g. 40192',
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -2727,30 +2773,7 @@ class _StudentViewState extends State<StudentView> {
               ),
               const SizedBox(width: 12),
               ElevatedButton(
-                onPressed: () async {
-                  final code = codeController.text.trim();
-                  if (code.isEmpty) return;
-
-                  final err = await widget.state.joinSectionByCode(code);
-                  if (!context.mounted) return;
-                  if (err == null) {
-                    setState(() {});
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Enrolled in ${widget.state.activeCourse.subject}!'),
-                        backgroundColor: const Color(0xFF059669),
-                      ),
-                    );
-                    codeController.clear();
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(err),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
+                onPressed: submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF9E0B0F),
                   foregroundColor: Colors.white,

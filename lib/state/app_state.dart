@@ -52,22 +52,23 @@ class AppStateController extends ChangeNotifier {
 
   /// Resolves the student shown in Student View / Grade Summary: the signed-in
   /// student, or the teacher-selected preview student (defaulting to the first
-  /// enrolled student in the active section).
+  /// enrolled student in the active section, or first registered student).
   String get activeStudentId {
     if (_currentStudentId != null) return _currentStudentId!;
-    final sectionStudents = students;
     if (_previewStudentId != null &&
-        sectionStudents.any((s) => s.studentId == _previewStudentId)) {
+        _students.any((s) => s.studentId == _previewStudentId)) {
       return _previewStudentId!;
     }
-    return sectionStudents.isNotEmpty ? sectionStudents.first.studentId : '';
+    final sectionStudents = students;
+    if (sectionStudents.isNotEmpty) return sectionStudents.first.studentId;
+    return _students.isNotEmpty ? _students.first.studentId : '';
   }
 
   Student? get activeStudent {
     if (_currentStudent != null) return _currentStudent;
     final id = activeStudentId;
     if (id.isEmpty) return null;
-    for (final s in students) {
+    for (final s in _students) {
       if (s.studentId == id) return s;
     }
     return null;
@@ -76,6 +77,11 @@ class AppStateController extends ChangeNotifier {
   void setPreviewStudent(String studentId) {
     if (_previewStudentId == studentId) return;
     _previewStudentId = studentId;
+    final enrolled = enrolledSectionIdsFor(studentId);
+    if (enrolled.isNotEmpty && !enrolled.contains(_activeSectionId)) {
+      setActiveSection(enrolled.first);
+      return;
+    }
     notifyListeners();
   }
 
@@ -242,6 +248,7 @@ class AppStateController extends ChangeNotifier {
     required String lastName,
     required String sectionId,
     required String email,
+    bool completeSignIn = true,
   }) async {
     final newStudent = Student(
       studentId: studentId,
@@ -253,7 +260,9 @@ class AppStateController extends ChangeNotifier {
     );
 
     final db = SupabaseService.instance;
-    await db.upsertStudent(newStudent);
+    if (db.isConfigured) {
+      await db.upsertStudent(newStudent);
+    }
     if (sectionId.isNotEmpty) {
       await db.upsertEnrollment(studentId, sectionId);
       _studentSectionIds.putIfAbsent(studentId, () => {}).add(sectionId);
@@ -274,8 +283,10 @@ class AppStateController extends ChangeNotifier {
     _activeCourseId = matchedSec.isNotEmpty ? matchedSec.first.courseId : '';
     _currentRole = 'student';
     _activePersona = 'student';
-    _isAuthenticated = true;
-    _currentRoute = 'student-view';
+    if (completeSignIn) {
+      _isAuthenticated = true;
+      _currentRoute = 'student-view';
+    }
 
     addAuditItem(
       'STUDENT REGISTERED',
@@ -283,6 +294,14 @@ class AppStateController extends ChangeNotifier {
       '$firstName $lastName',
     );
 
+    if (completeSignIn) {
+      notifyListeners();
+    }
+  }
+
+  void completeStudentSignIn() {
+    _isAuthenticated = true;
+    _currentRoute = 'student-view';
     notifyListeners();
   }
 
@@ -996,29 +1015,72 @@ class AppStateController extends ChangeNotifier {
     return result;
   }
 
+  /// Resolves [rawCode] to an active [Section], preferring active teacher-assigned
+  /// courses over archived, template, or stale duplicate copies.
+  ({Section? section, String? error}) resolveJoinSectionCode(String rawCode) {
+    final code = rawCode.trim().toUpperCase();
+    if (code.isEmpty) return (section: null, error: 'Please enter a Subject Sched ID.');
+    final matches = _sections
+        .where(
+          (s) =>
+              s.inviteCode.trim().toUpperCase() == code ||
+              (s.labInviteCode.trim().isNotEmpty && s.labInviteCode.trim().toUpperCase() == code) ||
+              s.id.trim().toUpperCase() == code,
+        )
+        .toList();
+    if (matches.isEmpty) {
+      return (
+        section: null,
+        error: 'Subject Sched ID "$rawCode" not found. Check the code from your professor.',
+      );
+    }
+    bool isArchivedSection(Section s) {
+      final idx = _courses.indexWhere((c) => c.id == s.courseId);
+      return idx != -1 && _courses[idx].isArchived;
+    }
+
+    final activeMatches = matches.where((s) => !isArchivedSection(s)).toList();
+    if (activeMatches.isEmpty) {
+      return (
+        section: null,
+        error: 'That subject is archived and no longer accepting enrollments.',
+      );
+    }
+
+    final assignedCourseIds = _teachers.expand((t) => t.courseIds).toSet();
+    final assignedNonTemplate = activeMatches.where((s) {
+      final idx = _courses.indexWhere((c) => c.id == s.courseId);
+      final isTemplate = idx != -1 && _courses[idx].section.trim().toLowerCase() == 'template';
+      return !isTemplate && assignedCourseIds.contains(s.courseId);
+    }).toList();
+    if (assignedNonTemplate.isNotEmpty) {
+      return (section: assignedNonTemplate.last, error: null);
+    }
+    final nonTemplate = activeMatches.where((s) {
+      final idx = _courses.indexWhere((c) => c.id == s.courseId);
+      return idx == -1 || _courses[idx].section.trim().toLowerCase() != 'template';
+    }).toList();
+    return (
+      section: nonTemplate.isNotEmpty ? nonTemplate.last : activeMatches.last,
+      error: null,
+    );
+  }
+
   /// Allows a signed-in student (or previewed student) to join an additional
   /// subject/section using its section invite code. Returns null on success or
   /// an error message on failure.
   Future<String?> joinSectionByCode(String rawCode, {String? studentIdOverride}) async {
     final code = rawCode.trim().toUpperCase();
     if (code.isEmpty) return 'Please enter a Subject Sched ID.';
+    if (_sections.isEmpty && SupabaseService.instance.isConfigured) {
+      await refreshAllData(silent: true);
+    }
     final studentId = studentIdOverride ?? activeStudentId;
     if (studentId.isEmpty) return 'No active student account found.';
 
-    final matches = _sections.where(
-      (s) =>
-          s.inviteCode.trim().toUpperCase() == code ||
-          (s.labInviteCode.trim().isNotEmpty && s.labInviteCode.trim().toUpperCase() == code) ||
-          s.id.trim().toUpperCase() == code,
-    );
-    if (matches.isEmpty) {
-      return 'Subject Sched ID "$rawCode" not found. Check the code from your professor.';
-    }
-    final section = matches.first;
-    final courseIdx = _courses.indexWhere((c) => c.id == section.courseId);
-    if (courseIdx != -1 && _courses[courseIdx].isArchived) {
-      return 'That subject is archived and no longer accepting enrollments.';
-    }
+    final resolved = resolveJoinSectionCode(rawCode);
+    if (resolved.error != null) return resolved.error;
+    final section = resolved.section!;
 
     final hasSeparateLabCode = section.labInviteCode.trim().isNotEmpty;
     final matchedLab = hasSeparateLabCode && section.labInviteCode.trim().toUpperCase() == code;
@@ -1030,6 +1092,10 @@ class AppStateController extends ChangeNotifier {
         : (hasLec: false, hasLab: false);
     final bool newHasLec = hasSeparateLabCode ? (prev.hasLec || matchedLec) : true;
     final bool newHasLab = hasSeparateLabCode ? (prev.hasLab || matchedLab) : true;
+
+    if (_currentStudentId == null) {
+      _previewStudentId = studentId;
+    }
 
     if (alreadyEnrolled && prev.hasLec == newHasLec && prev.hasLab == newHasLab) {
       _activeCourseId = section.courseId;
@@ -1049,18 +1115,30 @@ class AppStateController extends ChangeNotifier {
     }
     _studentSectionIds.putIfAbsent(studentId, () => {}).add(section.id);
     _enrollmentFlags[_enrollKey(studentId, section.id)] = (hasLec: newHasLec, hasLab: newHasLab);
-    if (_currentStudent != null && _currentStudent!.sectionId.isEmpty) {
+
+    final sIdx = _students.indexWhere((s) => s.studentId == studentId);
+    final targetStudent = _currentStudent?.studentId == studentId
+        ? _currentStudent
+        : (sIdx != -1 ? _students[sIdx] : null);
+    if (targetStudent != null && targetStudent.sectionId.isEmpty) {
       final updated = Student(
-        studentId: _currentStudent!.studentId,
-        name: _currentStudent!.name,
-        firstName: _currentStudent!.firstName,
-        lastName: _currentStudent!.lastName,
-        email: _currentStudent!.email,
+        studentId: targetStudent.studentId,
+        name: targetStudent.name,
+        firstName: targetStudent.firstName,
+        lastName: targetStudent.lastName,
+        email: targetStudent.email,
         inviteCodeUsed: code,
         sectionId: section.id,
       );
-      _currentStudent = updated;
-      await SupabaseService.instance.upsertStudent(updated);
+      if (_currentStudent?.studentId == studentId) {
+        _currentStudent = updated;
+      }
+      if (sIdx != -1) {
+        _students[sIdx] = updated;
+      }
+      if (SupabaseService.instance.isConfigured) {
+        await SupabaseService.instance.upsertStudent(updated);
+      }
     }
     _activeCourseId = section.courseId;
     _activeSectionId = section.id;
@@ -1589,9 +1667,7 @@ class AppStateController extends ChangeNotifier {
           .where((s) => secIds.contains(s.id))
           .map((s) => s.courseId)
           .toSet();
-      if (_currentStudent != null || courseIds.isNotEmpty) {
-        return List.unmodifiable(_courses.where((c) => courseIds.contains(c.id)));
-      }
+      return List.unmodifiable(_courses.where((c) => courseIds.contains(c.id)));
     }
     return List.unmodifiable(_courses);
   }
@@ -1684,31 +1760,53 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> moveStudentToSection(String studentId, String newSectionId) async {
-    if (!isSuperAdmin) return;
+  /// Enrolls [studentId] into [newSectionId] via `student_enrollments` without
+  /// dropping any previously enrolled sections.
+  Future<bool> moveStudentToSection(String studentId, String newSectionId) async {
+    if (!isSuperAdmin || newSectionId.isEmpty) return false;
     final idx = _students.indexWhere((s) => s.studentId == studentId);
-    if (idx == -1) return;
+    if (idx == -1) return false;
     final old = _students[idx];
-    if (old.sectionId == newSectionId) return;
-    final updated = Student(
-      studentId: old.studentId,
-      name: old.name,
-      email: old.email,
-      inviteCodeUsed: old.inviteCodeUsed,
-      sectionId: newSectionId,
-      firstName: old.firstName,
-      lastName: old.lastName,
-    );
-    _students[idx] = updated;
-    await SupabaseService.instance.upsertStudent(updated);
+    if (isStudentInSection(studentId, newSectionId)) return true;
+
+    final db = SupabaseService.instance;
+    // Preserve prior primary section in student_enrollments so existing class membership isn't lost.
+    if (old.sectionId.isNotEmpty &&
+        _studentSectionIds[studentId]?.contains(old.sectionId) != true) {
+      await db.upsertEnrollment(studentId, old.sectionId);
+      _studentSectionIds.putIfAbsent(studentId, () => {}).add(old.sectionId);
+    }
+
+    final saved = await db.upsertEnrollment(studentId, newSectionId);
+    if (!saved) return false;
+    _studentSectionIds.putIfAbsent(studentId, () => {}).add(newSectionId);
+    _enrollmentFlags[_enrollKey(studentId, newSectionId)] = (hasLec: true, hasLab: true);
+
+    if (old.sectionId.isEmpty) {
+      final updated = Student(
+        studentId: old.studentId,
+        name: old.name,
+        email: old.email,
+        inviteCodeUsed: old.inviteCodeUsed,
+        sectionId: newSectionId,
+        firstName: old.firstName,
+        lastName: old.lastName,
+      );
+      _students[idx] = updated;
+      if (db.isConfigured) {
+        await db.upsertStudent(updated);
+      }
+    }
+
     addAuditItem(
-      'STUDENT MOVED',
-      'Moved student ${old.name} (${old.studentId}) to section $newSectionId.',
+      'STUDENT ENROLLED',
+      'Admin enrolled ${old.name} (${old.studentId}) into section $newSectionId.',
       _currentTeacher.name,
       previousValue: old.sectionId,
       newValue: newSectionId,
     );
     notifyListeners();
+    return true;
   }
 
   static String _norm(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -2057,9 +2155,10 @@ class AppStateController extends ChangeNotifier {
 
       // Pass 2: fetch section/student-scoped records in parallel (avoids 1,000-row cap).
       // Staff load all students & enrollments so dashboard/course counts stay accurate across every section.
-      final scopedStudentId = authStudent?.studentId;
+      final isStaffSession = authTeacher != null || isSuperAdminUser;
+      final scopedStudentId = isStaffSession ? null : authStudent?.studentId;
       final scopedSectionId = _activeSectionId.isNotEmpty ? _activeSectionId : null;
-      final studentFilterSection = authStudent == null ? null : scopedSectionId;
+      final studentFilterSection = (isStaffSession || authStudent == null) ? null : scopedSectionId;
 
       final scoped = await Future.wait([
         db.getStudents(sectionId: studentFilterSection),
@@ -2067,7 +2166,10 @@ class AppStateController extends ChangeNotifier {
         db.getAttendanceSessions(sectionId: scopedSectionId, studentId: scopedStudentId),
         db.getLessons(),
         db.getAnnouncements(),
-        if (authStudent == null) db.getAuditLogs(limit: 200) else Future.value(<AuditLogEntry>[]),
+        if (isStaffSession || authStudent == null)
+          db.getAuditLogs(limit: 200)
+        else
+          Future.value(<AuditLogEntry>[]),
         db.getEnrollments(
           studentId: scopedStudentId,
           sectionId: null,

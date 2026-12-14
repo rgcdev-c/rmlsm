@@ -144,41 +144,51 @@ class _LoginViewState extends State<LoginView> {
   }
 
   Future<void> _submitProfile() async {
-    if (!_formKey.currentState!.validate()) return;
+    final schedCode = _schedIdController.text.trim();
+    if (schedCode.isNotEmpty && widget.state.sections.isEmpty) {
+      setState(() => _isLoading = true);
+      await widget.state.refreshAllData(silent: true);
+    }
+    if (!_formKey.currentState!.validate()) {
+      if (mounted && _isLoading) setState(() => _isLoading = false);
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     try {
+      final studentId = _studentIdController.text.trim();
       final firstName = _firstNameController.text.trim().isNotEmpty
           ? _firstNameController.text.trim()
           : _userEmail.split('@').first;
       final lastName = _lastNameController.text.trim();
-      final schedCode = _schedIdController.text.trim();
 
       await widget.state.registerStudentProfile(
-        studentId: _studentIdController.text.trim(),
+        studentId: studentId,
         firstName: firstName,
         lastName: lastName,
         sectionId: '',
         email: _userEmail,
+        completeSignIn: schedCode.isEmpty,
       );
 
-      String? schedErr;
       if (schedCode.isNotEmpty) {
-        schedErr = await widget.state.joinSectionByCode(schedCode);
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              schedCode.isEmpty
-                  ? 'Welcome! Enter your Subject Sched ID to enroll in your classes.'
-                  : (schedErr ?? 'Registration complete and class enrolled!'),
-            ),
-            backgroundColor: schedErr != null ? const Color(0xFFD97706) : const Color(0xFF059669),
-          ),
+        final schedErr = await widget.state.joinSectionByCode(
+          schedCode,
+          studentIdOverride: studentId,
         );
+        if (schedErr != null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(schedErr),
+                backgroundColor: const Color(0xFFD97706),
+              ),
+            );
+          }
+          return;
+        }
+        widget.state.completeStudentSignIn();
       }
     } catch (e) {
       debugPrint('Profile registration error: $e');
@@ -721,6 +731,11 @@ class _LoginViewState extends State<LoginView> {
             style: GoogleFonts.jetBrainsMono(fontSize: 13.5, color: _onSurface),
             onFieldSubmitted: (_) => _submitProfile(),
             decoration: _inputDecoration(hintText: 'e.g. 40192'),
+            validator: (v) {
+              final code = v?.trim() ?? '';
+              if (code.isEmpty) return null;
+              return widget.state.resolveJoinSectionCode(code).error;
+            },
           ),
           const SizedBox(height: 6),
           Text(

@@ -474,7 +474,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
           ),
           SizedBox(
             width: 220,
-            child: _sectionDropdown(student, sections),
+            child: _sectionDropdown(context, student, sections),
           ),
           SizedBox(
             width: 60,
@@ -528,33 +528,60 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
           ),
           if (sections.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _sectionDropdown(student, sections),
+            _sectionDropdown(context, student, sections),
           ],
         ],
       ),
     );
   }
 
-  Widget _sectionDropdown(Student student, List<Section> sections) {
+  String _sectionLabel(Section sec) {
+    final courses = widget.state.allCourses.where((c) => c.id == sec.courseId);
+    final subjectCode = courses.isNotEmpty
+        ? courses.first.subject.split(':').first.trim()
+        : sec.courseId.toUpperCase();
+    final codeSuffix = sec.inviteCode.trim().isNotEmpty ? ' (${sec.inviteCode.trim()})' : '';
+    return '$subjectCode · ${sec.name}$codeSuffix';
+  }
+
+  Widget _sectionDropdown(BuildContext context, Student student, List<Section> sections) {
     if (sections.isEmpty) {
       return Text(
         'No sections',
         style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
       );
     }
-    final hasSection = sections.any((s) => s.id == student.sectionId);
+    final enrolledIds = widget.state.enrolledSectionIdsFor(student.studentId);
+    final enrolledSections = sections.where((s) => enrolledIds.contains(s.id)).toList();
+    final hasAny = enrolledSections.isNotEmpty;
+    final summary = !hasAny
+        ? '0 classes · + Enroll'
+        : enrolledSections.length == 1
+            ? _sectionLabel(enrolledSections.first)
+            : '${_sectionLabel(enrolledSections.first)} (+${enrolledSections.length - 1})';
+
     return Container(
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: hasAny ? Colors.white : const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(
+          color: hasAny ? const Color(0xFFCBD5E1) : const Color(0xFFFCD34D),
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: hasSection ? student.sectionId : null,
-          hint: Text('Move section', style: GoogleFonts.inter(fontSize: 12)),
+          value: null,
+          hint: Text(
+            summary,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: hasAny ? const Color(0xFF0F172A) : const Color(0xFFB45309),
+            ),
+          ),
           isDense: true,
           isExpanded: true,
           style: GoogleFonts.inter(
@@ -562,19 +589,36 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             fontWeight: FontWeight.w600,
             color: const Color(0xFF0F172A),
           ),
-          items: sections
-              .map((sec) => DropdownMenuItem(
-                    value: sec.id,
-                    child: Text(
-                      '${sec.courseId.toUpperCase()} · ${sec.name}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ))
-              .toList(),
-          onChanged: (secId) {
-            if (secId != null) {
-              widget.state.moveStudentToSection(student.studentId, secId);
-            }
+          items: sections.map((sec) {
+            final isEnrolled = enrolledIds.contains(sec.id);
+            return DropdownMenuItem(
+              value: sec.id,
+              child: Text(
+                '${isEnrolled ? '✓' : '+'} ${_sectionLabel(sec)}',
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: isEnrolled ? FontWeight.w700 : FontWeight.w500,
+                  color: isEnrolled ? const Color(0xFF059669) : const Color(0xFF0F172A),
+                ),
+              ),
+            );
+          }).toList(),
+          onChanged: (secId) async {
+            if (secId == null || enrolledIds.contains(secId)) return;
+            final ok = await widget.state.moveStudentToSection(student.studentId, secId);
+            if (!context.mounted) return;
+            final sec = sections.firstWhere((s) => s.id == secId);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  ok
+                      ? 'Enrolled ${student.name} in ${_sectionLabel(sec)}.'
+                      : 'Could not enroll ${student.name}. Please try again.',
+                ),
+                backgroundColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626),
+              ),
+            );
           },
         ),
       ),
