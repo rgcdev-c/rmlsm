@@ -218,15 +218,9 @@ class SupabaseService {
       } else {
         res = await _client.from('students').select() as List;
       }
-      return res.map((json) => Student(
-        studentId: json['student_id'] as String,
-        name: json['name'] as String,
-        email: json['email'] as String? ?? '',
-        inviteCodeUsed: json['invite_code_used'] as String? ?? '',
-        sectionId: json['section_id'] as String? ?? '',
-        firstName: json['first_name'] as String? ?? '',
-        lastName: json['last_name'] as String? ?? '',
-      )).toList();
+      return res
+          .map((json) => Student.fromJson(Map<String, dynamic>.from(json as Map)))
+          .toList();
     } catch (e) {
       debugPrint('Error fetching students: $e');
       return [];
@@ -258,15 +252,7 @@ class SupabaseService {
           .ilike('email', email.trim())
           .maybeSingle();
       if (res == null) return null;
-      return Student(
-        studentId: res['student_id'] as String,
-        name: res['name'] as String,
-        email: res['email'] as String? ?? '',
-        inviteCodeUsed: res['invite_code_used'] as String? ?? '',
-        sectionId: res['section_id'] as String? ?? '',
-        firstName: res['first_name'] as String? ?? '',
-        lastName: res['last_name'] as String? ?? '',
-      );
+      return Student.fromJson(Map<String, dynamic>.from(res));
     } catch (e) {
       debugPrint('Error fetching student by email: $e');
       return null;
@@ -523,6 +509,24 @@ class SupabaseService {
     } catch (e) {
       debugPrint('Error upserting student: $e');
       rethrow;
+    }
+  }
+
+  /// Atomically increments a student's cumulative login duration and optionally stamps `last_login_at`.
+  Future<void> recordStudentSession(
+    String studentId, {
+    int deltaSeconds = 0,
+    bool markLogin = false,
+  }) async {
+    if (!_initialized || studentId.isEmpty) return;
+    try {
+      await _client.rpc('record_student_session_seconds', params: {
+        'p_student_id': studentId,
+        'p_delta_seconds': deltaSeconds,
+        'p_update_last_login': markLogin,
+      });
+    } catch (e) {
+      debugPrint('Error recording student session: $e');
     }
   }
 

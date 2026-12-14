@@ -10,6 +10,8 @@ class Student {
   final String sectionId;
   final String firstName;
   final String lastName;
+  final DateTime? lastLoginAt;
+  final int totalLoginSeconds;
 
   const Student({
     required this.studentId,
@@ -19,7 +21,31 @@ class Student {
     this.sectionId = '',
     this.firstName = '',
     this.lastName = '',
+    this.lastLoginAt,
+    this.totalLoginSeconds = 0,
   });
+
+  Student copyWith({
+    String? name,
+    String? email,
+    String? inviteCodeUsed,
+    String? sectionId,
+    String? firstName,
+    String? lastName,
+    DateTime? lastLoginAt,
+    int? totalLoginSeconds,
+  }) =>
+      Student(
+        studentId: studentId,
+        name: name ?? this.name,
+        email: email ?? this.email,
+        inviteCodeUsed: inviteCodeUsed ?? this.inviteCodeUsed,
+        sectionId: sectionId ?? this.sectionId,
+        firstName: firstName ?? this.firstName,
+        lastName: lastName ?? this.lastName,
+        lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+        totalLoginSeconds: totalLoginSeconds ?? this.totalLoginSeconds,
+      );
 
   Map<String, dynamic> toJson() => {
         'studentId': studentId,
@@ -29,17 +55,28 @@ class Student {
         'sectionId': sectionId,
         'firstName': firstName,
         'lastName': lastName,
+        if (lastLoginAt != null) 'lastLoginAt': lastLoginAt!.toIso8601String(),
+        'totalLoginSeconds': totalLoginSeconds,
       };
 
-  factory Student.fromJson(Map<String, dynamic> json) => Student(
-        studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
-        name: (json['name'] ?? '') as String,
-        email: (json['email'] ?? '') as String,
-        inviteCodeUsed: (json['invite_code_used'] ?? json['inviteCodeUsed'] ?? '') as String,
-        sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
-        firstName: (json['first_name'] ?? json['firstName'] ?? '') as String,
-        lastName: (json['last_name'] ?? json['lastName'] ?? '') as String,
-      );
+  factory Student.fromJson(Map<String, dynamic> json) {
+    final rawLastLogin = json['last_login_at'] ?? json['lastLoginAt'];
+    final parsedLogin = rawLastLogin is String && rawLastLogin.isNotEmpty
+        ? DateTime.tryParse(rawLastLogin)
+        : null;
+    final rawSeconds = json['total_login_seconds'] ?? json['totalLoginSeconds'];
+    return Student(
+      studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
+      name: (json['name'] ?? '') as String,
+      email: (json['email'] ?? '') as String,
+      inviteCodeUsed: (json['invite_code_used'] ?? json['inviteCodeUsed'] ?? '') as String,
+      sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
+      firstName: (json['first_name'] ?? json['firstName'] ?? '') as String,
+      lastName: (json['last_name'] ?? json['lastName'] ?? '') as String,
+      lastLoginAt: parsedLogin,
+      totalLoginSeconds: rawSeconds is num ? rawSeconds.toInt() : 0,
+    );
+  }
 }
 
 class Teacher {

@@ -27,6 +27,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `017_reset_activity_reminder.sql` — moving an activity's `date` clears `reminder_sent_at` so the new deadline reminds again
   - `018_add_lesson_is_published.sql` — `lessons.is_published` for draft lessons hidden from students
   - `019_add_lesson_period_and_sort_order.sql` — `lessons.period` and `lessons.sort_order` for PRELIM/MIDTERM/FINALS week grouping and drag reorder
+  - `020_student_login_tracking.sql` — `students.last_login_at`, `students.total_login_seconds`, and `record_student_session_seconds` RPC for login tracking
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 

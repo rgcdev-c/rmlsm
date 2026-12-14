@@ -2,6 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
+import '../utils/date_format.dart';
+
+/// Infers year level (1..4) from a section name like "IT301", "302", or "CS-4A".
+int? inferYearLevelFromSectionName(String sectionName) {
+  final match = RegExp(r'[1-4]').firstMatch(sectionName);
+  return match == null ? null : int.tryParse(match.group(0)!);
+}
+
+/// Formats cumulative login seconds into a compact human-readable duration.
+String formatLoginHours(int totalSeconds) {
+  if (totalSeconds <= 0) return '0h';
+  if (totalSeconds < 60) return '< 1m';
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds % 3600) ~/ 60;
+  if (hours == 0) return '${minutes}m';
+  return minutes == 0 ? '${hours}h' : '${hours}h ${minutes}m';
+}
+
+/// Formats a student's most recent login timestamp relative to [now].
+String formatLastLogin(DateTime? dt, {DateTime? now}) {
+  if (dt == null) return 'Never';
+  final local = dt.toLocal();
+  final ref = (now ?? DateTime.now()).toLocal();
+  final diff = ref.difference(local);
+  if (diff.isNegative || diff.inSeconds < 60) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  return formatDateTime(local);
+}
 
 /// Slices [all] into a single page, clamping [requestedPage] into valid bounds.
 ({List<T> items, int page, int totalPages, int startIndex, int endIndex})
@@ -35,7 +65,24 @@ class AdminAccountsView extends StatefulWidget {
 class _AdminAccountsViewState extends State<AdminAccountsView> {
   static const int _studentsPerPage = 10;
   String _studentQuery = '';
+  String _yearFilter = 'all'; // 'all' | '1' | '2' | '3' | '4' | 'unassigned'
+  String _sectionFilter = 'all'; // 'all' | 'unenrolled' | <SECTION_NAME>
+  String _subjectFilter = 'all'; // 'all' | <SUBJECT_CODE>
   int _studentPage = 0;
+
+  String _subjectCodeForSection(Section sec) {
+    final courses = widget.state.allCourses.where((c) => c.id == sec.courseId);
+    return (courses.isNotEmpty
+            ? courses.first.subject.split(':').first.trim()
+            : sec.courseId)
+        .toUpperCase();
+  }
+
+  bool get _hasActiveFilters =>
+      _studentQuery.trim().isNotEmpty ||
+      _yearFilter != 'all' ||
+      _sectionFilter != 'all' ||
+      _subjectFilter != 'all';
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +92,77 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       builder: (context, _) {
         final teachers = state.teachers;
         final allStudents = state.allStudents;
+        final sections = state.sections;
+        final sectionById = {for (final s in sections) s.id: s};
+
+        final sectionNames = sections
+            .map((s) => s.name.trim().toUpperCase())
+            .where((n) => n.isNotEmpty && n != 'TEMPLATE')
+            .toSet()
+            .toList()
+          ..sort();
+        final subjectCodes = sections
+            .map(_subjectCodeForSection)
+            .where((c) => c.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+
+        final activeSectionFilter =
+            (_sectionFilter == 'all' ||
+                    _sectionFilter == 'unenrolled' ||
+                    sectionNames.contains(_sectionFilter))
+                ? _sectionFilter
+                : 'all';
+        final activeSubjectFilter =
+            (_subjectFilter == 'all' || subjectCodes.contains(_subjectFilter))
+                ? _subjectFilter
+                : 'all';
+
         final q = _studentQuery.trim().toLowerCase();
-        final filteredStudents = q.isEmpty
-            ? allStudents
-            : allStudents
-                .where((s) =>
-                    s.name.toLowerCase().contains(q) ||
-                    s.studentId.toLowerCase().contains(q) ||
-                    s.email.toLowerCase().contains(q))
-                .toList();
+        final filteredStudents = allStudents.where((s) {
+          if (q.isNotEmpty &&
+              !s.name.toLowerCase().contains(q) &&
+              !s.studentId.toLowerCase().contains(q) &&
+              !s.email.toLowerCase().contains(q)) {
+            return false;
+          }
+
+          final enrolledIds = state.enrolledSectionIdsFor(s.studentId);
+          final enrolledSecs = [
+            for (final id in enrolledIds)
+              if (sectionById[id] != null) sectionById[id]!,
+          ];
+
+          if (_yearFilter != 'all') {
+            final years = enrolledSecs
+                .map((sec) => inferYearLevelFromSectionName(sec.name))
+                .whereType<int>()
+                .toSet();
+            if (_yearFilter == 'unassigned') {
+              if (years.isNotEmpty) return false;
+            } else {
+              final target = int.tryParse(_yearFilter);
+              if (target == null || !years.contains(target)) return false;
+            }
+          }
+
+          if (activeSectionFilter != 'all') {
+            if (activeSectionFilter == 'unenrolled') {
+              if (enrolledSecs.isNotEmpty) return false;
+            } else if (!enrolledSecs
+                .any((sec) => sec.name.trim().toUpperCase() == activeSectionFilter)) {
+              return false;
+            }
+          }
+
+          if (activeSubjectFilter != 'all' &&
+              !enrolledSecs.any((sec) => _subjectCodeForSection(sec) == activeSubjectFilter)) {
+            return false;
+          }
+
+          return true;
+        }).toList();
 
         final isMobile = MediaQuery.sizeOf(context).width < 640;
 
@@ -143,8 +252,10 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
 
               // 2. Student Accounts
               _sectionCard(
-                title: 'Student Accounts (${allStudents.length})',
-                subtitle: 'Search enrolled students, reassign their section, or remove accounts.',
+                title: _hasActiveFilters
+                    ? 'Student Accounts (${filteredStudents.length} of ${allStudents.length})'
+                    : 'Student Accounts (${allStudents.length})',
+                subtitle: 'Filter by year level, section, or subject, review login activity, or manage accounts.',
                 trailing: SizedBox(
                   width: 240,
                   height: 36,
@@ -162,7 +273,19 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                     ),
                   ),
                 ),
-                child: _buildStudentList(context, filteredStudents, isMobile),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildStudentFilterBar(
+                      sectionNames: sectionNames,
+                      subjectCodes: subjectCodes,
+                      activeSectionFilter: activeSectionFilter,
+                      activeSubjectFilter: activeSubjectFilter,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildStudentList(context, filteredStudents, isMobile),
+                  ],
+                ),
               ),
             ],
           ),
@@ -324,6 +447,117 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
     );
   }
 
+  Widget _buildStudentFilterBar({
+    required List<String> sectionNames,
+    required List<String> subjectCodes,
+    required String activeSectionFilter,
+    required String activeSubjectFilter,
+  }) {
+    Widget filterDropdown({
+      required String value,
+      required List<DropdownMenuItem<String>> items,
+      required ValueChanged<String?> onChanged,
+    }) {
+      return Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: value,
+            isDense: true,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF0F172A),
+            ),
+            items: items,
+            onChanged: onChanged,
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        filterDropdown(
+          value: _yearFilter,
+          items: const [
+            DropdownMenuItem(value: 'all', child: Text('All Years')),
+            DropdownMenuItem(value: '1', child: Text('1st Year')),
+            DropdownMenuItem(value: '2', child: Text('2nd Year')),
+            DropdownMenuItem(value: '3', child: Text('3rd Year')),
+            DropdownMenuItem(value: '4', child: Text('4th Year')),
+            DropdownMenuItem(value: 'unassigned', child: Text('Unassigned')),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() {
+              _yearFilter = v;
+              _studentPage = 0;
+            });
+          },
+        ),
+        filterDropdown(
+          value: activeSectionFilter,
+          items: [
+            const DropdownMenuItem(value: 'all', child: Text('All Sections')),
+            const DropdownMenuItem(value: 'unenrolled', child: Text('Unenrolled (0 classes)')),
+            for (final sec in sectionNames)
+              DropdownMenuItem(value: sec, child: Text('Section $sec')),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() {
+              _sectionFilter = v;
+              _studentPage = 0;
+            });
+          },
+        ),
+        if (subjectCodes.isNotEmpty)
+          filterDropdown(
+            value: activeSubjectFilter,
+            items: [
+              const DropdownMenuItem(value: 'all', child: Text('All Subjects')),
+              for (final code in subjectCodes)
+                DropdownMenuItem(value: code, child: Text(code)),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() {
+                _subjectFilter = v;
+                _studentPage = 0;
+              });
+            },
+          ),
+        if (_yearFilter != 'all' || activeSectionFilter != 'all' || activeSubjectFilter != 'all')
+          TextButton.icon(
+            onPressed: () => setState(() {
+              _yearFilter = 'all';
+              _sectionFilter = 'all';
+              _subjectFilter = 'all';
+              _studentPage = 0;
+            }),
+            icon: const Icon(Icons.close, size: 14),
+            label: const Text('Clear filters'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF9E0B0F),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: const Size(0, 32),
+              textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildStudentList(
     BuildContext context,
     List<Student> filteredStudents,
@@ -392,12 +626,14 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       ),
       child: Row(
         children: [
-          SizedBox(width: 40, child: Text('#', style: headerStyle)),
+          SizedBox(width: 36, child: Text('#', style: headerStyle)),
           Expanded(flex: 3, child: Text('STUDENT', style: headerStyle)),
-          Expanded(flex: 2, child: Text('STUDENT ID', style: headerStyle)),
-          SizedBox(width: 220, child: Text('SECTION', style: headerStyle)),
+          SizedBox(width: 132, child: Text('STUDENT ID', style: headerStyle)),
+          SizedBox(width: 96, child: Text('TOTAL HRS', style: headerStyle)),
+          SizedBox(width: 140, child: Text('LAST LOGIN', style: headerStyle)),
+          SizedBox(width: 210, child: Text('SECTION', style: headerStyle)),
           SizedBox(
-            width: 60,
+            width: 52,
             child: Text('ACTION', textAlign: TextAlign.center, style: headerStyle),
           ),
         ],
@@ -423,7 +659,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       child: Row(
         children: [
           SizedBox(
-            width: 40,
+            width: 36,
             child: Text(
               '$rowNumber',
               style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
@@ -456,16 +692,16 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
               ),
             ),
           ),
-          Expanded(
-            flex: 2,
+          SizedBox(
+            width: 132,
             child: Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 10),
               child: Text(
                 student.studentId,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: const Color(0xFF334155),
                 ),
@@ -473,11 +709,51 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             ),
           ),
           SizedBox(
-            width: 220,
+            width: 96,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                formatLoginHours(student.totalLoginSeconds),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: student.totalLoginSeconds > 0
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFF94A3B8),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 140,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Tooltip(
+                message: student.lastLoginAt == null
+                    ? 'No login recorded yet'
+                    : formatDateTime(student.lastLoginAt!.toLocal()),
+                child: Text(
+                  formatLastLogin(student.lastLoginAt),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: student.lastLoginAt != null
+                        ? const Color(0xFF475569)
+                        : const Color(0xFF94A3B8),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 210,
             child: _sectionDropdown(context, student, sections),
           ),
           SizedBox(
-            width: 60,
+            width: 52,
             child: Center(child: _deleteStudentButton(context, student)),
           ),
         ],
@@ -519,6 +795,11 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                     Text(
                       '${student.studentId} · ${student.email.isNotEmpty ? student.email : 'No email recorded'}',
                       style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Total: ${formatLoginHours(student.totalLoginSeconds)} · Last login: ${formatLastLogin(student.lastLoginAt)}',
+                      style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF627188)),
                     ),
                   ],
                 ),

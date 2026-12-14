@@ -29,6 +29,8 @@ class AppStateController extends ChangeNotifier {
   bool _isRefreshing = false;
   Timer? _realtimeDebounce;
   Timer? _livePollTimer;
+  Timer? _studentSessionTimer;
+  DateTime? _lastSessionTick;
   String? _currentStudentId;
   Student? _currentStudent;
   String? _previewStudentId;
@@ -181,6 +183,7 @@ class AppStateController extends ChangeNotifier {
       _isAuthenticated = true;
       _currentRoute = 'student-view';
       await refreshAllData();
+      _startStudentSessionTracking(studentRecord.studentId);
       
       addAuditItem(
         'STUDENT SIGN IN',
@@ -287,6 +290,7 @@ class AppStateController extends ChangeNotifier {
       _isAuthenticated = true;
       _currentRoute = 'student-view';
     }
+    _startStudentSessionTracking(studentId);
 
     addAuditItem(
       'STUDENT REGISTERED',
@@ -306,6 +310,7 @@ class AppStateController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _stopStudentSessionTracking(flush: true);
     _isAuthenticated = false;
     _authenticatedEmail = '';
     _activePersona = 'teacher';
@@ -356,9 +361,66 @@ class AppStateController extends ChangeNotifier {
     SupabaseService.instance.unsubscribeFromLiveUpdates();
   }
 
+  void _startStudentSessionTracking(String studentId) {
+    _stopStudentSessionTracking(flush: false);
+    if (studentId.isEmpty) return;
+    final now = DateTime.now();
+    _lastSessionTick = now;
+    _updateLocalStudentLogin(studentId, lastLoginAt: now);
+    final db = SupabaseService.instance;
+    if (!db.isConfigured) return;
+    db.recordStudentSession(studentId, deltaSeconds: 0, markLogin: true);
+    // shortcut: 60s heartbeat capped at 120s/tick; switch to visibility/beforeunload beacon if sub-minute precision is needed.
+    _studentSessionTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!_isAuthenticated || _currentRole != 'student' || _currentStudentId != studentId) {
+        _stopStudentSessionTracking(flush: false);
+        return;
+      }
+      _flushStudentSession(studentId);
+    });
+  }
+
+  void _flushStudentSession(String studentId) {
+    final last = _lastSessionTick;
+    final now = DateTime.now();
+    _lastSessionTick = now;
+    if (last == null || studentId.isEmpty) return;
+    final delta = now.difference(last).inSeconds.clamp(0, 120);
+    if (delta <= 0) return;
+    _updateLocalStudentLogin(studentId, addSeconds: delta);
+    SupabaseService.instance.recordStudentSession(studentId, deltaSeconds: delta);
+  }
+
+  void _stopStudentSessionTracking({required bool flush}) {
+    if (flush && _currentStudentId != null && _currentStudentId!.isNotEmpty) {
+      _flushStudentSession(_currentStudentId!);
+    }
+    _studentSessionTimer?.cancel();
+    _studentSessionTimer = null;
+    _lastSessionTick = null;
+  }
+
+  void _updateLocalStudentLogin(String studentId, {DateTime? lastLoginAt, int addSeconds = 0}) {
+    final idx = _students.indexWhere((s) => s.studentId == studentId);
+    if (idx != -1) {
+      final cur = _students[idx];
+      _students[idx] = cur.copyWith(
+        lastLoginAt: lastLoginAt ?? cur.lastLoginAt,
+        totalLoginSeconds: cur.totalLoginSeconds + addSeconds,
+      );
+    }
+    if (_currentStudent?.studentId == studentId) {
+      _currentStudent = _currentStudent!.copyWith(
+        lastLoginAt: lastLoginAt ?? _currentStudent!.lastLoginAt,
+        totalLoginSeconds: _currentStudent!.totalLoginSeconds + addSeconds,
+      );
+    }
+  }
+
   @override
   void dispose() {
     _stopRealtimeSync();
+    _stopStudentSessionTracking(flush: false);
     super.dispose();
   }
 

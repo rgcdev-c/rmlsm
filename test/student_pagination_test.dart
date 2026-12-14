@@ -28,4 +28,37 @@ void main() {
     expect(empty.page, 0);
     expect(empty.totalPages, 1);
   });
+
+  test('inferYearLevelFromSectionName extracts 1..4 year levels', () {
+    expect(inferYearLevelFromSectionName('IT101'), 1);
+    expect(inferYearLevelFromSectionName('IT204'), 2);
+    expect(inferYearLevelFromSectionName('IT301'), 3);
+    expect(inferYearLevelFromSectionName('BSCS-4A'), 4);
+    expect(inferYearLevelFromSectionName('302'), 3);
+    expect(inferYearLevelFromSectionName('Template'), isNull);
+    expect(inferYearLevelFromSectionName(''), isNull);
+  });
+
+  test('formatLoginHours formats seconds into compact durations', () {
+    expect(formatLoginHours(0), '0h');
+    expect(formatLoginHours(-10), '0h');
+    expect(formatLoginHours(45), '< 1m');
+    expect(formatLoginHours(60), '1m');
+    expect(formatLoginHours(2700), '45m');
+    expect(formatLoginHours(3600), '1h');
+    expect(formatLoginHours(8100), '2h 15m');
+  });
+
+  test('formatLastLogin formats relative and absolute timestamps', () {
+    final now = DateTime(2026, 12, 14, 23, 54);
+    expect(formatLastLogin(null, now: now), 'Never');
+    expect(formatLastLogin(now.subtract(const Duration(seconds: 20)), now: now), 'Just now');
+    expect(formatLastLogin(now.subtract(const Duration(minutes: 15)), now: now), '15m ago');
+    expect(formatLastLogin(now.subtract(const Duration(hours: 4)), now: now), '4h ago');
+    expect(formatLastLogin(now.subtract(const Duration(days: 3)), now: now), '3d ago');
+    expect(
+      formatLastLogin(DateTime(2026, 12, 1, 9, 5), now: now),
+      'Dec 1, 2026 at 9:05 AM',
+    );
+  });
 }
