@@ -408,90 +408,272 @@ class _SyllabusViewState extends State<SyllabusView> {
 
     final body = '''
 <style>
-  .grc-head { text-align:center; margin-bottom:12px; }
-  .grc-head h2 { margin:0; font-size:15px; color:#9E0B0F; }
-  .grc-head p { margin:2px 0; font-size:10px; color:#334155; }
-  .syl-tbl { width:100%; border-collapse:collapse; margin:10px 0 14px; font-size:10px; }
-  .syl-tbl th, .syl-tbl td { border:1px solid #1e293b; padding:5px 7px; vertical-align:top; text-align:left; }
-  .syl-tbl th, .band td { background:#F5CBA7; color:#0f172a; font-weight:700; }
+  @page { size: A4 landscape; margin: 10mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { font-family: "Times New Roman", Georgia, serif; font-size: 10.5px; color: #000; }
+  .grc-head { text-align:center; margin-bottom:10px; }
+  .grc-head h2 { margin:0; font-size:16px; color:#9E0B0F; letter-spacing:0.3px; }
+  .grc-head p { margin:2px 0; font-size:10.5px; color:#111; }
+  .syl-tbl { width:100%; border-collapse:collapse; margin:6px 0 12px; font-size:10px; table-layout:fixed; }
+  .syl-tbl th, .syl-tbl td { border:1px solid #000; padding:5px 7px; vertical-align:top; text-align:left; word-wrap:break-word; }
+  .syl-tbl th, .band, .band td { background:#F5CBA7 !important; color:#000 !important; font-weight:700; }
   .c { text-align:center !important; }
-  .sec-title { font-size:11px; font-weight:700; margin:14px 0 4px; text-transform:uppercase; }
+  .spaced { letter-spacing: 3px; text-transform: uppercase; text-align: center !important; }
+  .sec-title { font-size:11px; font-weight:700; margin:10px 0 4px; color:#000; }
+  .page-break { page-break-before: always; break-before: page; }
+  .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+  .grade-wrap { display:flex; gap:20px; align-items:flex-start; margin-top:12px; }
+  .grade-box { flex:1; border:1px solid #000; background:#F5CBA7 !important; padding:12px 16px; font-size:10.5px; }
+  .grade-box table { width:100%; border-collapse:collapse; margin-top:6px; }
+  .grade-box td { border:none; padding:2px 4px; }
+  .scale-box { flex:1; }
+  .sig-row { display:flex; justify-content:space-between; margin-top:34px; font-size:10.5px; }
+  .sig-col { width:30%; }
+  .sig-col .sig-name { font-weight:700; margin-top:26px; }
+  .sig-col .sig-role { font-style:italic; }
 </style>
+
+<!-- PAGE 1: Header + Course Info + Identity / Description / Objectives / Signatories / POs -->
 <div class="grc-head">
-  <h2>GLOBAL RECIPROCAL COLLEGES</h2>
+  <h2>Global Reciprocal Colleges</h2>
   <p>454 Rizal Ave Ext Cor 9th Ave, Grace Park, Caloocan</p>
-  <p><strong>COLLEGE OF COMPUTER STUDIES</strong></p>
+  <p style="margin-top:4px;"><strong>COLLEGE OF COMPUTER STUDIES</strong></p>
 </div>
 <table class="syl-tbl">
-  <tr><td colspan="2"><strong>Course Title:</strong> ${e(s.courseTitle)}</td><td><strong>Course Credit:</strong> ${e(s.courseCredit)}</td><td colspan="2" rowspan="2"><strong>Number of enrolled Students:</strong> ${e(s.enrolledStudents)}</td></tr>
-  <tr><td colspan="2"><strong>Course Code:</strong> ${e(s.courseCode)}</td><td><strong>Contact Week:</strong> ${e(s.contactWeeks)}</td></tr>
-  <tr><td colspan="2"><strong>${e(s.semesterYear)}</strong></td><td colspan="3"><strong>Contact Hours:</strong> ${e(s.contactHours)}</td></tr>
-  <tr><td colspan="2"><strong>Course Prerequisite:</strong> ${e(s.prerequisite)}</td><th>Class Schedule</th><th>Day / Time</th><th>Room</th></tr>
-  <tr><td colspan="2"><strong>Professor:</strong> ${e(s.professor)}</td><td>${e(s.courseCode)}</td><td>${e('${s.scheduleDay} ${s.scheduleTime}'.trim())}</td><td>${e(s.scheduleRoom)}</td></tr>
-</table>
-<table class="syl-tbl">
   <tr>
-    <td style="width:28%;">
-      <p><strong>Mission</strong><br>${e(CourseSyllabus.defaultMission)}</p>
-      <p><strong>Vision</strong><br>${e(CourseSyllabus.defaultVision)}</p>
-      <p><strong>Core Values</strong><br>${e(CourseSyllabus.defaultCoreValues)}</p>
-      <p><strong>Philosophy</strong><br>${e(CourseSyllabus.defaultPhilosophy)}</p>
-    </td>
-    <td style="width:44%;">
-      <div class="band" style="padding:4px;text-align:center;font-weight:700;background:#F5CBA7;border:1px solid #1e293b;">COURSE DESCRIPTION</div>
-      <p style="margin:8px 0;">${nl(s.courseDescription)}</p>
-      <div class="band" style="padding:4px;text-align:center;font-weight:700;background:#F5CBA7;border:1px solid #1e293b;">COURSE OBJECTIVES</div>
-      <p style="margin:8px 0;">${nl(s.courseObjectives)}</p>
-    </td>
-    <td style="width:28%;"><strong>Program Outcomes</strong>$poHtml</td>
+    <td colspan="2" style="width:50%;"><strong>Course Title:</strong> ${e(s.courseTitle)}</td>
+    <td colspan="2" style="width:26%;"><strong>Course Credit:</strong> ${e(s.courseCredit)}</td>
+    <td rowspan="2" style="width:14%;"><strong>Number of enrolled Students</strong></td>
+    <td rowspan="2" class="c" style="width:10%; vertical-align:middle;"><strong>${e(s.enrolledStudents)}</strong></td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Course Code:</strong> ${e(s.courseCode)}</td>
+    <td colspan="2"><strong>Contact Week:</strong> ${e(s.contactWeeks)}</td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>${e(s.semesterYear)}</strong></td>
+    <td colspan="4"><strong>Contact Hours:</strong> ${e(s.contactHours)}</td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Course Prerequisite:</strong> ${e(s.prerequisite)}</td>
+    <th class="c">Class Schedule</th>
+    <th class="c">Day</th>
+    <th class="c">Time</th>
+    <th class="c">Room</th>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Professor:</strong> ${e(s.professor)}</td>
+    <td class="c">${e(s.courseCode)}</td>
+    <td class="c">${e(s.scheduleDay)}</td>
+    <td class="c">${e(s.scheduleTime)}</td>
+    <td class="c">${e(s.scheduleRoom)}</td>
   </tr>
 </table>
-<div class="sec-title">Course Outcome–Program Objective Mapping</div>
+
 <table class="syl-tbl">
-  <tr><th>Course Learning Outcomes (CLOs)</th><th class="c">PO1</th><th class="c">PO2</th><th class="c">PO3</th><th class="c">PO4</th><th class="c">PO5</th><th class="c">PO6</th></tr>
+  <tr>
+    <td style="width:24%;">
+      <p><strong>Mission</strong></p>
+      <p>${e(CourseSyllabus.defaultMission)}</p>
+      <p><strong>Vision</strong></p>
+      <p>${e(CourseSyllabus.defaultVision)}</p>
+      <p><strong>Core Values</strong></p>
+      <p>${e(CourseSyllabus.defaultCoreValues)}</p>
+      <p><strong>Philosophy</strong></p>
+      <p>${e(CourseSyllabus.defaultPhilosophy)}</p>
+    </td>
+    <td style="width:50%; padding:0;">
+      <div class="band spaced" style="padding:5px; border-bottom:1px solid #000;">COURSE DESCRIPTION</div>
+      <div style="padding:8px 10px; min-height:70px;">${nl(s.courseDescription)}</div>
+      <div class="band spaced" style="padding:5px; border-top:1px solid #000; border-bottom:1px solid #000;">COURSE OBJECTIVES</div>
+      <div style="padding:8px 10px; min-height:70px;">${nl(s.courseObjectives)}</div>
+      <div class="band spaced" style="padding:5px; border-top:1px solid #000; border-bottom:1px solid #000;">SIGNATORIES</div>
+      <div style="padding:14px 12px; display:flex; justify-content:space-between;">
+        <div style="width:48%;">
+          <div>Recommending Approval:</div>
+          <div style="margin-top:34px; font-style:italic;">${e(s.recommendingApproval)}</div>
+        </div>
+        <div style="width:48%;">
+          <div>APPROVED:</div>
+          <div style="margin-top:26px; font-weight:700;">${e(s.approvedBy)}</div>
+          <div style="font-style:italic;">OIC- Dean, Academic Affairs</div>
+        </div>
+      </div>
+    </td>
+    <td style="width:26%;">
+      <p><strong>Program Outcomes</strong></p>
+      $poHtml
+    </td>
+  </tr>
+</table>
+
+<!-- PAGE 2: CLO-PO Mapping & Course Outline -->
+<div class="page-break"></div>
+<div class="sec-title">COURSE OUTCOME–PROGRAM OBJECTIVE MAPPING</div>
+<table class="syl-tbl">
+  <tr>
+    <th style="width:64%;">Course Learning Outcomes (CLOs)</th>
+    <th class="c" style="width:6%;">PO1</th>
+    <th class="c" style="width:6%;">PO2</th>
+    <th class="c" style="width:6%;">PO3</th>
+    <th class="c" style="width:6%;">PO4</th>
+    <th class="c" style="width:6%;">PO5</th>
+    <th class="c" style="width:6%;">PO6</th>
+  </tr>
   $cloRows
 </table>
-<div class="sec-title">Course Outline and Timeframe</div>
+
+<div class="sec-title" style="margin-top:16px;">COURSE OUTLINE AND TIMEFRAME</div>
 <table class="syl-tbl">
-  <tr><th style="width:24%;">COURSE OUTLINE AND TIMEFRAME</th><th>COURSE CONTENT/SUBJECT MATTER</th></tr>
+  <tr>
+    <th class="c" style="width:24%;">COURSE OUTLINE AND TIMEFRAME</th>
+    <th class="c" style="width:76%;">COURSE CONTENT/SUBJECT MATTER</th>
+  </tr>
   $outlineRows
 </table>
+
+<!-- PAGE 3: Summative Alignment, Required Outputs & Learning Plan -->
+<div class="page-break"></div>
 <div class="sec-title">Alignment of Course Outcomes with Summative Assessment Tasks</div>
 <table class="syl-tbl">
-  <tr><th>Course Objectives (Outcome)</th><th>Summative Assessment Task</th></tr>
+  <tr>
+    <th class="c" style="width:65%;">Course Objectives (Outcome)</th>
+    <th class="c" style="width:35%;">Summative Assessment Task</th>
+  </tr>
   $summativeRows
 </table>
-<div class="sec-title">Required Learning Outputs</div>
+
+<div class="sec-title" style="margin-top:14px;">Required Learning Outputs</div>
 <table class="syl-tbl">
-  <tr><th style="width:22%;">Output</th><th>Description</th><th style="width:18%;">CLO Alignment</th></tr>
+  <tr>
+    <th style="width:20%;">Output</th>
+    <th style="width:62%;">Description</th>
+    <th style="width:18%;">CLO Alignment</th>
+  </tr>
   $outputRows
 </table>
-<div class="sec-title">Learning Plan</div>
+
+<div class="sec-title" style="margin-top:16px; text-align:center;">LEARNING PLAN</div>
 <table class="syl-tbl">
-  <tr><th>Desired Learning Outcome</th><th>Course Content/Subject Matter</th><th>Textbooks/References</th><th>Teaching and Learning Activities</th><th>Assessment of Tasks</th><th>Resource Materials</th><th>Time Table</th></tr>
+  <tr>
+    <th style="width:15%;">Desired Learning Outcome</th>
+    <th style="width:19%;">Course Content/ Subject Matter</th>
+    <th style="width:14%;">Textbooks/References</th>
+    <th style="width:16%;">Teaching and Learning Activities</th>
+    <th style="width:14%;">Assessment of Tasks</th>
+    <th style="width:12%;">Resource Materials</th>
+    <th style="width:10%;">Time Table</th>
+  </tr>
   ${periodRows('Prelim', 'PRELIMINARY EXAMINATION', 'Week 5')}
   ${periodRows('Midterm', 'MIDTERM EXAMINATION', 'Week 10')}
   ${periodRows('Finals', 'FINAL EXAMINATION', 'Week 18')}
 </table>
-<div class="sec-title">References &amp; Course Requirements</div>
+
+<!-- PAGE 4: References, Course Requirements & Classroom Policies -->
+<div class="page-break"></div>
 <table class="syl-tbl">
-  <tr><td><strong>Required Textbooks (2020–2026):</strong><br>${nl(s.requiredTextbooks)}<br><br><strong>Supplementary Resources:</strong><br>${nl(s.supplementaryResources)}</td></tr>
+  <tr>
+    <td>
+      <p><strong>REFERENCES:</strong></p>
+      <p style="margin-left:16px;"><strong>Required Textbooks</strong><br><span style="font-size:9.5px;">(Insert current references, 2020-2026)</span><br>${nl(s.requiredTextbooks)}</p>
+      <p style="margin-left:16px;"><strong>Supplementary Resources</strong><br>${nl(s.supplementaryResources)}</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <p><strong>Course Requirements:</strong></p>
+      <table class="syl-tbl" style="margin:6px 0 12px;">
+        <tr>
+          <th style="width:16%;">Period</th>
+          <th style="width:66%;">Required Activities and Outputs</th>
+          <th style="width:18%;">CLO Alignment</th>
+        </tr>
+        $reqRows
+      </table>
+      <p><strong>CLASSROOM POLICIES:</strong></p>
+      <p style="line-height:1.45;">${nl(s.classroomPolicies)}</p>
+    </td>
+  </tr>
 </table>
+
+<!-- PAGE 5: Course Assessment Rubric, Grading System, Scale Rating & Final Signatories -->
+<div class="page-break"></div>
+<div class="sec-title">COURSE ASSESSMENT RUBRIC</div>
 <table class="syl-tbl">
-  <tr><th style="width:16%;">Period</th><th>Required Activities and Outputs</th><th style="width:18%;">CLO Alignment</th></tr>
-  $reqRows
-</table>
-<div class="sec-title">Classroom Policies</div>
-<table class="syl-tbl"><tr><td>${nl(s.classroomPolicies)}</td></tr></table>
-<div class="sec-title">Course Assessment Rubric</div>
-<table class="syl-tbl">
-  <tr><th>Criterion</th><th>Excellent 16–20</th><th>Good 11–15</th><th>Fair 6–10</th><th>Needs Improvement 0–5</th></tr>
+  <tr>
+    <th style="width:20%;">Criterion</th>
+    <th style="width:20%;">Excellent 16–20</th>
+    <th style="width:20%;">Good 11–15</th>
+    <th style="width:20%;">Fair 6–10</th>
+    <th style="width:20%;">Needs Improvement 0–5</th>
+  </tr>
   $rubricRows
 </table>
-<div class="sigs">
-  <div class="sig"><div class="rule"></div><div class="name">${e(s.preparedBy.isEmpty ? s.professor : s.preparedBy)}</div><div class="role">Prepared by · Professor</div></div>
-  <div class="sig"><div class="rule"></div><div class="name">${e(s.recommendingApproval)}</div><div class="role">Recommending Approval · Program Head</div></div>
-  <div class="sig"><div class="rule"></div><div class="name">${e(s.approvedBy)}</div><div class="role">APPROVED · OIC- Dean, Academic Affairs</div></div>
+
+<div class="grade-wrap avoid-break">
+  <div class="grade-box">
+    <p style="margin:0 0 6px;"><strong>Grading System</strong></p>
+    <p style="margin:0 0 10px;">All programs of GRC shall observe the institutional grading system to ensure uniformity in giving our students numerical grades.</p>
+    <p style="margin:0 0 4px;"><strong>Prelim and Midterm</strong></p>
+    <table>
+      <tr><td><strong>Class Standing</strong></td><td class="c"><strong>65%</strong></td></tr>
+      <tr><td style="padding-left:18px;">Attendance</td><td class="c">5%</td></tr>
+      <tr><td style="padding-left:18px;">Recitation</td><td class="c">10%</td></tr>
+      <tr><td style="padding-left:18px;">Quizzes</td><td class="c">30%</td></tr>
+      <tr><td style="padding-left:18px;">Assignment/Output</td><td class="c">20%</td></tr>
+      <tr><td><strong>Major Exam</strong></td><td class="c"><strong>35%</strong></td></tr>
+      <tr><td style="padding-left:18px;">Prelim</td><td class="c">10%</td></tr>
+      <tr><td style="padding-left:18px;">Midterm</td><td class="c">25%</td></tr>
+      <tr><td style="padding-left:18px;"><strong>TOTAL</strong></td><td class="c"><strong>100%</strong></td></tr>
+    </table>
+    <p style="margin:10px 0 4px;"><strong>Finals</strong></p>
+    <table>
+      <tr><td><strong>Class Standing</strong></td><td class="c"><strong>65%</strong></td></tr>
+      <tr><td style="padding-left:18px;">Attendance</td><td class="c">5%</td></tr>
+      <tr><td style="padding-left:18px;">Recitation</td><td class="c">10%</td></tr>
+      <tr><td style="padding-left:18px;">Quizzes</td><td class="c">30%</td></tr>
+      <tr><td style="padding-left:18px;">Assignment/Output</td><td class="c">20%</td></tr>
+      <tr><td><strong>Major Exam</strong></td><td class="c"><strong>35%</strong></td></tr>
+      <tr><td style="padding-left:18px;">Final Exam</td><td class="c">35%</td></tr>
+      <tr><td style="padding-left:18px;"><strong>TOTAL</strong></td><td class="c"><strong>100%</strong></td></tr>
+    </table>
+  </div>
+  <div class="scale-box">
+    <table class="syl-tbl" style="margin:0;">
+      <tr><th class="c">% Scale Rating</th><th class="c">Numerical Rating</th><th class="c">Remarks</th></tr>
+      <tr><td class="c">97 – 100</td><td class="c">1.00</td><td class="c">Highly Excellent</td></tr>
+      <tr><td class="c">94 – 96</td><td class="c">1.25</td><td class="c">Excellent</td></tr>
+      <tr><td class="c">91 – 93</td><td class="c">1.50</td><td class="c">Very Superior</td></tr>
+      <tr><td class="c">88 – 90</td><td class="c">1.75</td><td class="c">Superior</td></tr>
+      <tr><td class="c">85 – 87</td><td class="c">2.00</td><td class="c">Very Good</td></tr>
+      <tr><td class="c">82 – 84</td><td class="c">2.25</td><td class="c">Good</td></tr>
+      <tr><td class="c">79 – 81</td><td class="c">2.50</td><td class="c">Satisfactory</td></tr>
+      <tr><td class="c">76 – 78</td><td class="c">2.75</td><td class="c">Fair</td></tr>
+      <tr><td class="c">75</td><td class="c">3.00</td><td class="c">Passed</td></tr>
+      <tr><td class="c">Below 75</td><td class="c">5.00</td><td class="c">Failed</td></tr>
+      <tr><td class="c">-</td><td class="c">INC</td><td class="c">Incomplete</td></tr>
+      <tr><td class="c">-</td><td class="c">UD</td><td class="c">Unofficially Dropped</td></tr>
+      <tr><td class="c">-</td><td class="c">OD</td><td class="c">Officially Dropped</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="sig-row avoid-break">
+  <div class="sig-col">
+    <div>Prepared by:</div>
+    <div class="sig-name">${e(s.preparedBy.isEmpty ? s.professor : s.preparedBy)}</div>
+    <div class="sig-role">Professor</div>
+  </div>
+  <div class="sig-col">
+    <div>Recommending Approval:</div>
+    <div class="sig-name">&nbsp;</div>
+    <div class="sig-role">${e(s.recommendingApproval)}</div>
+  </div>
+  <div class="sig-col">
+    <div>APPROVED:</div>
+    <div class="sig-name">${e(s.approvedBy)}</div>
+    <div class="sig-role">OIC- Dean, Academic Affairs</div>
+  </div>
 </div>
 ''';
 
