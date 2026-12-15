@@ -33,3 +33,4 @@ Part of [[Home]].
 - `workspace_view_test.dart` — Teacher Class Page header card, tabs, and announcement form render at desktop/mobile widths
 - `lessons_view_test.dart` — Lessons stat cards, status filters, and module groups render at desktop/mobile widths
 - `syllabus_view_test.dart` — CourseSyllabus JSON round-trip and SyllabusView version history tracking
+- `activity_edit_and_schedule_test.dart` — Section-locked activity editing and scheduled post auto-visibility

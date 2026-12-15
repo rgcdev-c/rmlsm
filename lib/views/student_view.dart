@@ -1062,7 +1062,7 @@ class _StudentViewState extends State<StudentView> {
     // grade sheets, so a student who joined with one invite code still sees
     // every activity posted to the section.
     final activeActivities = widget.state.activities
-        .where((a) => a.sectionId == widget.state.activeSectionId && !a.id.startsWith('att_'))
+        .where((a) => a.isLive && a.sectionId == widget.state.activeSectionId && !a.id.startsWith('att_'))
         .toList();
 
     return Container(

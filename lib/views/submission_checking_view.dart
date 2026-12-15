@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import '../utils/date_format.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SubmissionCheckingView extends StatefulWidget {
@@ -759,9 +760,11 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
                 Text(
                   linked
                       ? '${activity.categoryName} · $periodLabel · HPS ${activity.hps.toInt()}'
-                      : activity.isPublished
-                          ? 'This activity is not linked to the gradebook.'
-                          : 'This activity is still a draft — publish it to release scores.',
+                      : activity.isScheduled
+                          ? 'Scheduled to post on ${formatRawDateTime(activity.publishAt!)} — publish now to release scores early.'
+                          : activity.isPublished
+                              ? 'This activity is not linked to the gradebook.'
+                              : 'This activity is still a draft — publish it to release scores.',
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -812,7 +815,7 @@ class _SubmissionCheckingViewState extends State<SubmissionCheckingView> {
           child: ElevatedButton(
             onPressed: () {
               onSave();
-              if (!activity.isPublished) {
+              if (!activity.isLive) {
                 widget.state.setActivityPublished(activity.id, true);
               }
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(

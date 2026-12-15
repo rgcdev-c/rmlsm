@@ -125,12 +125,14 @@ async function sendDeadlineReminders(admin: Admin) {
   const floor = new Date(now - DAY_MS).toISOString().slice(0, 10);
   const { data: acts } = await admin
     .from('activities')
-    .select('id, title, section_id, date')
+    .select('id, title, section_id, date, questions')
     .eq('is_published', true)
     .is('reminder_sent_at', null)
     .gte('date', floor);
 
-  const due = (acts ?? []).filter((a: { date: string }) => {
+  const due = (acts ?? []).filter((a: { date: string; questions?: { publishAt?: string } }) => {
+    const pubAt = a.questions?.publishAt ? dueAt(a.questions.publishAt) : NaN;
+    if (!Number.isNaN(pubAt) && pubAt > now) return false;
     const t = dueAt(a.date);
     return !Number.isNaN(t) && t > now && t <= now + DAY_MS;
   });

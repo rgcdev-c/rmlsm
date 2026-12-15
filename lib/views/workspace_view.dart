@@ -712,20 +712,24 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                             ),
                           ),
                         ),
-                        if (!act.isPublished) ...[
+                        if (!act.isLive) ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: act.isScheduled
+                                  ? const Color(0xFFDBEAFE)
+                                  : const Color(0xFFFEF3C7),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              'DRAFT',
+                              act.isScheduled ? 'SCHEDULED' : 'DRAFT',
                               style: GoogleFonts.inter(
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF92400E),
+                                color: act.isScheduled
+                                    ? const Color(0xFF1E40AF)
+                                    : const Color(0xFF92400E),
                               ),
                             ),
                           ),

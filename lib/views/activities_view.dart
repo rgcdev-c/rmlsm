@@ -45,9 +45,10 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   String _selectedPeriod = 'Midterm';
   bool _syncGradebook = true;
 
-  /// Publish immediately, or hold the activity as a draft that students cannot
-  /// see and that is excluded from computed grades until released.
-  bool _publishNow = true;
+  /// Posting mode: 'now' (publish immediately), 'schedule' (auto-post at
+  /// [_scheduledPublishAt]), or 'draft' (hidden until manually published).
+  String _publishMode = 'now';
+  DateTime? _scheduledPublishAt;
   bool _studentSubmissions = true;
   bool _linkOnlySubmission = false;
   bool _discussionGraded = true; // Graded discussion toggle
@@ -223,49 +224,26 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       _syncGradebook = activity.isLinkedToGradebook;
       _studentSubmissions = activity.allowOnlineSubmission;
       _linkOnlySubmission = activity.linkOnlySubmission;
-      _publishNow = activity.isPublished;
-
-      final baseId = _extractBaseId(activity.id);
-      final matching = widget.state.allActivities.where((a) {
-        return _extractBaseId(a.id) == baseId;
-      }).toList();
-
-      if (matching.isNotEmpty) {
-        final Map<String, List<String>> dateGroups = {};
-        final Map<String, Activity> sampleActs = {};
-        for (var act in matching) {
-          final key = '${act.date}_${act.availableFrom}_${act.until}';
-          dateGroups.putIfAbsent(key, () => []).add(act.sectionId);
-          sampleActs[key] = act;
-        }
-
-        final allSectionIds = widget.state.activeCourseSections.map((s) => s.id).toList();
-
-        _assignments = dateGroups.entries.map((entry) {
-          final key = entry.key;
-          final secIds = entry.value;
-          final act = sampleActs[key]!;
-
-          final isEveryone = allSectionIds.isNotEmpty &&
-              allSectionIds.every((id) => secIds.contains(id));
-
-          return ActivityAssignmentOverride(
-            targetSectionIds: isEveryone ? ['everyone'] : secIds,
-            dueDateTime: DateTime.tryParse(act.date),
-            availableFrom: act.availableFrom != null ? DateTime.tryParse(act.availableFrom!) : null,
-            until: act.until != null ? DateTime.tryParse(act.until!) : null,
-          );
-        }).toList();
+      if (!activity.isPublished) {
+        _publishMode = 'draft';
+        _scheduledPublishAt = null;
+      } else if (activity.isScheduled) {
+        _publishMode = 'schedule';
+        _scheduledPublishAt = DateTime.tryParse(activity.publishAt!);
       } else {
-        _assignments = [
-          ActivityAssignmentOverride(
-            targetSectionIds: [activity.sectionId],
-            dueDateTime: DateTime.tryParse(activity.date),
-            availableFrom: activity.availableFrom != null ? DateTime.tryParse(activity.availableFrom!) : null,
-            until: activity.until != null ? DateTime.tryParse(activity.until!) : null,
-          )
-        ];
+        _publishMode = 'now';
+        _scheduledPublishAt = null;
       }
+
+      // Editing a section's activity stays scoped and locked to that specific section.
+      _assignments = [
+        ActivityAssignmentOverride(
+          targetSectionIds: [activity.sectionId],
+          dueDateTime: DateTime.tryParse(activity.date),
+          availableFrom: activity.availableFrom != null ? DateTime.tryParse(activity.availableFrom!) : null,
+          until: activity.until != null ? DateTime.tryParse(activity.until!) : null,
+        ),
+      ];
     });
   }
 
@@ -600,7 +578,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     _syncGradebook = true;
                     _studentSubmissions = true;
                     _linkOnlySubmission = false;
-                    _publishNow = true;
+                    _publishMode = 'now';
+                    _scheduledPublishAt = null;
                     _assignments = [
                       ActivityAssignmentOverride(
                         targetSectionIds: ['everyone'],
@@ -742,6 +721,41 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     ),
                                   ),
                                 ),
+                                if (activity.isScheduled) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDBEAFE),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'SCHEDULED · ${formatRawDateTime(activity.publishAt!)}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF1E40AF),
+                                      ),
+                                    ),
+                                  ),
+                                ] else if (!activity.isPublished) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'DRAFT',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 6),
@@ -954,15 +968,50 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Row(
+                        Wrap(
+                          spacing: 20,
+                          runSpacing: 8,
                           children: [
-                            const Icon(Icons.event, size: 14, color: Color(0xFF64748B)),
-                            const SizedBox(width: 6),
-                            Text('Due: ${formatRawDateTime(activity.date)}', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
-                            const SizedBox(width: 20),
-                            const Icon(Icons.star_outline, size: 14, color: Color(0xFF64748B)),
-                            const SizedBox(width: 6),
-                            Text('HPS Limit: ${activity.hps.toInt()} PTS', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.event, size: 14, color: Color(0xFF64748B)),
+                                const SizedBox(width: 6),
+                                Text('Due: ${formatRawDateTime(activity.date)}', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_outline, size: 14, color: Color(0xFF64748B)),
+                                const SizedBox(width: 6),
+                                Text('HPS Limit: ${activity.hps.toInt()} PTS', style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B))),
+                              ],
+                            ),
+                            if (activity.isScheduled)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.schedule_send, size: 14, color: Color(0xFF1D4ED8)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Posts on: ${formatRawDateTime(activity.publishAt!)}',
+                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF1D4ED8)),
+                                  ),
+                                ],
+                              )
+                            else if (!activity.isPublished)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.edit_note, size: 16, color: Color(0xFFB45309)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Draft (Hidden from students)',
+                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFFB45309)),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                         const Divider(height: 32, color: Color(0xFFE2E8F0)),
@@ -1908,9 +1957,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           activeColor: const Color(0xFF9E0B0F),
                           onChanged: (val) => setState(() => _syncGradebook = val ?? true),
                         ),
-                        Text(
-                          'Automatically synchronize scores to connected Gradebook column',
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                        Expanded(
+                          child: Text(
+                            'Automatically synchronize scores to connected Gradebook column',
+                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                          ),
                         ),
                       ],
                     ),
@@ -1921,9 +1972,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           activeColor: const Color(0xFF9E0B0F),
                           onChanged: (val) => setState(() => _studentSubmissions = val ?? true),
                         ),
-                        Text(
-                          'Enable online student submission uploads',
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                        Expanded(
+                          child: Text(
+                            'Enable online student submission uploads',
+                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                          ),
                         ),
                       ],
                     ),
@@ -1943,26 +1996,73 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                         ],
                       ),
-                    Row(
+                    const SizedBox(height: 16),
+                    _buildInputLabel('Post Schedule & Visibility'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Checkbox(
-                          value: _publishNow,
-                          activeColor: const Color(0xFF9E0B0F),
-                          onChanged: (val) => setState(() => _publishNow = val ?? true),
-                        ),
-                        Expanded(
-                          child: Text(
-                            _publishNow
-                                ? 'Publish now — visible to students and counted in computed grades'
-                                : 'Save as draft — hidden from students and excluded from computed grades',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: _publishNow ? const Color(0xFF475569) : const Color(0xFFB45309),
+                        for (final opt in [
+                          ('now', 'Publish Now', Icons.publish_rounded),
+                          ('schedule', 'Schedule Post', Icons.schedule_send_rounded),
+                          ('draft', 'Save as Draft', Icons.edit_note_rounded),
+                        ])
+                          ChoiceChip(
+                            avatar: Icon(
+                              opt.$3,
+                              size: 15,
+                              color: _publishMode == opt.$1
+                                  ? const Color(0xFF9E0B0F)
+                                  : const Color(0xFF64748B),
                             ),
+                            label: Text(opt.$2),
+                            selected: _publishMode == opt.$1,
+                            showCheckmark: false,
+                            selectedColor: const Color(0xFFFEF2F2),
+                            labelStyle: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              fontWeight: _publishMode == opt.$1 ? FontWeight.w700 : FontWeight.w500,
+                              color: _publishMode == opt.$1
+                                  ? const Color(0xFF9E0B0F)
+                                  : const Color(0xFF64748B),
+                            ),
+                            onSelected: (_) => setState(() {
+                              _publishMode = opt.$1;
+                              if (_publishMode == 'schedule' && _scheduledPublishAt == null) {
+                                final tomorrow = DateTime.now().add(const Duration(days: 1));
+                                _scheduledPublishAt = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 8, 0);
+                              }
+                            }),
                           ),
-                        ),
                       ],
+                    ),
+                    if (_publishMode == 'schedule') ...[
+                      const SizedBox(height: 12),
+                      _buildInputLabel('Scheduled Post Date & Time *'),
+                      const SizedBox(height: 6),
+                      _buildOverrideDatePicker(
+                        'Select date & time to auto-publish',
+                        _scheduledPublishAt,
+                        (newDt) => setState(() => _scheduledPublishAt = newDt),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      _publishMode == 'now'
+                          ? 'Publish now — visible to students immediately and counted in computed grades.'
+                          : _publishMode == 'schedule'
+                              ? 'Scheduled post — hidden from students and excluded from computed grades until the scheduled date & time.'
+                              : 'Save as draft — hidden from students and excluded from computed grades.',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _publishMode == 'now'
+                            ? const Color(0xFF475569)
+                            : _publishMode == 'schedule'
+                                ? const Color(0xFF1D4ED8)
+                                : const Color(0xFFB45309),
+                      ),
                     ),
                     const SizedBox(height: 24),
 
@@ -2062,14 +2162,37 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                 }
                               }
 
+                              if (_publishMode == 'schedule') {
+                                if (_scheduledPublishAt == null) {
+                                  setState(() => _createStep = 1);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Please select a Scheduled Post Date & Time.'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                if (!_scheduledPublishAt!.isAfter(DateTime.now())) {
+                                  setState(() => _createStep = 1);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Scheduled post time must be in the future (or choose Publish Now).'),
+                                      backgroundColor: Colors.orange,
+                                    ),
+                                  );
+                                  return;
+                                }
+                              }
+
                               // HPS lives on an earlier step, so it is unmounted here and
                               // Form.validate() skips it; parse defensively instead of throwing.
                               final double? hps = double.tryParse(_hpsController.text.trim());
                               if (hps == null || hps <= 0) {
-                                setState(() => _createStep = 1);
+                                setState(() => _createStep = 0);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Enter a valid HPS in Schedule & Options.'),
+                                    content: Text('Enter a valid HPS in Details & Lesson.'),
                                     backgroundColor: Colors.orange,
                                   ),
                                 );
@@ -2080,93 +2203,113 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   : _selectedPeriod == 'FinalPeriod'
                                       ? GradingPeriod.finalPeriod
                                       : GradingPeriod.prelim;
+                              final bool isPublished = _publishMode != 'draft';
+                              final String? publishAtIso = _publishMode == 'schedule'
+                                  ? _scheduledPublishAt!.toIso8601String()
+                                  : null;
 
-                              final baseId = _editingActivityBase != null
-                                  ? _extractBaseId(_editingActivityBase!.id)
-                                  : 'act_${DateTime.now().millisecondsSinceEpoch}';
-
-                              // If editing, update the existing section copies in place so
-                              // their grade records and student submissions survive; only
-                              // copies for sections no longer assigned are deleted.
-                              final existingIds = _editingActivityBase != null
-                                  ? widget.state.allActivities
-                                      .where((a) => _extractBaseId(a.id) == baseId)
-                                      .map((a) => a.id)
-                                      .toSet()
-                                  : <String>{};
-                              final postedIds = <String>{};
-
-                              // Get all section IDs of the active subject
-                              final allSectionIds = widget.state.activeSubjectSections.map((s) => s.id).toList();
-
-                              // Create Activities for each override group and resolved section target
-                              for (var override in _assignments) {
-                                final List<String> resolvedSectionIds = [];
-                                for (var secId in override.targetSectionIds) {
-                                  if (secId == 'everyone') {
-                                    resolvedSectionIds.addAll(allSectionIds);
-                                  } else {
-                                    resolvedSectionIds.add(secId);
-                                  }
+                              if (_editingActivityBase != null) {
+                                // Update ONLY this section's activity so other sections' copies stay untouched.
+                                final override = _assignments.first;
+                                final editing = _editingActivityBase!;
+                                final updatedAct = Activity(
+                                  id: editing.id,
+                                  title: '${_selectedType}: ${_titleController.text}',
+                                  categoryName: _selectedCategory,
+                                  hps: hps,
+                                  date: override.dueDateTime!.toIso8601String(),
+                                  period: period,
+                                  sectionId: editing.sectionId,
+                                  questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
+                                  availableFrom: override.availableFrom?.toIso8601String(),
+                                  until: override.until?.toIso8601String(),
+                                  publishAt: publishAtIso,
+                                  instructions: _instructionsController.text.trim(),
+                                  allowOnlineSubmission: _studentSubmissions,
+                                  linkOnlySubmission: _linkOnlySubmission,
+                                  isLinkedToGradebook: _selectedType == 'Discussion'
+                                      ? _discussionGraded && _syncGradebook
+                                      : _syncGradebook,
+                                  isPublished: isPublished,
+                                  activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
+                                );
+                                await widget.state.updateActivity(updatedAct);
+                                if (_selectedActivity?.id == updatedAct.id) {
+                                  _selectedActivity = updatedAct;
                                 }
 
-                                final uniqueSections = resolvedSectionIds.toSet().toList();
-                                for (var targetSecId in uniqueSections) {
-                                  final String actId = '${baseId}_$targetSecId';
-                                  final newAct = Activity(
-                                    id: actId,
-                                    title: '${_selectedType}: ${_titleController.text}',
-                                    categoryName: _selectedCategory,
-                                    hps: hps,
-                                    date: override.dueDateTime!.toIso8601String(),
-                                    period: period,
-                                    sectionId: targetSecId,
-                                    questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
-                                    availableFrom: override.availableFrom?.toIso8601String(),
-                                    until: override.until?.toIso8601String(),
-                                    // These were previously collected on the form
-                                    // and then discarded on save.
-                                    instructions: _instructionsController.text.trim(),
-                                    allowOnlineSubmission: _studentSubmissions,
-                                    linkOnlySubmission: _linkOnlySubmission,
-                                    isLinkedToGradebook: _selectedType == 'Discussion'
-                                        ? _discussionGraded && _syncGradebook
-                                        : _syncGradebook,
-                                    isPublished: _publishNow,
-                                    activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
-                                  );
-                                  if (existingIds.contains(actId)) {
-                                    await widget.state.updateActivity(newAct);
-                                  } else {
-                                    await widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                // Sync linked lesson strictly within this section.
+                                for (final lesson in widget.state.lessons) {
+                                  if (lesson.relatedActivityId == editing.id && lesson.id != _linkedLessonId) {
+                                    await widget.state.updateLesson(lesson.copyWith(relatedActivityId: ''));
+                                  } else if (lesson.id == _linkedLessonId && lesson.relatedActivityId != editing.id) {
+                                    await widget.state.updateLesson(lesson.copyWith(relatedActivityId: editing.id));
                                   }
-                                  postedIds.add(actId);
                                 }
-                              }
+                              } else {
+                                final baseId = 'act_${DateTime.now().millisecondsSinceEpoch}';
+                                final postedIds = <String>{};
+                                final allSectionIds = widget.state.activeSubjectSections.map((s) => s.id).toList();
 
-                              for (final staleId in existingIds.difference(postedIds)) {
-                                await widget.state.deleteActivity(staleId);
-                              }
+                                for (var override in _assignments) {
+                                  final List<String> resolvedSectionIds = [];
+                                  for (var secId in override.targetSectionIds) {
+                                    if (secId == 'everyone') {
+                                      resolvedSectionIds.addAll(allSectionIds);
+                                    } else {
+                                      resolvedSectionIds.add(secId);
+                                    }
+                                  }
 
-                              // Link chosen lesson (and its matching copies in other assigned sections)
-                              // after the activity rows exist in Supabase so the FK constraint holds.
-                              if (_linkedLessonId != null) {
-                                final lIdx = widget.state.lessons
-                                    .indexWhere((l) => l.id == _linkedLessonId);
-                                if (lIdx != -1) {
-                                  final chosen = widget.state.lessons[lIdx];
-                                  final matchingLessons = widget.state.allLessons.where((l) {
-                                    final actIdForSec = '${baseId}_${l.sectionId}';
-                                    if (!postedIds.contains(actIdForSec)) return false;
-                                    return l.id == chosen.id ||
-                                        (l.title == chosen.title && l.duration == chosen.duration);
-                                  }).toList();
-                                  for (final lesson in matchingLessons) {
-                                    await widget.state.updateLesson(
-                                      lesson.copyWith(
-                                        relatedActivityId: '${baseId}_${lesson.sectionId}',
-                                      ),
+                                  final uniqueSections = resolvedSectionIds.toSet().toList();
+                                  for (var targetSecId in uniqueSections) {
+                                    final String actId = '${baseId}_$targetSecId';
+                                    final newAct = Activity(
+                                      id: actId,
+                                      title: '${_selectedType}: ${_titleController.text}',
+                                      categoryName: _selectedCategory,
+                                      hps: hps,
+                                      date: override.dueDateTime!.toIso8601String(),
+                                      period: period,
+                                      sectionId: targetSecId,
+                                      questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
+                                      availableFrom: override.availableFrom?.toIso8601String(),
+                                      until: override.until?.toIso8601String(),
+                                      publishAt: publishAtIso,
+                                      instructions: _instructionsController.text.trim(),
+                                      allowOnlineSubmission: _studentSubmissions,
+                                      linkOnlySubmission: _linkOnlySubmission,
+                                      isLinkedToGradebook: _selectedType == 'Discussion'
+                                          ? _discussionGraded && _syncGradebook
+                                          : _syncGradebook,
+                                      isPublished: isPublished,
+                                      activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                     );
+                                    await widget.state.addActivity(newAct, targetSectionId: targetSecId);
+                                    postedIds.add(actId);
+                                  }
+                                }
+
+                                // Link chosen lesson (and its matching copies in other assigned sections)
+                                // after the activity rows exist in Supabase so the FK constraint holds.
+                                if (_linkedLessonId != null) {
+                                  final lIdx = widget.state.lessons
+                                      .indexWhere((l) => l.id == _linkedLessonId);
+                                  if (lIdx != -1) {
+                                    final chosen = widget.state.lessons[lIdx];
+                                    final matchingLessons = widget.state.allLessons.where((l) {
+                                      final actIdForSec = '${baseId}_${l.sectionId}';
+                                      if (!postedIds.contains(actIdForSec)) return false;
+                                      return l.id == chosen.id ||
+                                          (l.title == chosen.title && l.duration == chosen.duration);
+                                    }).toList();
+                                    for (final lesson in matchingLessons) {
+                                      await widget.state.updateLesson(
+                                        lesson.copyWith(
+                                          relatedActivityId: '${baseId}_${lesson.sectionId}',
+                                        ),
+                                      );
+                                    }
                                   }
                                 }
                               }
@@ -2174,8 +2317,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(_editingActivityBase != null
-                                      ? 'Activity updated!'
-                                      : 'Activity published!'),
+                                      ? (_publishMode == 'schedule'
+                                          ? 'Activity scheduled for ${formatDateTime(_scheduledPublishAt!)}!'
+                                          : 'Activity updated!')
+                                      : _publishMode == 'schedule'
+                                          ? 'Activity scheduled for ${formatDateTime(_scheduledPublishAt!)}!'
+                                          : _publishMode == 'now'
+                                              ? 'Activity published!'
+                                              : 'Draft saved!'),
                                   backgroundColor: const Color(0xFF059669),
                                 ),
                               );
@@ -2202,7 +2351,11 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                           child: Text(_editingActivityBase != null
                               ? 'Save Changes'
-                              : (_publishNow ? 'Publish Activity' : 'Save as Draft')),
+                              : _publishMode == 'schedule'
+                                  ? 'Schedule Activity'
+                                  : _publishMode == 'now'
+                                      ? 'Publish Activity'
+                                      : 'Save as Draft'),
                         ),
                       ],
                     ),
@@ -2308,24 +2461,27 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Quiz Questions Builder',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Quiz Questions Builder',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Build quiz items. HPS will lock and sum points automatically.',
-                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Build quiz items. HPS will lock and sum points automatically.',
+                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 12),
             PopupMenuButton<String>(
               onSelected: (type) {
                 setState(() {
@@ -2926,6 +3082,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   // CANVAS-STYLE ASSIGN TO OVERRIDES
   // ==========================================
   Widget _buildAssignmentOverridesSection() {
+    final isEditing = _editingActivityBase != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2937,7 +3094,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 const Icon(Icons.assignment_ind, color: Color(0xFF9E0B0F), size: 20),
                 const SizedBox(width: 8),
                 Text(
-                  'Assign To Overrides',
+                  isEditing ? 'Section Assignment & Deadlines' : 'Assign To Overrides',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -2946,27 +3103,28 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                 ),
               ],
             ),
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _assignments.add(
-                    ActivityAssignmentOverride(
-                      targetSectionIds: [],
-                      dueDateTime: null,
-                    ),
-                  );
-                });
-              },
-              icon: const Icon(Icons.add, size: 16, color: Color(0xFF9E0B0F)),
-              label: Text(
-                'Add Assign To Override',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF9E0B0F),
+            if (!isEditing)
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _assignments.add(
+                      ActivityAssignmentOverride(
+                        targetSectionIds: [],
+                        dueDateTime: null,
+                      ),
+                    );
+                  });
+                },
+                icon: const Icon(Icons.add, size: 16, color: Color(0xFF9E0B0F)),
+                label: Text(
+                  'Add Assign To Override',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF9E0B0F),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -2999,6 +3157,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
 
   Widget _buildOverrideCard(int index) {
     final override = _assignments[index];
+    final isEditing = _editingActivityBase != null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -3016,29 +3175,31 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Override Group #${index + 1}',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF475569),
+          if (!isEditing) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Override Group #${index + 1}',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF475569),
+                  ),
                 ),
-              ),
-              if (_assignments.length > 1)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
-                  onPressed: () {
-                    setState(() {
-                      _assignments.removeAt(index);
-                    });
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
+                if (_assignments.length > 1)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+                    onPressed: () {
+                      setState(() {
+                        _assignments.removeAt(index);
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           _buildInputLabel('Assign To *'),
           const SizedBox(height: 6),
           _buildAssignToPicker(index),
@@ -3121,6 +3282,39 @@ class _ActivitiesViewState extends State<ActivitiesView> {
 
   Widget _buildAssignToPicker(int index) {
     final override = _assignments[index];
+    if (_editingActivityBase != null) {
+      final lockedSecId = override.targetSectionIds.isNotEmpty
+          ? override.targetSectionIds.first
+          : _editingActivityBase!.sectionId;
+      final match = widget.state.sections.firstWhere(
+        (s) => s.id == lockedSecId,
+        orElse: () => Section(id: lockedSecId, name: lockedSecId, courseId: ''),
+      );
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.lock, size: 14, color: Color(0xFF64748B)),
+            const SizedBox(width: 8),
+            Text(
+              match.name,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF475569),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final activeSections = widget.state.activeSubjectSections;
 
     // Available targets to select from dropdown:

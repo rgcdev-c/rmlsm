@@ -4,6 +4,7 @@ import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/export_service.dart';
+import '../utils/date_format.dart';
 
 /// Kind of column in the class-record grid.
 enum _ColKind {
@@ -997,15 +998,17 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
                     : null,
               ),
             ),
-            if (col.activity != null && !col.activity!.isPublished)
+            if (col.activity != null && !col.activity!.isLive)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  'DRAFT',
+                  col.activity!.isScheduled ? 'SCHEDULED' : 'DRAFT',
                   style: GoogleFonts.inter(
                     fontSize: 7.5,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFFB45309),
+                    color: col.activity!.isScheduled
+                        ? const Color(0xFF1D4ED8)
+                        : const Color(0xFFB45309),
                   ),
                 ),
               ),
@@ -1613,11 +1616,19 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
             ),
             const SizedBox(height: 4),
             Text(
-              activity.isPublished ? 'Status: Published' : 'Status: Draft (excluded from grades)',
+              activity.isScheduled
+                  ? 'Status: Scheduled (${formatRawDateTime(activity.publishAt!)})'
+                  : activity.isPublished
+                      ? 'Status: Published'
+                      : 'Status: Draft (excluded from grades)',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: activity.isPublished ? const Color(0xFF047857) : const Color(0xFFB45309),
+                color: activity.isScheduled
+                    ? const Color(0xFF1D4ED8)
+                    : activity.isPublished
+                        ? const Color(0xFF047857)
+                        : const Color(0xFFB45309),
               ),
             ),
           ],
@@ -1639,10 +1650,10 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           ),
           TextButton(
             onPressed: () {
-              widget.state.setActivityPublished(activity.id, !activity.isPublished);
+              widget.state.setActivityPublished(activity.id, !activity.isLive);
               Navigator.pop(context);
             },
-            child: Text(activity.isPublished ? 'Return to draft' : 'Publish'),
+            child: Text(activity.isLive ? 'Return to draft' : 'Publish now'),
           ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
         ],

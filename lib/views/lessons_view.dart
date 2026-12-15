@@ -738,7 +738,7 @@ class _LessonsViewState extends State<LessonsView> {
     if (lesson.relatedActivityId.isEmpty) return null;
     for (final act in widget.state.activities) {
       if (act.id == lesson.relatedActivityId && !act.id.startsWith('att_')) {
-        if (!isTeacher && !act.isPublished) return null;
+        if (!isTeacher && !act.isLive) return null;
         return act;
       }
     }

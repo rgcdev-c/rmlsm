@@ -441,6 +441,7 @@ class _StudentGradeSummaryViewState extends State<StudentGradeSummaryView> with 
 
   Widget _buildExamRow(String title, String typePrefix, String studentId, double weightPercent) {
     final exams = widget.state.activities.where((act) =>
+        act.isLive &&
         act.categoryName.toLowerCase() == title.toLowerCase() &&
         act.sectionId == widget.state.activeSectionId).toList();
 

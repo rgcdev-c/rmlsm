@@ -583,6 +583,9 @@ class Activity {
   final String? availableFrom;
   final String? until;
 
+  /// Optional ISO-8601 timestamp when a scheduled activity automatically goes live.
+  final String? publishAt;
+
   /// Teacher-authored instructions / requirements shown to students.
   final String instructions;
 
@@ -612,6 +615,7 @@ class Activity {
     this.questions = const [],
     this.availableFrom,
     this.until,
+    this.publishAt,
     this.instructions = '',
     this.allowOnlineSubmission = false,
     this.linkOnlySubmission = false,
@@ -639,6 +643,8 @@ class Activity {
     List<QuizQuestion>? questions,
     String? availableFrom,
     String? until,
+    String? publishAt,
+    bool clearPublishAt = false,
     String? instructions,
     bool? allowOnlineSubmission,
     bool? linkOnlySubmission,
@@ -657,6 +663,7 @@ class Activity {
       questions: questions ?? this.questions,
       availableFrom: availableFrom ?? this.availableFrom,
       until: until ?? this.until,
+      publishAt: clearPublishAt ? null : (publishAt ?? this.publishAt),
       instructions: instructions ?? this.instructions,
       allowOnlineSubmission: allowOnlineSubmission ?? this.allowOnlineSubmission,
       linkOnlySubmission: linkOnlySubmission ?? this.linkOnlySubmission,
@@ -665,8 +672,19 @@ class Activity {
     );
   }
 
+  // shortcut: publishAt unlocks visibility via client clock without firing a Web Push at that instant; extend pg_cron/send-push if scheduled-publish push alerts are needed.
+  /// True when scheduled for a future timestamp (still hidden from students).
+  bool get isScheduled {
+    if (!isPublished || publishAt == null || publishAt!.isEmpty) return false;
+    final dt = DateTime.tryParse(publishAt!);
+    return dt != null && DateTime.now().isBefore(dt);
+  }
+
+  /// True when published and its scheduled post time (if any) has arrived.
+  bool get isLive => isPublished && !isScheduled;
+
   /// True when this activity should contribute to computed gradebook figures.
-  bool get countsTowardGrade => isLinkedToGradebook && isPublished;
+  bool get countsTowardGrade => isLinkedToGradebook && isLive;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -686,6 +704,7 @@ class Activity {
           'quizQuestions': questions.map((q) => q.toJson()).toList(),
           'availableFrom': availableFrom,
           'until': until,
+          'publishAt': publishAt,
         },
       };
 
@@ -693,6 +712,7 @@ class Activity {
     List<QuizQuestion> qs = [];
     String? avFrom;
     String? unt;
+    String? pubAt;
 
     final rawQuestions = json['questions'];
     if (rawQuestions is List) {
@@ -704,6 +724,7 @@ class Activity {
       }
       avFrom = rawQuestions['availableFrom'] as String?;
       unt = rawQuestions['until'] as String?;
+      pubAt = rawQuestions['publishAt'] as String?;
     }
 
     return Activity(
@@ -719,6 +740,7 @@ class Activity {
       questions: qs,
       availableFrom: avFrom,
       until: unt,
+      publishAt: pubAt,
       instructions: (json['instructions'] ?? '') as String,
       allowOnlineSubmission:
           (json['allowOnlineSubmission'] ?? json['allow_online_submission']) as bool? ?? false,

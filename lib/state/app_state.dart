@@ -1243,6 +1243,7 @@ class AppStateController extends ChangeNotifier {
       'LESSON UPDATED',
       'LESSON DELETED',
       'ACTIVITY CREATED',
+      'ACTIVITY SCHEDULED',
       'ACTIVITY DRAFTED',
       'ACTIVITY UPDATED',
       'ACTIVITY DELETED',
@@ -1307,7 +1308,7 @@ class AppStateController extends ChangeNotifier {
       // follows enrollment; LEC/LAB only splits the grade sheets.
       final pubActs = _activities
           .where((a) =>
-              a.isPublished && !a.id.startsWith('att_') && enrolled.contains(a.sectionId))
+              a.isLive && !a.id.startsWith('att_') && enrolled.contains(a.sectionId))
           .toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
@@ -1978,7 +1979,7 @@ class AppStateController extends ChangeNotifier {
     for (final rec in _scores) {
       if (rec.answers.isEmpty) continue;
       final act = activityById[rec.activityId];
-      if (act == null || !act.isPublished) continue;
+      if (act == null || !act.isLive) continue;
       if (rec.answers.any((a) => !a.isGraded)) count++;
     }
     return count;
@@ -2392,14 +2393,21 @@ class AppStateController extends ChangeNotifier {
     await SupabaseService.instance.upsertActivity(sectionedActivity);
     SupabaseService.instance.upsertGradeRecords(defaultRecords);
 
-    // Drafts stay out of the students' feed, so they must not buzz phones either.
-    if (sectionedActivity.isPublished) {
+    // Drafts and future-scheduled posts stay out of the students' feed, so they must not buzz phones either.
+    if (sectionedActivity.isLive) {
       _notifyStudents('New activity', sectionedActivity.title, [finalSectionId]);
     }
 
+    final auditCat = sectionedActivity.isScheduled
+        ? 'ACTIVITY SCHEDULED'
+        : (sectionedActivity.isPublished ? 'ACTIVITY CREATED' : 'ACTIVITY DRAFTED');
+    final stateLabel = sectionedActivity.isScheduled
+        ? 'scheduled'
+        : (sectionedActivity.isPublished ? 'published' : 'draft');
+
     addAuditItem(
-      sectionedActivity.isPublished ? 'ACTIVITY CREATED' : 'ACTIVITY DRAFTED',
-      'Created ${sectionedActivity.isPublished ? 'published' : 'draft'} activity "${activity.title}" '
+      auditCat,
+      'Created $stateLabel activity "${activity.title}" '
           '(HPS: ${activity.hps.toInt()}) in category ${activity.categoryName} assigned to Section $finalSectionId.',
       _currentRole == 'teacher' ? _currentTeacher.name : 'System',
       newValue: 'HPS ${activity.hps.toInt()} · ${activity.categoryName}',
@@ -2645,13 +2653,13 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Publishes a draft activity (or returns a published one to draft).
+  /// Publishes a draft/scheduled activity immediately, or returns one to draft.
   void setActivityPublished(String activityId, bool published) {
     final idx = _activities.indexWhere((a) => a.id == activityId);
     if (idx == -1) return;
     final oldAct = _activities[idx];
-    if (oldAct.isPublished == published) return;
-    final updated = oldAct.copyWith(isPublished: published);
+    if (oldAct.isLive == published && !oldAct.isScheduled) return;
+    final updated = oldAct.copyWith(isPublished: published, clearPublishAt: true);
     _activities[idx] = updated;
     SupabaseService.instance.upsertActivity(updated);
 
@@ -2661,7 +2669,9 @@ class AppStateController extends ChangeNotifier {
           ? 'Published "${oldAct.title}" — its scores now count toward computed grades and are visible to students.'
           : 'Returned "${oldAct.title}" to draft — its scores are withheld from students and excluded from computation.',
       _currentRole == 'teacher' ? _currentTeacher.name : 'System',
-      previousValue: oldAct.isPublished ? 'Published' : 'Draft',
+      previousValue: oldAct.isScheduled
+          ? 'Scheduled'
+          : (oldAct.isPublished ? 'Published' : 'Draft'),
       newValue: published ? 'Published' : 'Draft',
       sourceId: oldAct.id,
       sourceLabel: oldAct.title,
