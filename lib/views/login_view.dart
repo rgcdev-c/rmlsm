@@ -84,10 +84,12 @@ class _LoginViewState extends State<LoginView> {
         final parts = resolvedName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
         _firstNameController.text = given.isNotEmpty
             ? given
-            : (parts.isNotEmpty ? parts.first : email.split('@').first);
+            : (parts.length > 1
+                ? parts.sublist(0, parts.length - 1).join(' ')
+                : (parts.isNotEmpty ? parts.first : email.split('@').first));
         _lastNameController.text = family.isNotEmpty
             ? family
-            : (parts.length > 1 ? parts.sublist(1).join(' ') : '');
+            : (parts.length > 1 ? parts.last : '');
         setState(() {
           _showProfileForm = true;
           _userEmail = email;
@@ -652,12 +654,12 @@ class _LoginViewState extends State<LoginView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('First Name'),
+                    _fieldLabel('Last Name'),
                     const SizedBox(height: 6),
                     TextFormField(
-                      controller: _firstNameController,
+                      controller: _lastNameController,
                       style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
-                      decoration: _inputDecoration(hintText: 'First name'),
+                      decoration: _inputDecoration(hintText: 'Last name'),
                       validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
                     ),
                   ],
@@ -668,12 +670,13 @@ class _LoginViewState extends State<LoginView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('Last Name'),
+                    _fieldLabel('First Name'),
                     const SizedBox(height: 6),
                     TextFormField(
-                      controller: _lastNameController,
+                      controller: _firstNameController,
                       style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
-                      decoration: _inputDecoration(hintText: 'Last name'),
+                      decoration: _inputDecoration(hintText: 'First name'),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
                     ),
                   ],
                 ),

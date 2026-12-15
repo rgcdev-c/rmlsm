@@ -254,11 +254,17 @@ class AppStateController extends ChangeNotifier {
     required String email,
     bool completeSignIn = true,
   }) async {
+    final cleanFirst = firstName.trim();
+    final cleanLast = lastName.trim();
+    final formattedName = Student.formatRosterName(
+      firstName: cleanFirst,
+      lastName: cleanLast,
+    );
     final newStudent = Student(
       studentId: studentId,
-      name: '$firstName $lastName',
-      firstName: firstName,
-      lastName: lastName,
+      name: formattedName,
+      firstName: cleanFirst,
+      lastName: cleanLast,
       email: email,
       sectionId: sectionId,
     );
@@ -295,8 +301,8 @@ class AppStateController extends ChangeNotifier {
 
     addAuditItem(
       'STUDENT REGISTERED',
-      'New Student $firstName $lastName (ID: $studentId) registered and linked to Section $sectionId.',
-      '$firstName $lastName',
+      'New Student $formattedName (ID: $studentId) registered and linked to Section $sectionId.',
+      formattedName,
     );
 
     if (completeSignIn) {
@@ -916,8 +922,13 @@ class AppStateController extends ChangeNotifier {
 
   String get activeCourseId => _activeCourseId;
   String get activeSectionId => _activeSectionId;
+  List<Student> _sortedStudents(Iterable<Student> items) {
+    final list = items.toList()..sort(Student.compareAlphabetical);
+    return List.unmodifiable(list);
+  }
+
   List<Section> get sections => List.unmodifiable(_sections);
-  List<Student> get allStudents => List.unmodifiable(_students);
+  List<Student> get allStudents => _sortedStudents(_students);
 
   /// Resolves the active Course object from _activeCourseId (scoped to visible courses).
   Course get activeCourse {
@@ -982,7 +993,7 @@ class AppStateController extends ChangeNotifier {
     return isLab ? mode.hasLab : mode.hasLec;
   }
 
-  List<Student> studentsForSheet({required bool isLab}) => List.unmodifiable(
+  List<Student> studentsForSheet({required bool isLab}) => _sortedStudents(
         _students.where((s) => isStudentEnrolledInSheet(s.studentId, _activeSectionId, isLab: isLab)),
       );
 
@@ -997,7 +1008,7 @@ class AppStateController extends ChangeNotifier {
 
   /// All students enrolled in [sectionId] (primary section or join-code enrollment).
   List<Student> studentsInSection(String sectionId) =>
-      List.unmodifiable(_students.where((s) => isStudentInSection(s.studentId, sectionId)));
+      _sortedStudents(_students.where((s) => isStudentInSection(s.studentId, sectionId)));
 
   /// Removes a student from [sectionId] without deleting their account or other subjects.
   Future<bool> unenrollStudentFromSection(String studentId, String sectionId) async {
@@ -1218,7 +1229,7 @@ class AppStateController extends ChangeNotifier {
 
   // Dynamic getters filtered by the active section context
   List<Student> get students =>
-      List.unmodifiable(_students.where((s) => isStudentInSection(s.studentId, _activeSectionId)));
+      _sortedStudents(_students.where((s) => isStudentInSection(s.studentId, _activeSectionId)));
   List<GradingCategory> get categories => List.unmodifiable(_categories);
   List<Activity> get activities => List.unmodifiable(_activities.where((a) => a.sectionId == _activeSectionId));
   List<Activity> get allActivities => List.unmodifiable(_activities);

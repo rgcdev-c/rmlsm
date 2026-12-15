@@ -59,20 +59,71 @@ class Student {
         'totalLoginSeconds': totalLoginSeconds,
       };
 
+  /// Formats a student's display/roster name as `LAST NAME, FIRST NAME`
+  /// (matching the institutional GRC grade sheet), handling legacy `"First Last"` rows too.
+  static String formatRosterName({
+    String firstName = '',
+    String lastName = '',
+    String fallbackName = '',
+  }) {
+    final first = firstName.trim();
+    final last = lastName.trim();
+    if (last.isNotEmpty && first.isNotEmpty) {
+      return '${last.toUpperCase()}, ${first.toUpperCase()}';
+    }
+    if (last.isNotEmpty) return last.toUpperCase();
+
+    final raw = fallbackName.trim();
+    if (raw.isEmpty) return first.toUpperCase();
+    if (raw.contains(',')) {
+      final parts = raw.split(',');
+      final l = parts.first.trim();
+      final f = parts.sublist(1).join(',').trim();
+      return f.isEmpty ? l.toUpperCase() : '${l.toUpperCase()}, ${f.toUpperCase()}';
+    }
+    if (first.isNotEmpty && raw.toLowerCase() == first.toLowerCase()) {
+      return first.toUpperCase();
+    }
+    if (raw.toLowerCase().startsWith('joined student ')) {
+      return raw.toUpperCase();
+    }
+    final words = raw.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.length >= 2) {
+      final l = words.last.toUpperCase();
+      final f = words.sublist(0, words.length - 1).join(' ').toUpperCase();
+      return '$l, $f';
+    }
+    return raw.toUpperCase();
+  }
+
+  /// Alphabetical comparator on `LAST NAME, FIRST NAME`, tie-breaking by `studentId`.
+  static int compareAlphabetical(Student a, Student b) {
+    final cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    if (cmp != 0) return cmp;
+    return a.studentId.toLowerCase().compareTo(b.studentId.toLowerCase());
+  }
+
   factory Student.fromJson(Map<String, dynamic> json) {
     final rawLastLogin = json['last_login_at'] ?? json['lastLoginAt'];
     final parsedLogin = rawLastLogin is String && rawLastLogin.isNotEmpty
         ? DateTime.tryParse(rawLastLogin)
         : null;
     final rawSeconds = json['total_login_seconds'] ?? json['totalLoginSeconds'];
+    final firstName = (json['first_name'] ?? json['firstName'] ?? '') as String;
+    final lastName = (json['last_name'] ?? json['lastName'] ?? '') as String;
+    final rawName = (json['name'] ?? '') as String;
     return Student(
       studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
-      name: (json['name'] ?? '') as String,
+      name: formatRosterName(
+        firstName: firstName,
+        lastName: lastName,
+        fallbackName: rawName,
+      ),
       email: (json['email'] ?? '') as String,
       inviteCodeUsed: (json['invite_code_used'] ?? json['inviteCodeUsed'] ?? '') as String,
       sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
-      firstName: (json['first_name'] ?? json['firstName'] ?? '') as String,
-      lastName: (json['last_name'] ?? json['lastName'] ?? '') as String,
+      firstName: firstName,
+      lastName: lastName,
       lastLoginAt: parsedLogin,
       totalLoginSeconds: rawSeconds is num ? rawSeconds.toInt() : 0,
     );

@@ -123,6 +123,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
         final filteredStudents = allStudents.where((s) {
           if (q.isNotEmpty &&
               !s.name.toLowerCase().contains(q) &&
+              !('${s.firstName} ${s.lastName}').toLowerCase().contains(q) &&
               !s.studentId.toLowerCase().contains(q) &&
               !s.email.toLowerCase().contains(q)) {
             return false;
