@@ -40,7 +40,18 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   final TextEditingController _hpsController = TextEditingController();
   final TextEditingController _instructionsController = TextEditingController();
 
-  String _selectedType = 'Quiz'; // Quiz, Assignment, Discussion, Recitation, Project, Attendance-based activity, Prelim Exam, Midterm Exam, Final Exam, Custom activity
+  static const _activityTypes = [
+    'Quiz',
+    'Assignment',
+    'Recitation',
+    'Project',
+    'Attendance-based activity',
+    'Prelim Exam',
+    'Midterm Exam',
+    'Final Exam',
+    'Custom activity',
+  ];
+  String _selectedType = 'Quiz';
   String _selectedCategory = 'Quizzes';
   String _selectedPeriod = 'Midterm';
   bool _syncGradebook = true;
@@ -51,7 +62,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   DateTime? _scheduledPublishAt;
   bool _studentSubmissions = true;
   bool _linkOnlySubmission = false;
-  bool _discussionGraded = true; // Graded discussion toggle
   List<QuizQuestion> _quizQuestions = []; // Quiz questions builder state
   int? _timeLimitMinutes; // Optional per-attempt quiz timer
   bool _shuffleQuestions = false; // Per-student deterministic shuffle
@@ -197,8 +207,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
         _selectedType = 'Quiz';
       } else if (activity.title.startsWith('Assignment:')) {
         _selectedType = 'Assignment';
-      } else if (activity.title.startsWith('Discussion:')) {
-        _selectedType = 'Discussion';
       } else if (activity.title.startsWith('Recitation:')) {
         _selectedType = 'Recitation';
       } else if (activity.title.startsWith('Project:')) {
@@ -214,6 +222,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       } else {
         _selectedType = 'Custom activity';
       }
+      // Activities saved before Discussion was removed open as a custom activity.
+      if (!_activityTypes.contains(_selectedType)) _selectedType = 'Custom activity';
 
       _selectedCategory = activity.categoryName;
       _selectedPeriod = activity.period == GradingPeriod.midterm
@@ -419,7 +429,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       case 'Assignment':
         return pick(['Assignments', 'Assignment']) ?? _firstClassStanding(available);
       case 'Recitation':
-      case 'Discussion':
         return pick(['Recitations', 'Recitation', 'Participation']) ??
             _firstClassStanding(available);
       case 'Project':
@@ -1544,9 +1553,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   // TAB 3: ADAPTIVE CREATION FORM VIEW
   // ==========================================
   Widget _buildCreateFormView() {
-    final steps = _selectedType == 'Discussion'
-        ? const ['1. Details & Lesson', '2. Schedule & Options']
-        : const ['1. Details & Lesson', '2. Schedule & Options', '3. Questions'];
+    const steps = ['1. Details & Lesson', '2. Schedule & Options', '3. Questions'];
     final safeStep = _createStep.clamp(0, steps.length - 1);
     final isLastStep = safeStep == steps.length - 1;
     final courseLessons = widget.state.lessons;
@@ -1686,39 +1693,10 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     const SizedBox(height: 6),
                     _buildDropdownField(
                       _selectedType,
-                      [
-                        'Quiz',
-                        'Assignment',
-                        'Discussion',
-                        'Recitation',
-                        'Project',
-                        'Attendance-based activity',
-                        'Prelim Exam',
-                        'Midterm Exam',
-                        'Final Exam',
-                        'Custom activity',
-                      ],
+                      _activityTypes,
                       _onTypeChanged,
                     ),
                     const SizedBox(height: 20),
-
-                    // Graded Discussion toggle (Only for Discussion)
-                    if (_selectedType == 'Discussion') ...[
-                      Row(
-                        children: [
-                          Checkbox(
-                            value: _discussionGraded,
-                            activeColor: const Color(0xFF9E0B0F),
-                            onChanged: (val) => setState(() => _discussionGraded = val ?? true),
-                          ),
-                          Text(
-                            'Graded Discussion Forums (Synchronize to Gradebook)',
-                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                    ],
 
                     // Title Input
                     _buildInputLabel('Activity / Assessment Title *'),
@@ -2103,7 +2081,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       decoration: _buildInputDecoration('Describe instructions or reminders for students...'),
                     ),
                     ],
-                    if (safeStep == 2 && _selectedType != 'Discussion') _buildQuizQuestionsBuilder(),
+                    if (safeStep == 2) _buildQuizQuestionsBuilder(),
                     const SizedBox(height: 28),
 
                     // Step navigation & Publish buttons
@@ -2247,16 +2225,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   date: override.dueDateTime!.toIso8601String(),
                                   period: period,
                                   sectionId: editing.sectionId,
-                                  questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
+                                  questions: _quizQuestions,
                                   availableFrom: override.availableFrom?.toIso8601String(),
                                   until: override.until?.toIso8601String(),
                                   publishAt: publishAtIso,
                                   instructions: _instructionsController.text.trim(),
                                   allowOnlineSubmission: _studentSubmissions,
                                   linkOnlySubmission: _linkOnlySubmission,
-                                  isLinkedToGradebook: _selectedType == 'Discussion'
-                                      ? _discussionGraded && _syncGradebook
-                                      : _syncGradebook,
+                                  isLinkedToGradebook: _syncGradebook,
                                   isPublished: isPublished,
                                   activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                   timeLimitMinutes: _selectedType == 'Quiz' ? _timeLimitMinutes : null,
@@ -2301,16 +2277,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                       date: override.dueDateTime!.toIso8601String(),
                                       period: period,
                                       sectionId: targetSecId,
-                                      questions: _selectedType != 'Discussion' ? _quizQuestions : const [],
+                                      questions: _quizQuestions,
                                       availableFrom: override.availableFrom?.toIso8601String(),
                                       until: override.until?.toIso8601String(),
                                       publishAt: publishAtIso,
                                       instructions: _instructionsController.text.trim(),
                                       allowOnlineSubmission: _studentSubmissions,
                                       linkOnlySubmission: _linkOnlySubmission,
-                                      isLinkedToGradebook: _selectedType == 'Discussion'
-                                          ? _discussionGraded && _syncGradebook
-                                          : _syncGradebook,
+                                      isLinkedToGradebook: _syncGradebook,
                                       isPublished: isPublished,
                                       activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
                                       timeLimitMinutes: _selectedType == 'Quiz' ? _timeLimitMinutes : null,
