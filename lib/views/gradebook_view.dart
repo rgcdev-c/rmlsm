@@ -514,6 +514,11 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
           onPressed: _exportCurrentSheet,
         ),
         _toolbarButton(
+          icon: Icons.table_view_outlined,
+          label: 'Export .xlsx',
+          onPressed: _exportWorkbook,
+        ),
+        _toolbarButton(
           icon: Icons.print_outlined,
           label: 'Print',
           onPressed: _printCurrentSheet,
@@ -1529,8 +1534,62 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
   GradingPeriod get _currentPeriod =>
       _tabController.index == 0 ? GradingPeriod.midterm : GradingPeriod.finalPeriod;
 
-  void _exportCurrentSheet() {
+  /// Multi-sheet workbook matching `GRADESHEET TEMPLATE.xlsx`: one Genrec tab per
+  /// grading period plus the official Report of Grades, for the active sheet.
+  void _exportWorkbook() {
     if (_sheetStudents.isEmpty) {
+      _toast('Nothing to export — this section has no students yet.', error: true);
+      return;
+    }
+    final midterm = _tabulate(GradingPeriod.midterm);
+    final finals = _tabulate(GradingPeriod.finalPeriod);
+    final report = <List<String>>[
+      ['NO', 'STUDENT ID', 'STUDENT NAME', 'MIDTERM GRADE', 'FINAL TERM', 'FINAL GRADE', 'EQUIV', 'REMARKS'],
+    ];
+    var i = 1;
+    for (final stud in _sheetStudents) {
+      final c = _computeFor(stud, GradingPeriod.finalPeriod);
+      final override = widget.state.studentGradeOverride(
+        widget.state.activeSectionId,
+        stud.studentId,
+        isLab: _useLab,
+      );
+      report.add([
+        i.toString(),
+        stud.studentId,
+        stud.name,
+        c.midterm.percentage.toStringAsFixed(2),
+        c.term.percentage.toStringAsFixed(2),
+        override ?? c.finalGrade.toStringAsFixed(2),
+        override ?? c.equiv.numeric.toStringAsFixed(2),
+        override != null ? specialGradeRemarks(override) : c.equiv.remarks,
+      ]);
+      i++;
+    }
+
+    final course = widget.state.activeSubjectCode.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+    final name = ExportService.stampedName(
+        'gradesheet-${_useLab ? 'lab' : 'lec'}-$course-${widget.state.activeSection.name}');
+    final ok = ExportService.exportExcelWorkbook(fileName: name, sheets: {
+      'MIDTERM_Genrec': [midterm.headers, ...midterm.rows],
+      'FINAL_Genrec': [finals.headers, ...finals.rows],
+      'Report of Grades': report,
+    });
+    if (ok) {
+      widget.state.addAuditItem(
+        'GRADESHEET EXPORTED',
+        'Exported the ${_useLab ? 'LAB' : 'LEC'} multi-sheet workbook for ${_sheetStudents.length} students.',
+        widget.state.currentTeacher.name,
+        newValue: '$name.xlsx',
+        sourceLabel: 'Gradebook',
+      );
+      _toast('Exported $name.xlsx');
+    } else {
+      _toast('Export is only available when running in a browser.', error: true);
+    }
+  }
+
+  void _exportCurrentSheet() {    if (_sheetStudents.isEmpty) {
       _toast('Nothing to export — this section has no students yet.', error: true);
       return;
     }

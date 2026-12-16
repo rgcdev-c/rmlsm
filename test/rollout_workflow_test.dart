@@ -115,6 +115,42 @@ void main() {
     expect(ids.where((id) => id.startsWith('att_') && !id.startsWith('att_lab_')), hasLength(1));
   });
 
+  test('student todo items flag missing work and skip finished requirements', () async {
+    final state = AppStateController();
+    await state.addSection(id: 'sec-1', name: 'IT301', courseId: 'c1', inviteCode: '43167');
+    state.setActiveSection('sec-1');
+    await state.registerStudentProfile(
+      studentId: '2024-0001',
+      firstName: 'Juan',
+      lastName: 'Dela Cruz',
+      sectionId: 'sec-1',
+      email: 'juan@grc.edu.ph',
+    );
+    state.setRole('teacher');
+    state.addActivity(Activity(
+      id: 'a1',
+      title: 'Discrete Quiz 1',
+      categoryName: 'Quizzes',
+      hps: 50,
+      date: '2020-01-01',
+      period: GradingPeriod.midterm,
+      sectionId: 'sec-1',
+      questions: const [
+        QuizQuestion(id: 'q1', type: 'true_false', questionText: 'T or F?', points: 50),
+      ],
+    ));
+    state.setRole('student');
+
+    final items = state.studentTodoItems('2024-0001');
+    expect(items, hasLength(1));
+    expect(items.single.isMissing, isTrue);
+    expect(items.single.activity.title, 'Discrete Quiz 1');
+
+    state.setRole('teacher');
+    state.saveStudentScore('2024-0001', 'a1', 45);
+    expect(state.studentTodoItems('2024-0001'), isEmpty);
+  });
+
   test('work turned in after the due date is flagged late, earlier is not', () {
     final state = _state();
     final activity = Activity(

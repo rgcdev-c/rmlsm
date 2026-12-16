@@ -780,63 +780,30 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
   Widget _buildStudentsTab() {
     final students = widget.state.students;
 
-    if (students.isEmpty) {
-      return _tabEmptyState(
-        icon: Icons.people_outline,
-        title: 'No students enrolled',
-        message: 'Share the section join code "${_activeSection.inviteCode}" '
-            'so students can enrol themselves.',
-        actionLabel: 'Copy join code',
-        onAction: () {
-          Clipboard.setData(ClipboardData(text: _activeSection.inviteCode));
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Join code copied to clipboard.'),
-            backgroundColor: Color(0xFF059669),
-          ));
-        },
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF9E0B0F)),
-              const SizedBox(width: 8),
-              Text(
-                'Section ${_activeSection.name} · join code ',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
-              ),
-              SelectableText(
-                _activeSection.inviteCode,
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${students.length} enrolled',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF9E0B0F),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _studentsHeader(students),
         const SizedBox(height: 16),
-        Expanded(
+        if (students.isEmpty)
+          Expanded(
+            child: _tabEmptyState(
+              icon: Icons.people_outline,
+              title: 'No students enrolled',
+              message: 'Share the section join code "${_activeSection.inviteCode}" '
+                  'so students can enrol themselves, or import the official GRC class list.',
+              actionLabel: 'Copy join code',
+              onAction: () {
+                Clipboard.setData(ClipboardData(text: _activeSection.inviteCode));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Join code copied to clipboard.'),
+                  backgroundColor: Color(0xFF059669),
+                ));
+              },
+            ),
+          )
+        else
+          Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.only(bottom: 24),
             itemCount: students.length,
@@ -922,6 +889,149 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
         ),
       ],
     );
+  }
+
+  Widget _studentsHeader(List<Student> students) {
+    final section = _activeSection;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF9E0B0F)),
+          Text(
+            'Section ${section.name} · LEC ',
+            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+          ),
+          SelectableText(
+            section.inviteCode,
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          if (section.labInviteCode.isNotEmpty) ...[
+            Text(
+              '· LAB ',
+              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF475569)),
+            ),
+            SelectableText(
+              section.labInviteCode,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+          Text(
+            '${students.length} enrolled',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF9E0B0F),
+            ),
+          ),
+          Text(
+            section.joinLocked ? 'Join code locked' : 'Join code open',
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: section.joinLocked ? const Color(0xFF92400E) : const Color(0xFF065F46),
+            ),
+          ),
+          OutlinedButton(
+            onPressed: () => widget.state.setSectionJoinLocked(section.id, !section.joinLocked),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              foregroundColor: const Color(0xFF475569),
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            child: Text(section.joinLocked ? 'Unlock' : 'Lock',
+                style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ),
+          OutlinedButton.icon(
+            onPressed: _showRosterImport,
+            icon: const Icon(Icons.upload_file_outlined, size: 15),
+            label: const Text('Import roster'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              foregroundColor: const Color(0xFF9E0B0F),
+              side: const BorderSide(color: Color(0xFFFECDD3)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Paste-in import of the official GRC class list (`Student ID, Last Name, First Name`).
+  void _showRosterImport() {
+    final controller = TextEditingController();
+    final section = _activeSection;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Import official roster',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Paste rows from the GRC class list — Student ID, Last Name, First Name. '
+                'A leading row-number column and the header line are ignored.',
+                style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 8,
+                style: GoogleFonts.jetBrainsMono(fontSize: 12),
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  hintText: '2024-0001, DELA CRUZ, JUAN\n2024-0002, SANTOS, MARIA',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final result = await widget.state.importOfficialRosterText(
+                sectionId: section.id,
+                rawText: controller.text,
+              );
+              if (!mounted) return;
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(
+                    'Roster imported — ${result.added} new, ${result.updated} updated, ${result.skipped} skipped.'),
+                backgroundColor: const Color(0xFF059669),
+              ));
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF9E0B0F),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    ).whenComplete(controller.dispose);
   }
 
   Widget _tabEmptyState({

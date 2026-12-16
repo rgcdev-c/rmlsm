@@ -331,6 +331,8 @@ class _StudentViewState extends State<StudentView> {
           ],
           const SizedBox(height: 20),
 
+          if (activeStudentId.isNotEmpty) _buildTodoCard(activeStudentId),
+
           if (activeStudentId.isNotEmpty && widget.state.courses.isEmpty) ...[
             _buildJoinSectionCard(context, isFirstEnroll: true),
           ] else ...[
@@ -2821,6 +2823,122 @@ class _StudentViewState extends State<StudentView> {
         );
       },
     ).whenComplete(ticker.cancel);
+  }
+
+  /// Cross-subject summary so a student carrying 6–8 CCS subjects sees every
+  /// open and missing requirement without switching courses.
+  Widget _buildTodoCard(String studentId) {
+    final items = widget.state.studentTodoItems(studentId);
+    if (items.isEmpty) return const SizedBox.shrink();
+    final missing = items.where((i) => i.isMissing).length;
+    final shown = items.take(6).toList();
+
+    void open(String sectionId) {
+      final sec = widget.state.sections.where((s) => s.id == sectionId);
+      if (sec.isNotEmpty && sec.first.courseId != widget.state.activeCourseId) {
+        widget.state.setActiveCourse(sec.first.courseId);
+      }
+      widget.state.setActiveSection(sectionId);
+      widget.onNavigate('activities');
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: EdgeInsets.all(_isNarrow ? 14 : 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Upcoming & Missing Work',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              if (missing > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('$missing missing',
+                      style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF92400E))),
+                ),
+              Text('${items.length} open across your subjects',
+                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final item in shown)
+            InkWell(
+              onTap: () => open(item.sectionId),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.isMissing ? Icons.error_outline : Icons.schedule_outlined,
+                      size: 16,
+                      color: item.isMissing ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.activity.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF0F172A)),
+                          ),
+                          Text(
+                            '${item.subjectTag} · due ${formatRawDateTime(item.activity.date)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 11.5, color: const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      item.isMissing ? 'Missing' : 'Open',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: item.isMissing
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF065F46),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildJoinSectionCard(BuildContext context, {bool isFirstEnroll = false}) {

@@ -36,4 +36,4 @@ Part of [[Home]].
 - `syllabus_view_test.dart` — CourseSyllabus JSON round-trip and SyllabusView version history tracking
 - `activity_edit_and_schedule_test.dart` — Section-locked activity editing and scheduled post auto-visibility
 - `student_alphabetical_roster_test.dart` — `LAST NAME, FIRST NAME` formatting and A–Z student roster sorting
-- `rollout_workflow_test.dart` — Official roster import, per-sheet grade status overrides, submit/approve sheet locking, absence warnings, and late turn-in detection
+- `rollout_workflow_test.dart` — Official roster import, per-sheet grade status overrides, submit/approve sheet locking, absence warnings, LEC/LAB attendance columns, late turn-in detection, and the cross-subject student to-do list
