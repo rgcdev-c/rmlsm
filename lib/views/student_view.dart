@@ -1176,6 +1176,16 @@ class _StudentViewState extends State<StudentView> {
                       return false;
                     });
 
+                    // Keys are only released once `until` passes, so the button
+                    // appears exactly when there is something to review.
+                    final canReview = isPastUntil &&
+                        activity.questions
+                            .any((q) => q.correctAnswer.trim().isNotEmpty || q.explanation.trim().isNotEmpty);
+                    if (canReview) {
+                      actionWidget = _taskActionButton(
+                          'Review', () => _showQuizReview(activity, record));
+                    }
+
                     if (hasPendingEssays) {
                       statusText = 'Submitted - Pending Review';
                       statusColor = const Color(0xFFD97706); // Orange
@@ -1878,6 +1888,89 @@ class _StudentViewState extends State<StudentView> {
       linkController.dispose();
       replyController.dispose();
     });
+  }
+
+  /// Post-deadline review: once `until` passes the RPC releases each question's
+  /// correctAnswer/explanation, so the student can see what they got wrong.
+  void _showQuizReview(Activity activity, GradeRecord record) {
+    String answerFor(String questionId) => record.answers
+        .where((a) => a.questionId == questionId)
+        .map((a) => a.answerText)
+        .firstOrNull ??
+        '';
+    double scoreFor(String questionId) => record.answers
+        .where((a) => a.questionId == questionId)
+        .map((a) => a.score)
+        .firstOrNull ??
+        0;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Quiz Review — ${activity.title}',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 16)),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Score ${record.rawScore.toStringAsFixed(1)} / ${activity.hps.toStringAsFixed(1)}',
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF9E0B0F)),
+                ),
+                const Divider(height: 20),
+                for (var i = 0; i < activity.questions.length; i++) ...[
+                  if (i > 0) const Divider(height: 20),
+                  Text(
+                    '${i + 1}. ${activity.questions[i].questionText}',
+                    style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your answer: ${answerFor(activity.questions[i].id).isEmpty ? '—' : answerFor(activity.questions[i].id)}',
+                    style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF475569)),
+                  ),
+                  if (activity.questions[i].correctAnswer.trim().isNotEmpty)
+                    Text(
+                      'Correct answer: ${activity.questions[i].correctAnswer}',
+                      style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF065F46)),
+                    ),
+                  if (activity.questions[i].explanation.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        activity.questions[i].explanation,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                            color: const Color(0xFF64748B)),
+                      ),
+                    ),
+                  Text(
+                    '${scoreFor(activity.questions[i].id).toStringAsFixed(1)} / ${activity.questions[i].points.toStringAsFixed(1)} pts',
+                    style: GoogleFonts.jetBrainsMono(
+                        fontSize: 11, color: const Color(0xFF94A3B8)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmStartQuiz(Activity activity) async {
