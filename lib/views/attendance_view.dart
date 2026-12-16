@@ -21,6 +21,7 @@ class _AttendanceViewState extends State<AttendanceView> {
   final TextEditingController _sessionTitleController = TextEditingController();
   final TextEditingController _sessionDateController = TextEditingController(text: '2026-05-19');
   final Map<String, AttendanceStatus> _sessionRegister = {};
+  final TextEditingController _rosterSearchController = TextEditingController();
 
   /// Which class-record sheet the session being edited counts toward.
   GradingPeriod _sessionPeriod = GradingPeriod.midterm;
@@ -47,6 +48,7 @@ class _AttendanceViewState extends State<AttendanceView> {
   void dispose() {
     _sessionTitleController.dispose();
     _sessionDateController.dispose();
+    _rosterSearchController.dispose();
     super.dispose();
   }
 
@@ -61,6 +63,7 @@ class _AttendanceViewState extends State<AttendanceView> {
     setState(() {
       _selectedSessionId = null;
       _viewMode = 'session';
+      _rosterSearchController.clear();
       _sessionPeriod = GradingPeriod.midterm;
       _sessionTitleController.text =
           'Session ${widget.state.attendanceSessions.length + 1}';
@@ -85,6 +88,7 @@ class _AttendanceViewState extends State<AttendanceView> {
       _showLab = session.isLab;
       _selectedSessionId = session.id;
       _viewMode = 'session';
+      _rosterSearchController.clear();
       _sessionTitleController.text = session.title;
       _sessionDateController.text = session.date;
       _sessionPeriod = session.period == GradingPeriod.prelim
@@ -553,6 +557,14 @@ class _AttendanceViewState extends State<AttendanceView> {
   // ==========================================
   Widget _buildSessionEncoderView() {
     final students = _sheetStudents;
+    final query = _rosterSearchController.text.trim().toLowerCase();
+    final visibleStudents = query.isEmpty
+        ? students
+        : students
+            .where((s) =>
+                s.name.toLowerCase().contains(query) ||
+                s.studentId.toLowerCase().contains(query))
+            .toList();
 
     // Running aggregate counters
     int presentCount = 0;
@@ -734,7 +746,17 @@ class _AttendanceViewState extends State<AttendanceView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _rosterSearchController,
+                    onChanged: (_) => setState(() {}),
+                    style: GoogleFonts.inter(fontSize: 13),
+                    decoration: _buildInputDecoration('Search student name or ID...').copyWith(
+                      prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
                   // Aggregate tracker status banner
                   Container(
@@ -760,10 +782,10 @@ class _AttendanceViewState extends State<AttendanceView> {
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: students.length,
+                    itemCount: visibleStudents.length,
                     separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
                     itemBuilder: (context, index) {
-                      final stud = students[index];
+                      final stud = visibleStudents[index];
 
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 14),
