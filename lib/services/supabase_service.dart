@@ -275,18 +275,47 @@ class SupabaseService {
     }
   }
 
-  Future<List<Activity>> getActivities({String? sectionId}) async {
+  Future<List<Activity>> getActivities({
+    String? sectionId,
+    bool forStudent = false,
+  }) async {
     if (!_initialized) return [];
     try {
+      if (forStudent) {
+        try {
+          final rpcRes = await _client.rpc('get_student_activities', params: {
+            'p_section_id': sectionId ?? '',
+          });
+          return (rpcRes as List)
+              .map((json) => _sanitizeActivityForStudent(
+                  Activity.fromJson(Map<String, dynamic>.from(json as Map))))
+              .toList();
+        } catch (rpcErr) {
+          debugPrint('get_student_activities RPC fallback: $rpcErr');
+        }
+      }
       final query = _client.from('activities').select();
       final res = (sectionId != null && sectionId.isNotEmpty)
           ? await query.eq('section_id', sectionId)
           : await query;
-      return (res as List).map((json) => Activity.fromJson(json)).toList();
+      final parsed = (res as List).map((json) => Activity.fromJson(json));
+      return (forStudent
+              ? parsed.where((a) => a.isLive).map(_sanitizeActivityForStudent)
+              : parsed)
+          .toList();
     } catch (e) {
       debugPrint('Error fetching activities: $e');
       return [];
     }
+  }
+
+  static Activity _sanitizeActivityForStudent(Activity act) {
+    if (act.isPastUntil || act.questions.isEmpty) return act;
+    return act.copyWith(
+      questions: act.questions
+          .map((q) => q.copyWith(correctAnswer: '', explanation: ''))
+          .toList(),
+    );
   }
 
   Future<List<GradeRecord>> getGradeRecords({
@@ -362,6 +391,7 @@ class SupabaseService {
           title: sJson['title'] as String,
           sectionId: sJson['section_id'] as String? ?? '',
           period: GradingPeriod.values.byName((sJson['period'] ?? 'midterm') as String),
+          isLab: (sJson['is_lab'] as bool?) ?? false,
           records: recordsBySession[sessionId] ?? {},
         );
       }).toList();
@@ -473,15 +503,24 @@ class SupabaseService {
 
   Future<void> upsertSection(Section section) async {
     if (!_initialized) return;
+    final payload = <String, dynamic>{
+      'id': section.id,
+      'name': section.name,
+      'course_id': section.courseId,
+      'invite_code': section.inviteCode,
+      'lab_invite_code': section.labInviteCode,
+      'join_locked': section.joinLocked,
+    };
     try {
-      await _client.from('sections').upsert({
-        'id': section.id,
-        'name': section.name,
-        'course_id': section.courseId,
-        'invite_code': section.inviteCode,
-        'lab_invite_code': section.labInviteCode,
-      });
+      await _client.from('sections').upsert(payload);
     } catch (e) {
+      if (e.toString().contains('join_locked')) {
+        payload.remove('join_locked');
+        try {
+          await _client.from('sections').upsert(payload);
+          return;
+        } catch (_) {}
+      }
       debugPrint('Error upserting section: $e');
     }
   }
@@ -511,6 +550,71 @@ class SupabaseService {
       debugPrint('Error upserting student: $e');
       rethrow;
     }
+  }
+
+  /// Claims a pre-imported or brand-new Student ID for the signed-in Google email.
+  /// Throws a human-readable error if another Google account already claimed [studentId].
+  Future<Student> claimStudentProfile({
+    required String studentId,
+    required String firstName,
+    required String lastName,
+    required String formattedName,
+    String sectionId = '',
+  }) async {
+    if (!_initialized) throw StateError('Supabase is not initialized');
+    final res = await _client.rpc('claim_student_profile', params: {
+      'p_student_id': studentId,
+      'p_first_name': firstName,
+      'p_last_name': lastName,
+      'p_formatted_name': formattedName,
+      'p_section_id': sectionId,
+    });
+    return Student.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// Server-side objective quiz grading RPC (prevents client-side score tampering).
+  Future<GradeRecord?> submitStudentQuizRpc({
+    required String activityId,
+    required Map<String, String> responses,
+  }) async {
+    if (!_initialized) return null;
+    final res = await _client.rpc('submit_student_quiz', params: {
+      'p_activity_id': activityId,
+      'p_responses': responses,
+    });
+    return GradeRecord.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// Server-validated student file/link turn-in or unsubmit RPC.
+  Future<void> submitStudentWorkRpc({
+    required String activityId,
+    List<String> attachments = const [],
+    bool unsubmit = false,
+  }) async {
+    if (!_initialized) return;
+    await _client.rpc('submit_student_work', params: {
+      'p_activity_id': activityId,
+      'p_attachments': attachments,
+      'p_unsubmit': unsubmit,
+    });
+  }
+
+  /// Server-validated two-way private submission comment RPC.
+  Future<void> appendSubmissionCommentRpc({
+    required String studentId,
+    required String activityId,
+    required String body,
+    required String authorRole,
+    required String authorName,
+  }) async {
+    if (!_initialized) return;
+    await _client.rpc('append_submission_comment', params: {
+      'p_student_id': studentId,
+      'p_activity_id': activityId,
+      'p_body': body,
+      'p_author_role': authorRole,
+      'p_author_name': authorName,
+    });
   }
 
   /// Atomically increments a student's cumulative login duration and optionally stamps `last_login_at`.
@@ -594,13 +698,24 @@ class SupabaseService {
     if (!_initialized) return;
     try {
       // 1. Upsert attendance session metadata
-      await _client.from('attendance_sessions').upsert({
+      final sessionPayload = <String, dynamic>{
         'id': session.id,
         'date': session.date,
         'title': session.title,
         'section_id': session.sectionId,
         'period': session.period.name,
-      });
+        'is_lab': session.isLab,
+      };
+      try {
+        await _client.from('attendance_sessions').upsert(sessionPayload);
+      } catch (e) {
+        if (e.toString().contains('is_lab')) {
+          sessionPayload.remove('is_lab');
+          await _client.from('attendance_sessions').upsert(sessionPayload);
+        } else {
+          rethrow;
+        }
+      }
 
       // 2. Upsert each attendance status record
       final List<Map<String, dynamic>> records = [];
@@ -1104,6 +1219,89 @@ class SupabaseService {
           'body': body,
         })
         .then((_) {}, onError: (Object e) => debugPrint('Push send failed: $e'));
+  }
+
+  /// Per-section non-numeric GRC grade overrides (`INC`, `UD`, `OD`, `FDA`) stored in `app_settings`
+  /// under `grade_overrides:<sectionId>` so different faculty never overwrite each other's sections.
+  Future<Map<String, Map<String, String>>> getAllSectionGradeOverrides() async {
+    if (!_initialized) return {};
+    try {
+      final res = await _client
+          .from('app_settings')
+          .select('key, value')
+          .like('key', 'grade_overrides:%') as List;
+      final out = <String, Map<String, String>>{};
+      for (final row in res) {
+        final key = (row['key'] ?? '').toString();
+        final secId = key.substring('grade_overrides:'.length);
+        final rawVal = (row['value'] ?? '').toString();
+        if (secId.isEmpty || rawVal.isEmpty) continue;
+        final decoded = jsonDecode(rawVal) as Map<String, dynamic>;
+        out[secId] = decoded.map((k, v) => MapEntry(k, v.toString()));
+      }
+      return out;
+    } catch (e) {
+      debugPrint('Error fetching section grade overrides: $e');
+      return {};
+    }
+  }
+
+  Future<void> saveSectionGradeOverrides(
+    String sectionId,
+    Map<String, String> overrides,
+  ) async {
+    if (!_initialized || sectionId.isEmpty) return;
+    try {
+      await _client.from('app_settings').upsert({
+        'key': 'grade_overrides:$sectionId',
+        'value': jsonEncode(overrides),
+      });
+    } catch (e) {
+      debugPrint('Error saving section grade overrides: $e');
+    }
+  }
+
+  /// Per-section sheet submission & Program Head approval state stored in `app_settings`
+  /// under `sheet_submissions:<sectionId>` (keyed internally by `<period>|<lec|lab>`).
+  Future<Map<String, Map<String, GradeSheetApproval>>> getAllSectionSheetApprovals() async {
+    if (!_initialized) return {};
+    try {
+      final res = await _client
+          .from('app_settings')
+          .select('key, value')
+          .like('key', 'sheet_submissions:%') as List;
+      final out = <String, Map<String, GradeSheetApproval>>{};
+      for (final row in res) {
+        final key = (row['key'] ?? '').toString();
+        final secId = key.substring('sheet_submissions:'.length);
+        final rawVal = (row['value'] ?? '').toString();
+        if (secId.isEmpty || rawVal.isEmpty) continue;
+        final decoded = jsonDecode(rawVal) as Map<String, dynamic>;
+        out[secId] = decoded.map((k, v) => MapEntry(
+              k,
+              GradeSheetApproval.fromJson(Map<String, dynamic>.from(v as Map)),
+            ));
+      }
+      return out;
+    } catch (e) {
+      debugPrint('Error fetching sheet approvals: $e');
+      return {};
+    }
+  }
+
+  Future<void> saveSectionSheetApprovals(
+    String sectionId,
+    Map<String, GradeSheetApproval> approvals,
+  ) async {
+    if (!_initialized || sectionId.isEmpty) return;
+    try {
+      await _client.from('app_settings').upsert({
+        'key': 'sheet_submissions:$sectionId',
+        'value': jsonEncode(approvals.map((k, v) => MapEntry(k, v.toJson()))),
+      });
+    } catch (e) {
+      debugPrint('Error saving sheet approvals: $e');
+    }
   }
 
   Future<List<SyllabusVersion>> getSyllabusVersions(String subjectCode) async {

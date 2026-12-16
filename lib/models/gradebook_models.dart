@@ -188,6 +188,7 @@ class Section {
   final String courseId;
   final String inviteCode;
   final String labInviteCode;
+  final bool joinLocked;
 
   const Section({
     required this.id,
@@ -195,7 +196,25 @@ class Section {
     required this.courseId,
     this.inviteCode = '',
     this.labInviteCode = '',
+    this.joinLocked = false,
   });
+
+  Section copyWith({
+    String? id,
+    String? name,
+    String? courseId,
+    String? inviteCode,
+    String? labInviteCode,
+    bool? joinLocked,
+  }) =>
+      Section(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        courseId: courseId ?? this.courseId,
+        inviteCode: inviteCode ?? this.inviteCode,
+        labInviteCode: labInviteCode ?? this.labInviteCode,
+        joinLocked: joinLocked ?? this.joinLocked,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -203,6 +222,7 @@ class Section {
         'courseId': courseId,
         'inviteCode': inviteCode,
         'labInviteCode': labInviteCode,
+        'joinLocked': joinLocked,
       };
 
   factory Section.fromJson(Map<String, dynamic> json) => Section(
@@ -211,6 +231,7 @@ class Section {
         courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
         inviteCode: (json['invite_code'] ?? json['inviteCode'] ?? '') as String,
         labInviteCode: (json['lab_invite_code'] ?? json['labInviteCode'] ?? '') as String,
+        joinLocked: (json['join_locked'] ?? json['joinLocked']) as bool? ?? false,
       );
 }
 
@@ -357,6 +378,9 @@ class AttendanceSession {
   /// 5 final-term sessions in the sample), so sessions are tagged by period.
   final GradingPeriod period;
 
+  /// True when this session belongs to the independent LAB Sched ID sheet.
+  final bool isLab;
+
   const AttendanceSession({
     required this.id,
     required this.date,
@@ -364,6 +388,7 @@ class AttendanceSession {
     required this.records,
     this.sectionId = '',
     this.period = GradingPeriod.midterm,
+    this.isLab = false,
   });
 
   AttendanceSession copyWith({
@@ -373,6 +398,7 @@ class AttendanceSession {
     Map<String, AttendanceStatus>? records,
     String? sectionId,
     GradingPeriod? period,
+    bool? isLab,
   }) =>
       AttendanceSession(
         id: id ?? this.id,
@@ -381,6 +407,7 @@ class AttendanceSession {
         records: records ?? this.records,
         sectionId: sectionId ?? this.sectionId,
         period: period ?? this.period,
+        isLab: isLab ?? this.isLab,
       );
 
   Map<String, dynamic> toJson() => {
@@ -390,6 +417,7 @@ class AttendanceSession {
         'records': records.map((key, value) => MapEntry(key, value.name)),
         'sectionId': sectionId,
         'period': period.name,
+        'isLab': isLab,
       };
 
   factory AttendanceSession.fromJson(Map<String, dynamic> json) => AttendanceSession(
@@ -400,6 +428,7 @@ class AttendanceSession {
         sectionId: json['sectionId'] != null ? json['sectionId'] as String : (json['section_id'] as String? ?? ''),
         period: GradingPeriod.values.byName(
             (json['period'] ?? 'midterm') as String),
+        isLab: (json['isLab'] ?? json['is_lab']) as bool? ?? false,
       );
 }
 class QuizQuestion {
@@ -571,7 +600,9 @@ class QuizSubmissionAnswer {
   final String answerText; // student's answer (option letter/text, true/false, text for identification/essay)
   final double? score; // assigned score (e.g. for essay, or auto-assigned for objective)
   final bool isGraded; // true if objective (auto-graded) or if essay is manually graded by teacher
-  final String? submittedAt; // ISO turn-in time (attachment submissions only)
+  final String? submittedAt; // ISO turn-in time (attachment submissions & comments)
+  final String? authorRole; // 'teacher' | 'student' (two-way comments)
+  final String? authorName;
 
   const QuizSubmissionAnswer({
     required this.questionId,
@@ -579,6 +610,8 @@ class QuizSubmissionAnswer {
     this.score,
     this.isGraded = false,
     this.submittedAt,
+    this.authorRole,
+    this.authorName,
   });
 
   Map<String, dynamic> toJson() => {
@@ -587,6 +620,8 @@ class QuizSubmissionAnswer {
         'score': score,
         'isGraded': isGraded,
         if (submittedAt != null) 'submittedAt': submittedAt,
+        if (authorRole != null) 'authorRole': authorRole,
+        if (authorName != null) 'authorName': authorName,
       };
 
   factory QuizSubmissionAnswer.fromJson(Map<String, dynamic> json) => QuizSubmissionAnswer(
@@ -595,6 +630,8 @@ class QuizSubmissionAnswer {
         score: json['score'] != null ? (json['score'] as num).toDouble() : null,
         isGraded: json['isGraded'] as bool? ?? false,
         submittedAt: json['submittedAt'] as String?,
+        authorRole: json['authorRole'] as String?,
+        authorName: json['authorName'] as String?,
       );
 }
 
@@ -637,6 +674,12 @@ class Activity {
   /// Optional ISO-8601 timestamp when a scheduled activity automatically goes live.
   final String? publishAt;
 
+  /// Optional per-attempt countdown timer in minutes (null/0 == untimed).
+  final int? timeLimitMinutes;
+
+  /// When true, each student sees questions and multiple-choice options in a deterministic shuffled order.
+  final bool shuffleQuestions;
+
   /// Teacher-authored instructions / requirements shown to students.
   final String instructions;
 
@@ -667,6 +710,8 @@ class Activity {
     this.availableFrom,
     this.until,
     this.publishAt,
+    this.timeLimitMinutes,
+    this.shuffleQuestions = false,
     this.instructions = '',
     this.allowOnlineSubmission = false,
     this.linkOnlySubmission = false,
@@ -676,10 +721,19 @@ class Activity {
 
   /// True when this activity belongs to the LAB grade sheet.
   bool get isLabActivity {
+    if (id.startsWith('att_lab_')) return true;
+    if (id.startsWith('att_')) return false;
     final t = activityType.trim().toUpperCase();
     if (t.startsWith('LAB:')) return true;
     final c = categoryName.trim().toLowerCase();
     return c == 'lab exercises' || c == 'machine problem';
+  }
+
+  /// True once the `until` close date has passed so post-deadline answer keys may be reviewed.
+  bool get isPastUntil {
+    if (until == null || until!.trim().isEmpty) return false;
+    final dt = DateTime.tryParse(until!);
+    return dt != null && !DateTime.now().isBefore(dt);
   }
 
   Activity copyWith({
@@ -696,6 +750,9 @@ class Activity {
     String? until,
     String? publishAt,
     bool clearPublishAt = false,
+    int? timeLimitMinutes,
+    bool clearTimeLimit = false,
+    bool? shuffleQuestions,
     String? instructions,
     bool? allowOnlineSubmission,
     bool? linkOnlySubmission,
@@ -715,6 +772,8 @@ class Activity {
       availableFrom: availableFrom ?? this.availableFrom,
       until: until ?? this.until,
       publishAt: clearPublishAt ? null : (publishAt ?? this.publishAt),
+      timeLimitMinutes: clearTimeLimit ? null : (timeLimitMinutes ?? this.timeLimitMinutes),
+      shuffleQuestions: shuffleQuestions ?? this.shuffleQuestions,
       instructions: instructions ?? this.instructions,
       allowOnlineSubmission: allowOnlineSubmission ?? this.allowOnlineSubmission,
       linkOnlySubmission: linkOnlySubmission ?? this.linkOnlySubmission,
@@ -756,6 +815,9 @@ class Activity {
           'availableFrom': availableFrom,
           'until': until,
           'publishAt': publishAt,
+          if (timeLimitMinutes != null && timeLimitMinutes! > 0)
+            'timeLimitMinutes': timeLimitMinutes,
+          if (shuffleQuestions) 'shuffleQuestions': shuffleQuestions,
         },
       };
 
@@ -764,6 +826,8 @@ class Activity {
     String? avFrom;
     String? unt;
     String? pubAt;
+    int? timeLim;
+    bool shuf = false;
 
     final rawQuestions = json['questions'];
     if (rawQuestions is List) {
@@ -776,6 +840,9 @@ class Activity {
       avFrom = rawQuestions['availableFrom'] as String?;
       unt = rawQuestions['until'] as String?;
       pubAt = rawQuestions['publishAt'] as String?;
+      final rawLim = rawQuestions['timeLimitMinutes'];
+      if (rawLim is num && rawLim.toInt() > 0) timeLim = rawLim.toInt();
+      shuf = rawQuestions['shuffleQuestions'] as bool? ?? false;
     }
 
     return Activity(
@@ -792,6 +859,8 @@ class Activity {
       availableFrom: avFrom,
       until: unt,
       publishAt: pubAt,
+      timeLimitMinutes: timeLim,
+      shuffleQuestions: shuf,
       instructions: (json['instructions'] ?? '') as String,
       allowOnlineSubmission:
           (json['allowOnlineSubmission'] ?? json['allow_online_submission']) as bool? ?? false,
@@ -1303,5 +1372,64 @@ class Announcement {
         category: json['category'] as String? ?? 'General',
         sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
         courseId: (json['course_id'] ?? json['courseId'] ?? '') as String,
+      );
+}
+
+/// Official GRC non-numeric grade status overrides per student on a LEC or LAB sheet.
+const List<String> kSpecialGradeStatuses = ['INC', 'UD', 'OD', 'FDA'];
+
+String specialGradeRemarks(String code) {
+  switch (code.toUpperCase()) {
+    case 'INC':
+      return 'INCOMPLETE';
+    case 'UD':
+      return 'UNOFFICIALLY DROPPED';
+    case 'OD':
+      return 'OFFICIALLY DROPPED';
+    case 'FDA':
+      return 'FAILURE DUE TO ABSENCES';
+    default:
+      return code.toUpperCase();
+  }
+}
+
+/// Submission & Program Head sign-off status for one `(sectionId, period, isLab)` grade sheet.
+class GradeSheetApproval {
+  /// `'draft' | 'submitted' | 'approved' | 'reopen_requested'`
+  final String status;
+  final String submittedBy;
+  final String submittedAt;
+  final String approvedBy;
+  final String approvedAt;
+  final String note;
+
+  const GradeSheetApproval({
+    this.status = 'draft',
+    this.submittedBy = '',
+    this.submittedAt = '',
+    this.approvedBy = '',
+    this.approvedAt = '',
+    this.note = '',
+  });
+
+  bool get isLocked => status == 'submitted' || status == 'approved' || status == 'reopen_requested';
+  bool get isApproved => status == 'approved';
+
+  Map<String, dynamic> toJson() => {
+        'status': status,
+        'submittedBy': submittedBy,
+        'submittedAt': submittedAt,
+        'approvedBy': approvedBy,
+        'approvedAt': approvedAt,
+        'note': note,
+      };
+
+  factory GradeSheetApproval.fromJson(Map<String, dynamic> json) => GradeSheetApproval(
+        status: (json['status'] ?? 'draft') as String,
+        submittedBy: (json['submittedBy'] ?? '') as String,
+        submittedAt: (json['submittedAt'] ?? '') as String,
+        approvedBy: (json['approvedBy'] ?? '') as String,
+        approvedAt: (json['approvedAt'] ?? '') as String,
+        note: (json['note'] ?? '') as String,
       );
 }

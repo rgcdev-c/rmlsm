@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/gradebook_models.dart';
 import '../models/syllabus_model.dart';
+import '../services/export_service.dart';
 import '../services/supabase_service.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/load_assignment_parser.dart';
@@ -254,32 +256,66 @@ class AppStateController extends ChangeNotifier {
     required String email,
     bool completeSignIn = true,
   }) async {
-    final cleanFirst = firstName.trim();
-    final cleanLast = lastName.trim();
+    final cleanId = studentId.trim();
+    final cleanEmail = email.trim();
+    final existingIdx =
+        _students.indexWhere((s) => s.studentId.toLowerCase() == cleanId.toLowerCase());
+    final existing = existingIdx != -1 ? _students[existingIdx] : null;
+    if (existing != null &&
+        existing.email.trim().isNotEmpty &&
+        existing.email.trim().toLowerCase() != cleanEmail.toLowerCase()) {
+      throw StateError(
+        'Student ID $cleanId is already linked to another Google account. '
+        'Ask your professor or Admin to reset it.',
+      );
+    }
+
+    final cleanFirst = firstName.trim().isNotEmpty ? firstName.trim() : (existing?.firstName ?? '');
+    final cleanLast = lastName.trim().isNotEmpty ? lastName.trim() : (existing?.lastName ?? '');
     final formattedName = Student.formatRosterName(
       firstName: cleanFirst,
       lastName: cleanLast,
+      fallbackName: existing?.name ?? '',
     );
-    final newStudent = Student(
-      studentId: studentId,
+    final resolvedSectionId = sectionId.isNotEmpty ? sectionId : (existing?.sectionId ?? '');
+    var newStudent = Student(
+      studentId: existing?.studentId ?? cleanId,
       name: formattedName,
       firstName: cleanFirst,
       lastName: cleanLast,
-      email: email,
-      sectionId: sectionId,
+      email: cleanEmail,
+      sectionId: resolvedSectionId,
+      inviteCodeUsed: existing?.inviteCodeUsed ?? '',
+      lastLoginAt: existing?.lastLoginAt,
+      totalLoginSeconds: existing?.totalLoginSeconds ?? 0,
     );
 
     final db = SupabaseService.instance;
     if (db.isConfigured) {
-      await db.upsertStudent(newStudent);
+      try {
+        newStudent = await db.claimStudentProfile(
+          studentId: newStudent.studentId,
+          firstName: cleanFirst,
+          lastName: cleanLast,
+          formattedName: formattedName,
+          sectionId: resolvedSectionId,
+        );
+      } catch (e) {
+        final msg = e.toString();
+        if (msg.contains('already linked to another Google account')) {
+          rethrow;
+        }
+        await db.upsertStudent(newStudent);
+      }
     }
     if (sectionId.isNotEmpty) {
-      await db.upsertEnrollment(studentId, sectionId);
-      _studentSectionIds.putIfAbsent(studentId, () => {}).add(sectionId);
+      await db.upsertEnrollment(newStudent.studentId, sectionId);
+      _studentSectionIds.putIfAbsent(newStudent.studentId, () => {}).add(sectionId);
     }
 
     // Sync state: Add to local array if not exists
-    final idx = _students.indexWhere((s) => s.studentId == studentId);
+    final idx = _students.indexWhere(
+        (s) => s.studentId.toLowerCase() == newStudent.studentId.toLowerCase());
     if (idx != -1) {
       _students[idx] = newStudent;
     } else {
@@ -287,9 +323,12 @@ class AppStateController extends ChangeNotifier {
     }
 
     _currentStudent = newStudent;
-    _currentStudentId = studentId;
-    _activeSectionId = sectionId;
-    final matchedSec = _sections.where((s) => s.id == sectionId);
+    _currentStudentId = newStudent.studentId;
+    final enrolledSecs = enrolledSectionIdsFor(newStudent.studentId);
+    _activeSectionId = resolvedSectionId.isNotEmpty
+        ? resolvedSectionId
+        : (enrolledSecs.isNotEmpty ? enrolledSecs.first : '');
+    final matchedSec = _sections.where((s) => s.id == _activeSectionId);
     _activeCourseId = matchedSec.isNotEmpty ? matchedSec.first.courseId : '';
     _currentRole = 'student';
     _activePersona = 'student';
@@ -297,11 +336,11 @@ class AppStateController extends ChangeNotifier {
       _isAuthenticated = true;
       _currentRoute = 'student-view';
     }
-    _startStudentSessionTracking(studentId);
+    _startStudentSessionTracking(newStudent.studentId);
 
     addAuditItem(
       'STUDENT REGISTERED',
-      'New Student $formattedName (ID: $studentId) registered and linked to Section $sectionId.',
+      'New Student $formattedName (ID: ${newStudent.studentId}) registered and linked to Section $_activeSectionId.',
       formattedName,
     );
 
@@ -1128,14 +1167,28 @@ class AppStateController extends ChangeNotifier {
       return !isTemplate && assignedCourseIds.contains(s.courseId);
     }).toList();
     if (assignedNonTemplate.isNotEmpty) {
-      return (section: assignedNonTemplate.last, error: null);
+      final chosen = assignedNonTemplate.last;
+      if (chosen.joinLocked) {
+        return (
+          section: null,
+          error: 'Enrollment for Section ${chosen.name} is currently locked by the instructor.',
+        );
+      }
+      return (section: chosen, error: null);
     }
     final nonTemplate = activeMatches.where((s) {
       final idx = _courses.indexWhere((c) => c.id == s.courseId);
       return idx == -1 || _courses[idx].section.trim().toLowerCase() != 'template';
     }).toList();
+    final chosen = nonTemplate.isNotEmpty ? nonTemplate.last : activeMatches.last;
+    if (chosen.joinLocked) {
+      return (
+        section: null,
+        error: 'Enrollment for Section ${chosen.name} is currently locked by the instructor.',
+      );
+    }
     return (
-      section: nonTemplate.isNotEmpty ? nonTemplate.last : activeMatches.last,
+      section: chosen,
       error: null,
     );
   }
@@ -1258,28 +1311,62 @@ class AppStateController extends ChangeNotifier {
       'ACTIVITY DRAFTED',
       'ACTIVITY UPDATED',
       'ACTIVITY DELETED',
+      'GRADE SHEET SUBMITTED',
+      'GRADE SHEET REOPEN REQUEST',
     };
     return _auditLog.where((e) => changeCats.contains(e.category)).take(10).toList();
   }
 
-  // shortcut: read state lives in memory for this session; upgrade to a DB table or SharedPreferences if cross-reload persistence is needed.
+  static const String _kReadNotifsStorageKey = 'ccs_read_notifs';
   final Set<String> _readNotificationIds = {};
+  bool _readNotifsHydrated = false;
 
-  bool isNotificationRead(String id) => _readNotificationIds.contains(id);
+  void _ensureReadNotifsLoaded() {
+    if (_readNotifsHydrated) return;
+    _readNotifsHydrated = true;
+    final raw = ExportService.readLocalValue(_kReadNotifsStorageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final list = jsonDecode(raw) as List;
+      _readNotificationIds.addAll(list.map((e) => e.toString()));
+    } catch (_) {}
+  }
+
+  void _persistReadNotifs() {
+    // Cap stored IDs to most recent 300 so localStorage stays tiny.
+    final list = _readNotificationIds.toList();
+    final trimmed = list.length > 300 ? list.sublist(list.length - 300) : list;
+    ExportService.writeLocalValue(_kReadNotifsStorageKey, jsonEncode(trimmed));
+  }
+
+  bool isNotificationRead(String id) {
+    _ensureReadNotifsLoaded();
+    return _readNotificationIds.contains(id);
+  }
 
   void markNotificationRead(String id) {
-    if (_readNotificationIds.add(id)) notifyListeners();
+    _ensureReadNotifsLoaded();
+    if (_readNotificationIds.add(id)) {
+      _persistReadNotifs();
+      notifyListeners();
+    }
   }
 
   void markAllNotificationsRead() {
+    _ensureReadNotifsLoaded();
     final ids = headerNotifications.map((n) => n.id);
     final before = _readNotificationIds.length;
     _readNotificationIds.addAll(ids);
-    if (_readNotificationIds.length != before) notifyListeners();
+    if (_readNotificationIds.length != before) {
+      _persistReadNotifs();
+      notifyListeners();
+    }
   }
 
-  int get unreadNotificationCount =>
-      headerNotifications.where((n) => !_readNotificationIds.contains(n.id)).length;
+  int get unreadNotificationCount {
+    _ensureReadNotifsLoaded();
+    return headerNotifications.where((n) => !_readNotificationIds.contains(n.id)).length;
+  }
 
   String _subjectTagForSection(String sectionId) {
     final sec = _sections.where((s) => s.id == sectionId);
@@ -1384,7 +1471,8 @@ class AppStateController extends ChangeNotifier {
       for (final score in _scores.where((s) => s.studentId == activeStudentId)) {
         final actMatch = _activities.where((a) => a.id == score.activityId && !a.id.startsWith('att_'));
         if (actMatch.isEmpty) continue;
-        final comments = score.answers.where((a) => a.questionId == kCommentQuestionId);
+        final comments = score.answers.where(
+            (a) => a.questionId == kCommentQuestionId && (a.authorRole ?? 'teacher') != 'student');
         for (final c in comments) {
           out.add((
             id: 'cmt:${score.activityId}:${c.submittedAt ?? c.answerText}',
@@ -2096,6 +2184,8 @@ class AppStateController extends ChangeNotifier {
         db.getCourseTemplates(),
         if (userEmail != null) db.getTeacherByEmail(userEmail) else Future.value(null),
         if (userEmail != null) db.getStudentByEmail(userEmail) else Future.value(null),
+        db.getAllSectionGradeOverrides(),
+        db.getAllSectionSheetApprovals(),
       ]);
       final meta = await metaFuture;
 
@@ -2110,6 +2200,14 @@ class AppStateController extends ChangeNotifier {
       final dbCourseTemplates = meta[8] as Map<String, List<GradingCategory>>;
       final authTeacher = meta[9] as Teacher?;
       final authStudent = meta[10] as Student?;
+      final dbOverrides = meta[11] as Map<String, Map<String, String>>;
+      final dbApprovals = meta[12] as Map<String, Map<String, GradeSheetApproval>>;
+      _sectionGradeOverrides
+        ..clear()
+        ..addAll(dbOverrides);
+      _sectionSheetApprovals
+        ..clear()
+        ..addAll(dbApprovals);
       if (dbLabCategories.isNotEmpty) {
         _labCategories
           ..clear()
@@ -2232,7 +2330,10 @@ class AppStateController extends ChangeNotifier {
 
       final scoped = await Future.wait([
         db.getStudents(sectionId: studentFilterSection),
-        db.getActivities(sectionId: scopedSectionId),
+        db.getActivities(
+          sectionId: isStaffSession ? scopedSectionId : null,
+          forStudent: !isStaffSession,
+        ),
         db.getAttendanceSessions(sectionId: scopedSectionId, studentId: scopedStudentId),
         db.getLessons(),
         db.getAnnouncements(),
@@ -2503,12 +2604,97 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Turns in a student's file/link attachments for a non-quiz activity, preserving any grade already posted.
+  /// Submits a student's quiz attempt via the server-side grading RPC when connected
+  /// as a student (preventing client-side score tampering), falling back to local
+  /// `QuizQuestion.gradeAnswer` in offline tests or teacher/admin preview.
+  Future<GradeRecord> submitStudentQuiz(
+    String studentId,
+    String activityId,
+    Map<String, String> responses,
+  ) async {
+    final act = _activities.firstWhere(
+      (a) => a.id == activityId,
+      orElse: () => Activity(
+        id: activityId,
+        title: 'Quiz',
+        categoryName: 'Quizzes',
+        hps: 100,
+        date: '',
+        period: GradingPeriod.midterm,
+        sectionId: '',
+      ),
+    );
+
+    final db = SupabaseService.instance;
+    if (_currentRole == 'student' && db.isConfigured && studentId.isNotEmpty) {
+      final serverRecord = await db.submitStudentQuizRpc(
+        activityId: activityId,
+        responses: responses,
+      );
+      if (serverRecord != null) {
+        _scores.removeWhere((s) => s.studentId == studentId && s.activityId == activityId);
+        _scores.add(serverRecord);
+        notifyListeners();
+        return serverRecord;
+      }
+    }
+
+    double calculatedScore = 0.0;
+    final submittedAt = DateTime.now().toIso8601String();
+    final existingIdx =
+        _scores.indexWhere((s) => s.studentId == studentId && s.activityId == activityId);
+    final existingComments = existingIdx == -1
+        ? const <QuizSubmissionAnswer>[]
+        : _scores[existingIdx]
+            .answers
+            .where((a) => a.questionId == kCommentQuestionId)
+            .toList();
+
+    final answers = <QuizSubmissionAnswer>[];
+    for (final q in act.questions) {
+      final studentAns = responses[q.id]?.trim() ?? '';
+      final graded = q.gradeAnswer(studentAns);
+      calculatedScore += graded.score;
+      answers.add(QuizSubmissionAnswer(
+        questionId: q.id,
+        answerText: studentAns,
+        score: graded.score,
+        isGraded: graded.isGraded,
+        submittedAt: submittedAt,
+      ));
+    }
+    answers.addAll(existingComments);
+
+    final record = GradeRecord(
+      studentId: studentId,
+      activityId: activityId,
+      rawScore: calculatedScore,
+      remarks: 'Submitted online',
+      answers: answers,
+    );
+    if (studentId.isNotEmpty) {
+      saveStudentScore(
+        studentId,
+        activityId,
+        calculatedScore,
+        answers: answers,
+        remarks: 'Submitted online',
+      );
+    }
+    return record;
+  }
+
+  /// Turns in a student's file/link attachments for a non-quiz activity, preserving
+  /// any grade and private comments already posted.
   void submitWork(String studentId, String activityId, List<String> attachments) {
     final act = _activities.firstWhere((a) => a.id == activityId,
         orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
     final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
     final existing = idx == -1 ? null : _scores[idx];
+    final existingComments = existing?.answers
+            .where((a) => a.questionId == kCommentQuestionId)
+            .toList() ??
+        const <QuizSubmissionAnswer>[];
     final values = attachments.where((a) => a.trim().isNotEmpty).map((a) => a.trim()).toList();
     final submittedAt = DateTime.now().toIso8601String();
     final record = GradeRecord(
@@ -2524,6 +2710,7 @@ class AppStateController extends ChangeNotifier {
         if (values.isEmpty)
           QuizSubmissionAnswer(
               questionId: kTurnInMarkerId, answerText: '', submittedAt: submittedAt),
+        ...existingComments,
       ],
     );
     if (idx == -1) {
@@ -2531,11 +2718,16 @@ class AppStateController extends ChangeNotifier {
     } else {
       _scores[idx] = record;
     }
-    SupabaseService.instance.upsertGradeRecord(record);
+    final db = SupabaseService.instance;
+    if (_currentRole == 'student' && db.isConfigured) {
+      db.submitStudentWorkRpc(activityId: activityId, attachments: values);
+    } else {
+      db.upsertGradeRecord(record);
+    }
     addAuditItem(
       'WORK TURNED IN',
       'Turned in ${values.length} attachment(s) for "${act.title}".',
-      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      _currentRole == 'teacher' ? _currentTeacher.name : (activeStudent?.name ?? 'Student'),
       sourceId: act.id,
       sourceLabel: act.title,
       targetStudent: studentId,
@@ -2543,15 +2735,24 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Teacher feedback on a submission. Appends a comment answer to the record
-  /// so the student sees it as a notification and next to their turn-in.
-  void addSubmissionComment(String studentId, String activityId, String body) {
+  /// Two-way private feedback on a submission (teacher or student reply).
+  void addSubmissionComment(
+    String studentId,
+    String activityId,
+    String body, {
+    String? authorRoleOverride,
+  }) {
     final text = body.trim();
     if (text.isEmpty) return;
     final act = _activities.firstWhere((a) => a.id == activityId,
         orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
     final stud = _students.firstWhere((s) => s.studentId == studentId,
         orElse: () => Student(studentId: studentId, name: studentId));
+
+    final isStudentAuthor =
+        (authorRoleOverride ?? (_currentRole == 'student' ? 'student' : 'teacher')) == 'student';
+    final role = isStudentAuthor ? 'student' : 'teacher';
+    final authorName = isStudentAuthor ? stud.name : _currentTeacher.name;
 
     final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
     final existing = idx == -1 ? null : _scores[idx];
@@ -2566,6 +2767,8 @@ class AppStateController extends ChangeNotifier {
           questionId: kCommentQuestionId,
           answerText: text,
           submittedAt: DateTime.now().toIso8601String(),
+          authorRole: role,
+          authorName: authorName,
         ),
       ],
     );
@@ -2574,12 +2777,23 @@ class AppStateController extends ChangeNotifier {
     } else {
       _scores[idx] = record;
     }
-    SupabaseService.instance.upsertGradeRecord(record);
+    final db = SupabaseService.instance;
+    if (_currentRole == 'student' && db.isConfigured) {
+      db.appendSubmissionCommentRpc(
+        studentId: studentId,
+        activityId: activityId,
+        body: text,
+        authorRole: role,
+        authorName: authorName,
+      );
+    } else {
+      db.upsertGradeRecord(record);
+    }
 
     addAuditItem(
       'SUBMISSION COMMENT',
-      'Commented on ${stud.name}\'s submission for "${act.title}".',
-      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+      '${isStudentAuthor ? stud.name : _currentTeacher.name} commented on ${stud.name}\'s submission for "${act.title}".',
+      authorName.isNotEmpty ? authorName : 'System',
       newValue: text,
       sourceId: act.id,
       sourceLabel: act.title,
@@ -2588,25 +2802,36 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Withdraws turned-in attachments; a teacher-posted grade, if any, stays on the record.
+  /// Withdraws turned-in attachments; a teacher-posted grade or private comment thread stays intact.
   void unsubmitWork(String studentId, String activityId) {
     final idx = _scores.indexWhere((sc) => sc.studentId == studentId && sc.activityId == activityId);
     if (idx == -1) return;
     final existing = _scores[idx];
-    if (existing.rawScore == 0 && existing.remarks.isEmpty) {
+    final keptComments =
+        existing.answers.where((a) => a.questionId == kCommentQuestionId).toList();
+    final db = SupabaseService.instance;
+    if (existing.rawScore == 0 && existing.remarks.isEmpty && keptComments.isEmpty) {
       _scores.removeAt(idx);
-      SupabaseService.instance.deleteGradeRecord(studentId, activityId);
+      if (_currentRole == 'student' && db.isConfigured) {
+        db.submitStudentWorkRpc(activityId: activityId, unsubmit: true);
+      } else {
+        db.deleteGradeRecord(studentId, activityId);
+      }
     } else {
       final record = GradeRecord(
         studentId: studentId,
         activityId: activityId,
         rawScore: existing.rawScore,
         remarks: existing.remarks,
-        // Withdrawing files must not delete teacher feedback.
-        answers: existing.answers.where((a) => a.questionId == kCommentQuestionId).toList(),
+        // Withdrawing files must not delete teacher/student feedback.
+        answers: keptComments,
       );
       _scores[idx] = record;
-      SupabaseService.instance.upsertGradeRecord(record);
+      if (_currentRole == 'student' && db.isConfigured) {
+        db.submitStudentWorkRpc(activityId: activityId, unsubmit: true);
+      } else {
+        db.upsertGradeRecord(record);
+      }
     }
     final act = _activities.firstWhere((a) => a.id == activityId,
         orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
@@ -2785,23 +3010,24 @@ class AppStateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Attendance sessions for the active section, optionally scoped to LEC (`isLab: false`) or LAB (`isLab: true`).
+  List<AttendanceSession> attendanceSessionsForSheet({bool? isLab}) =>
+      List.unmodifiable(_attendanceSessions.where((s) =>
+          s.sectionId == _activeSectionId && (isLab == null || s.isLab == isLab)));
+
   /// Number of attendance sessions held for the active section in a period —
   /// this is the HPS of that period's AT column.
-  int attendanceSessionCountFor(GradingPeriod period) {
+  int attendanceSessionCountFor(GradingPeriod period, {bool? isLab}) {
     final target = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;
     return _attendanceSessions
         .where((s) =>
             s.sectionId == _activeSectionId &&
+            (isLab == null || s.isLab == isLab) &&
             (s.period == GradingPeriod.prelim ? GradingPeriod.midterm : s.period) == target)
         .length;
   }
 
-  /// Rebuilds the AT column of each grading period from the attendance register.
-  ///
-  /// Mirrors the template: the AT column's HPS is the number of sessions held
-  /// in that term (11 midterm / 5 final in the sample sheet) and a student's raw
-  /// score is the number of those sessions they attended. Late and excused marks
-  /// are weighted per the linkage settings.
+  /// Rebuilds the independent LEC and LAB AT columns of each grading period from the attendance register.
   void syncAttendanceToGradebook({
     double lateWeight = -1,
     double excusedWeight = -1,
@@ -2812,44 +3038,70 @@ class AppStateController extends ChangeNotifier {
 
     final activeSessions =
         _attendanceSessions.where((s) => s.sectionId == _activeSectionId).toList();
-    final activeStudents =
-        _students.where((s) => s.sectionId == _activeSectionId).toList();
+    final hasLabCourse = activeCourse.schedule.contains('LAB:');
 
-    // Group the register by the sheet each session belongs to.
-    final byPeriod = <GradingPeriod, List<AttendanceSession>>{};
+    // Group the register by (period, isLab) so LEC and LAB Sched IDs get independent 5% Attendance columns.
+    final byGroup = <(GradingPeriod, bool), List<AttendanceSession>>{};
     for (final s in activeSessions) {
       final p = s.period == GradingPeriod.prelim ? GradingPeriod.midterm : s.period;
-      byPeriod.putIfAbsent(p, () => []).add(s);
+      final lab = hasLabCourse && s.isLab;
+      byGroup.putIfAbsent((p, lab), () => []).add(s);
     }
-    if (byPeriod.isEmpty) return;
 
-    for (final entry in byPeriod.entries) {
-      final period = entry.key;
+    // Clean up orphaned attendance activities when all sessions for a (period, isLab) bucket were deleted.
+    for (final p in const [GradingPeriod.midterm, GradingPeriod.finalPeriod]) {
+      for (final lab in const [false, true]) {
+        if (byGroup.containsKey((p, lab))) continue;
+        final orphanId = lab
+            ? 'att_lab_${_activeSectionId}_${p.name}'
+            : 'att_${_activeSectionId}_${p.name}';
+        final idx = _activities.indexWhere((a) => a.id == orphanId);
+        if (idx != -1) {
+          _activities.removeAt(idx);
+          _scores.removeWhere((sc) => sc.activityId == orphanId);
+          SupabaseService.instance.deleteActivity(orphanId);
+        }
+      }
+    }
+
+    if (byGroup.isEmpty) return;
+
+    for (final entry in byGroup.entries) {
+      final period = entry.key.$1;
+      final isLab = entry.key.$2;
       final sessions = entry.value;
+      final sheetStudents = hasLabCourse ? studentsForSheet(isLab: isLab) : students;
 
-      // HPS == number of class meetings held this term.
+      // HPS == number of class meetings held this term on this sheet.
       final double hps = sessions.length.toDouble();
-      final attActivityId = 'att_${_activeSectionId}_${period.name}';
+      final attActivityId = isLab
+          ? 'att_lab_${_activeSectionId}_${period.name}'
+          : 'att_${_activeSectionId}_${period.name}';
       final existingIdx = _activities.indexWhere((a) => a.id == attActivityId);
 
       final latestDate = sessions.map((s) => s.date).reduce((a, b) => a.compareTo(b) >= 0 ? a : b);
+      final actTitle = isLab
+          ? 'LAB Attendance (${sessions.length} sessions)'
+          : 'Attendance (${sessions.length} sessions)';
+      final actType = isLab ? 'LAB: Attendance-based activity' : 'Attendance-based activity';
 
       final attActivity = existingIdx == -1
           ? Activity(
               id: attActivityId,
-              title: 'Attendance (${sessions.length} sessions)',
+              title: actTitle,
               categoryName: 'Attendance',
               hps: hps,
               date: latestDate,
               period: period,
               sectionId: _activeSectionId,
-              activityType: 'Attendance-based activity',
+              activityType: actType,
             )
           : _activities[existingIdx].copyWith(
               hps: hps,
               date: latestDate,
-              title: 'Attendance (${sessions.length} sessions)',
+              title: actTitle,
               sectionId: _activeSectionId,
+              activityType: actType,
             );
 
       if (existingIdx == -1) {
@@ -2859,14 +3111,12 @@ class AppStateController extends ChangeNotifier {
       }
       SupabaseService.instance.upsertActivity(attActivity);
 
-      for (final stud in activeStudents) {
+      for (final stud in sheetStudents) {
         double earned = 0.0;
         var absences = 0;
 
         for (final session in sessions) {
           final status = session.records[stud.studentId];
-          // An unmarked student is treated as absent for that meeting, so the
-          // denominator always equals the number of sessions held.
           switch (status) {
             case AttendanceStatus.present:
               earned += 1.0;
@@ -2901,8 +3151,8 @@ class AppStateController extends ChangeNotifier {
 
     if (silent) return;
 
-    final summary = byPeriod.entries
-        .map((e) => '${_periodLabel(e.key)} ${e.value.length} sessions')
+    final summary = byGroup.entries
+        .map((e) => '${e.key.$2 ? 'LAB ' : ''}${_periodLabel(e.key.$1)} ${e.value.length} sessions')
         .join(' · ');
 
     addAuditItem(
@@ -3619,5 +3869,506 @@ class AppStateController extends ChangeNotifier {
     );
     notifyListeners();
     return saved;
+  }
+
+  // ---------------------------------------------------------------------------
+  // P0.4 / P1 / P2 / P3: GRC GRADE OVERRIDES, PROGRAM HEAD APPROVAL, ROSTER & TODO
+  // ---------------------------------------------------------------------------
+
+  /// sectionId -> ("<lec|lab>|<studentId>" -> "INC"|"UD"|"OD"|"FDA")
+  final Map<String, Map<String, String>> _sectionGradeOverrides = {};
+
+  /// sectionId -> ("<midterm|finalPeriod>|<lec|lab>" -> GradeSheetApproval)
+  final Map<String, Map<String, GradeSheetApproval>> _sectionSheetApprovals = {};
+
+  static String _overrideKey(String studentId, {required bool isLab}) =>
+      '${isLab ? 'lab' : 'lec'}|$studentId';
+
+  static String _approvalKey(GradingPeriod period, {required bool isLab}) {
+    final p = period == GradingPeriod.prelim ? GradingPeriod.midterm : period;
+    return '${p.name}|${isLab ? 'lab' : 'lec'}';
+  }
+
+  /// Non-numeric GRC grade status override (`INC`, `UD`, `OD`, `FDA`) or null when numeric.
+  String? studentGradeOverride(String sectionId, String studentId, {required bool isLab}) {
+    final code = _sectionGradeOverrides[sectionId]?[_overrideKey(studentId, isLab: isLab)];
+    return (code == null || code.isEmpty) ? null : code;
+  }
+
+  void setStudentGradeOverride(
+    String sectionId,
+    String studentId,
+    String? code, {
+    required bool isLab,
+  }) {
+    if (sectionId.isEmpty || studentId.isEmpty || _currentRole == 'student') return;
+    final map = Map<String, String>.from(_sectionGradeOverrides[sectionId] ?? const {});
+    final key = _overrideKey(studentId, isLab: isLab);
+    final prev = map[key] ?? 'NUMERIC';
+    final clean = (code ?? '').trim().toUpperCase();
+    if (clean.isEmpty || !kSpecialGradeStatuses.contains(clean)) {
+      map.remove(key);
+    } else {
+      map[key] = clean;
+    }
+    _sectionGradeOverrides[sectionId] = map;
+    SupabaseService.instance.saveSectionGradeOverrides(sectionId, map);
+
+    final stud = _students.firstWhere(
+      (s) => s.studentId == studentId,
+      orElse: () => Student(studentId: studentId, name: studentId),
+    );
+    addAuditItem(
+      'GRADE STATUS OVERRIDE',
+      'Set ${isLab ? 'LAB' : 'LEC'} grade status for ${stud.name} to ${clean.isEmpty ? 'Computed Numeric' : clean}.',
+      _currentTeacher.name,
+      previousValue: prev,
+      newValue: clean.isEmpty ? 'NUMERIC' : clean,
+      targetStudent: stud.name,
+      sourceLabel: '${isLab ? 'LAB' : 'LEC'} Grade Sheet',
+    );
+    notifyListeners();
+  }
+
+  /// Counts unexcused absences for [studentId] on the active section's LEC or LAB register.
+  int studentAbsenceCount(String studentId, {String? sectionId, bool isLab = false}) {
+    final secId = sectionId ?? _activeSectionId;
+    final hasLab = activeCourse.schedule.contains('LAB:');
+    final sessions = _attendanceSessions
+        .where((s) => s.sectionId == secId && (!hasLab || s.isLab == isLab))
+        .toList();
+    var absences = 0;
+    for (final session in sessions) {
+      final status = session.records[studentId];
+      if (status == AttendanceStatus.absent) absences++;
+    }
+    return absences;
+  }
+
+  /// GRC absence-threshold alert: triggers once a student reaches 3+ unexcused absences
+  /// (or >20% of held sessions when at least 3 meetings have been logged).
+  bool hasAbsenceWarning(String studentId, {String? sectionId, bool isLab = false}) {
+    final secId = sectionId ?? _activeSectionId;
+    final hasLab = activeCourse.schedule.contains('LAB:');
+    final sessions = _attendanceSessions
+        .where((s) => s.sectionId == secId && (!hasLab || s.isLab == isLab))
+        .toList();
+    if (sessions.isEmpty) return false;
+    final absences = studentAbsenceCount(studentId, sectionId: secId, isLab: isLab);
+    return absences >= 3 || (sessions.length >= 3 && (absences / sessions.length) > 0.20);
+  }
+
+  GradeSheetApproval sheetApprovalFor(
+    String sectionId,
+    GradingPeriod period, {
+    required bool isLab,
+  }) {
+    return _sectionSheetApprovals[sectionId]?[_approvalKey(period, isLab: isLab)] ??
+        const GradeSheetApproval();
+  }
+
+  /// True when the active grade sheet is submitted/approved and cannot be edited by faculty.
+  bool isSheetLocked(String sectionId, GradingPeriod period, {required bool isLab}) =>
+      sheetApprovalFor(sectionId, period, isLab: isLab).isLocked;
+
+  /// Resolves the Program Head's full name for official Report of Grades signatures.
+  String departmentHeadNameFor({String? sectionId, bool isLab = false}) {
+    if (sectionId != null && sectionId.isNotEmpty) {
+      final fin = sheetApprovalFor(sectionId, GradingPeriod.finalPeriod, isLab: isLab);
+      if (fin.approvedBy.trim().isNotEmpty) return fin.approvedBy.trim();
+      final mid = sheetApprovalFor(sectionId, GradingPeriod.midterm, isLab: isLab);
+      if (mid.approvedBy.trim().isNotEmpty) return mid.approvedBy.trim();
+    }
+    final ph = _teachers.where((t) => t.role == 'program_head' && t.name.trim().isNotEmpty);
+    if (ph.isNotEmpty) return ph.first.name.trim();
+    final sa = _teachers.where((t) => t.role == 'super_admin' && t.name.trim().isNotEmpty);
+    if (sa.isNotEmpty) return sa.first.name.trim();
+    return '';
+  }
+
+  void _saveApproval(
+    String sectionId,
+    GradingPeriod period,
+    bool isLab,
+    GradeSheetApproval next,
+  ) {
+    final map = Map<String, GradeSheetApproval>.from(
+        _sectionSheetApprovals[sectionId] ?? const {});
+    map[_approvalKey(period, isLab: isLab)] = next;
+    _sectionSheetApprovals[sectionId] = map;
+    SupabaseService.instance.saveSectionSheetApprovals(sectionId, map);
+  }
+
+  void submitGradeSheet(String sectionId, GradingPeriod period, {required bool isLab}) {
+    if (sectionId.isEmpty || _currentRole == 'student') return;
+    final current = sheetApprovalFor(sectionId, period, isLab: isLab);
+    final next = GradeSheetApproval(
+      status: 'submitted',
+      submittedBy: _currentTeacher.name,
+      submittedAt: DateTime.now().toIso8601String(),
+      approvedBy: current.approvedBy,
+      approvedAt: current.approvedAt,
+    );
+    _saveApproval(sectionId, period, isLab, next);
+    addAuditItem(
+      'GRADE SHEET SUBMITTED',
+      'Submitted ${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} grade sheet for Program Head review.',
+      _currentTeacher.name,
+      previousValue: current.status,
+      newValue: 'submitted',
+      sourceId: sectionId,
+      sourceLabel: '${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} Sheet',
+    );
+    notifyListeners();
+  }
+
+  void requestReopenGradeSheet(
+    String sectionId,
+    GradingPeriod period, {
+    required bool isLab,
+    String note = '',
+  }) {
+    if (sectionId.isEmpty || _currentRole == 'student') return;
+    final current = sheetApprovalFor(sectionId, period, isLab: isLab);
+    final next = GradeSheetApproval(
+      status: 'reopen_requested',
+      submittedBy: current.submittedBy.isNotEmpty ? current.submittedBy : _currentTeacher.name,
+      submittedAt: current.submittedAt,
+      approvedBy: current.approvedBy,
+      approvedAt: current.approvedAt,
+      note: note.trim(),
+    );
+    _saveApproval(sectionId, period, isLab, next);
+    addAuditItem(
+      'GRADE SHEET REOPEN REQUEST',
+      'Requested reopen of ${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} sheet${note.trim().isEmpty ? '' : ': ${note.trim()}'}.',
+      _currentTeacher.name,
+      previousValue: current.status,
+      newValue: 'reopen_requested',
+      sourceId: sectionId,
+      sourceLabel: '${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} Sheet',
+    );
+    notifyListeners();
+  }
+
+  void approveGradeSheet(String sectionId, GradingPeriod period, {required bool isLab}) {
+    if (!isProgramHead && !isSuperAdmin) return;
+    final current = sheetApprovalFor(sectionId, period, isLab: isLab);
+    final next = GradeSheetApproval(
+      status: 'approved',
+      submittedBy: current.submittedBy.isNotEmpty ? current.submittedBy : _currentTeacher.name,
+      submittedAt: current.submittedAt.isNotEmpty
+          ? current.submittedAt
+          : DateTime.now().toIso8601String(),
+      approvedBy: _currentTeacher.name,
+      approvedAt: DateTime.now().toIso8601String(),
+    );
+    _saveApproval(sectionId, period, isLab, next);
+    addAuditItem(
+      'GRADE SHEET APPROVED',
+      'Approved and locked ${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} grade sheet.',
+      _currentTeacher.name,
+      previousValue: current.status,
+      newValue: 'approved',
+      sourceId: sectionId,
+      sourceLabel: '${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} Sheet',
+    );
+    notifyListeners();
+  }
+
+  void reopenGradeSheet(
+    String sectionId,
+    GradingPeriod period, {
+    required bool isLab,
+    String note = '',
+  }) {
+    if (!isProgramHead && !isSuperAdmin) return;
+    final current = sheetApprovalFor(sectionId, period, isLab: isLab);
+    final next = GradeSheetApproval(
+      status: 'draft',
+      submittedBy: current.submittedBy,
+      submittedAt: current.submittedAt,
+      note: note.trim(),
+    );
+    _saveApproval(sectionId, period, isLab, next);
+    addAuditItem(
+      'GRADE SHEET REOPENED',
+      'Reopened ${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} grade sheet for editing.',
+      _currentTeacher.name,
+      previousValue: current.status,
+      newValue: 'draft',
+      sourceId: sectionId,
+      sourceLabel: '${isLab ? 'LAB' : 'LEC'} ${_periodLabel(period)} Sheet',
+    );
+    notifyListeners();
+  }
+
+  /// True when an attachment or link-only turn-in timestamp was recorded after `activity.date`.
+  bool isWorkTurnedInLate(GradeRecord? record, Activity activity) {
+    if (record == null || activity.date.trim().isEmpty) return false;
+    final dueDt = DateTime.tryParse(
+        activity.date.contains('T') ? activity.date : '${activity.date}T23:59:59');
+    if (dueDt == null) return false;
+    for (final a in record.answers) {
+      if (a.questionId != kAttachmentQuestionId && a.questionId != kTurnInMarkerId) continue;
+      final subDt = a.submittedAt != null ? DateTime.tryParse(a.submittedAt!) : null;
+      if (subDt != null && subDt.toLocal().isAfter(dueDt.toLocal())) return true;
+    }
+    return false;
+  }
+
+  /// Locks or unlocks self-enrollment by Sched ID for [sectionId].
+  Future<void> setSectionJoinLocked(String sectionId, bool locked) async {
+    if (_currentRole == 'student' || sectionId.isEmpty) return;
+    final idx = _sections.indexWhere((s) => s.id == sectionId);
+    if (idx == -1) return;
+    final updated = _sections[idx].copyWith(joinLocked: locked);
+    _sections[idx] = updated;
+    await SupabaseService.instance.upsertSection(updated);
+    addAuditItem(
+      locked ? 'SECTION JOIN LOCKED' : 'SECTION JOIN UNLOCKED',
+      '${locked ? 'Locked' : 'Unlocked'} Sched ID self-enrollment for Section ${updated.name}.',
+      _currentTeacher.name,
+      sourceId: sectionId,
+      sourceLabel: updated.name,
+    );
+    notifyListeners();
+  }
+
+  /// Bulk-imports an official GRC class roster from CSV/TSV lines (`Student ID, Last Name, First Name`
+  /// or `Student ID <tab> LAST NAME, FIRST NAME`) into [sectionId] before students sign in.
+  Future<({int added, int updated, int skipped})> importOfficialRosterText({
+    required String sectionId,
+    required String rawText,
+    bool hasLec = true,
+    bool hasLab = true,
+  }) async {
+    if (_currentRole == 'student' || sectionId.isEmpty) {
+      return (added: 0, updated: 0, skipped: 0);
+    }
+    int added = 0;
+    int updated = 0;
+    int skipped = 0;
+
+    final lines = rawText
+        .split(RegExp(r'\r?\n'))
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    for (final line in lines) {
+      final cols = line.contains('\t')
+          ? line.split('\t').map((c) => c.trim()).toList()
+          : _splitCsvLine(line);
+      if (cols.length < 2) {
+        skipped++;
+        continue;
+      }
+      // Excel rosters often carry a leading row-number column: `1, 2024-0001, DELA CRUZ, JUAN`
+      if (RegExp(r'^\d+$').hasMatch(cols[0].trim()) &&
+          cols.length >= 3 &&
+          cols[1].contains('-')) {
+        cols.removeAt(0);
+      }
+      final rawId = cols[0].trim();
+      final lowerHeader = rawId.toLowerCase();
+      if (rawId.isEmpty ||
+          lowerHeader == 'no' ||
+          lowerHeader == 'no.' ||
+          lowerHeader.contains('student id') ||
+          lowerHeader == 'id') {
+        skipped++;
+        continue;
+      }
+
+      final studentId = cols[0].trim();
+      if (studentId.isEmpty) {
+        skipped++;
+        continue;
+      }
+
+      String lastName = '';
+      String firstName = '';
+      if (cols.length >= 3) {
+        lastName = cols[1].trim();
+        firstName = cols[2].trim();
+      } else if (cols[1].contains(',')) {
+        final parts = cols[1].split(',');
+        lastName = parts.first.trim();
+        firstName = parts.sublist(1).join(',').trim();
+      } else {
+        final words = cols[1].split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+        if (words.length >= 2) {
+          lastName = words.last;
+          firstName = words.sublist(0, words.length - 1).join(' ');
+        } else {
+          lastName = cols[1].trim();
+        }
+      }
+
+      final formatted = Student.formatRosterName(
+        firstName: firstName,
+        lastName: lastName,
+        fallbackName: cols[1],
+      );
+      if (formatted.isEmpty) {
+        skipped++;
+        continue;
+      }
+
+      final existingIdx =
+          _students.indexWhere((s) => s.studentId.toLowerCase() == studentId.toLowerCase());
+      if (existingIdx == -1) {
+        final stud = Student(
+          studentId: studentId,
+          name: formatted,
+          firstName: firstName,
+          lastName: lastName,
+          email: '',
+          sectionId: sectionId,
+        );
+        _students.add(stud);
+        if (SupabaseService.instance.isConfigured) {
+          await SupabaseService.instance.upsertStudent(stud);
+        }
+        added++;
+      } else {
+        final cur = _students[existingIdx];
+        final merged = cur.copyWith(
+          name: formatted,
+          firstName: firstName.isNotEmpty ? firstName : cur.firstName,
+          lastName: lastName.isNotEmpty ? lastName : cur.lastName,
+          sectionId: cur.sectionId.isNotEmpty ? cur.sectionId : sectionId,
+        );
+        _students[existingIdx] = merged;
+        if (SupabaseService.instance.isConfigured) {
+          await SupabaseService.instance.upsertStudent(merged);
+        }
+        updated++;
+      }
+
+      _studentSectionIds.putIfAbsent(studentId, () => {}).add(sectionId);
+      final prevMode = _enrollmentFlags[_enrollKey(studentId, sectionId)];
+      final nextLec = prevMode != null ? (prevMode.hasLec || hasLec) : hasLec;
+      final nextLab = prevMode != null ? (prevMode.hasLab || hasLab) : hasLab;
+      _enrollmentFlags[_enrollKey(studentId, sectionId)] = (hasLec: nextLec, hasLab: nextLab);
+      await SupabaseService.instance.upsertEnrollment(
+        studentId,
+        sectionId,
+        hasLec: nextLec,
+        hasLab: nextLab,
+      );
+    }
+
+    if (added > 0 || updated > 0) {
+      addAuditItem(
+        'ROSTER IMPORTED',
+        'Imported official roster into section ($added new, $updated updated, $skipped skipped).',
+        _currentTeacher.name,
+        sourceId: sectionId,
+      );
+      notifyListeners();
+    }
+    return (added: added, updated: updated, skipped: skipped);
+  }
+
+  static List<String> _splitCsvLine(String line) {
+    final out = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      final ch = line[i];
+      if (ch == '"') {
+        inQuotes = !inQuotes;
+      } else if (ch == ',' && !inQuotes) {
+        out.add(buf.toString().trim());
+        buf.clear();
+      } else {
+        buf.write(ch);
+      }
+    }
+    out.add(buf.toString().trim());
+    return out;
+  }
+
+  /// Clears a mistakenly claimed Google email on [studentId] so the rightful owner can sign in and claim it.
+  Future<void> resetStudentEmailBinding(String studentId) async {
+    if (_currentRole == 'student' || studentId.isEmpty) return;
+    final idx = _students.indexWhere((s) => s.studentId == studentId);
+    if (idx == -1) return;
+    final prev = _students[idx];
+    final cleared = prev.copyWith(email: '');
+    _students[idx] = cleared;
+    if (SupabaseService.instance.isConfigured) {
+      await SupabaseService.instance.upsertStudent(cleared);
+    }
+    addAuditItem(
+      'STUDENT EMAIL RESET',
+      'Unlinked Google email "${prev.email}" from Student ID $studentId (${prev.name}).',
+      _currentTeacher.name,
+      previousValue: prev.email,
+      newValue: 'unlinked',
+      targetStudent: prev.name,
+    );
+    notifyListeners();
+  }
+
+  /// Cross-subject "To-Do & Missing Work" list across every section [studentId] is enrolled in.
+  List<({Activity activity, String subjectTag, String sectionId, bool isMissing})>
+      studentTodoItems(String studentId) {
+    if (studentId.isEmpty) return const [];
+    final enrolled = enrolledSectionIdsFor(studentId);
+    if (enrolled.isEmpty && _activeSectionId.isNotEmpty) {
+      enrolled.add(_activeSectionId);
+    }
+    final now = DateTime.now();
+    final items = <({Activity activity, String subjectTag, String sectionId, bool isMissing})>[];
+
+    for (final act in _activities) {
+      if (!act.isLive || act.id.startsWith('att_') || !enrolled.contains(act.sectionId)) continue;
+      final mode = enrollmentMode(studentId, act.sectionId);
+      final secMatch = _sections.where((s) => s.id == act.sectionId);
+      final courseMatch = secMatch.isEmpty
+          ? const <Course>[]
+          : _courses.where((c) => c.id == secMatch.first.courseId);
+      final hasLab = courseMatch.isNotEmpty && courseMatch.first.schedule.contains('LAB:');
+      if (hasLab && act.isLabActivity && !mode.hasLab) continue;
+      if (hasLab && !act.isLabActivity && !mode.hasLec) continue;
+
+      final isQuiz = act.questions.isNotEmpty;
+      if (!isQuiz && !act.allowOnlineSubmission) continue;
+
+      final recIdx =
+          _scores.indexWhere((s) => s.studentId == studentId && s.activityId == act.id);
+      final rec = recIdx == -1 ? null : _scores[recIdx];
+      final hasDone = rec != null &&
+          (rec.rawScore > 0 ||
+              rec.answers.any((a) =>
+                  a.questionId == kAttachmentQuestionId ||
+                  a.questionId == kTurnInMarkerId ||
+                  (a.questionId != kCommentQuestionId && a.answerText.isNotEmpty)));
+      if (hasDone) continue;
+
+      final untilDt = act.until != null ? DateTime.tryParse(act.until!) : null;
+      if (untilDt != null && now.isAfter(untilDt)) continue; // Hard-closed already
+
+      final dueDt = act.date.isNotEmpty
+          ? DateTime.tryParse(act.date.contains('T') ? act.date : '${act.date}T23:59:59')
+          : null;
+      final isMissing = dueDt != null && now.isAfter(dueDt);
+
+      items.add((
+        activity: act,
+        subjectTag: _subjectTagForSection(act.sectionId),
+        sectionId: act.sectionId,
+        isMissing: isMissing,
+      ));
+    }
+
+    items.sort((a, b) {
+      if (a.isMissing != b.isMissing) return a.isMissing ? -1 : 1;
+      return a.activity.date.compareTo(b.activity.date);
+    });
+    return items;
   }
 }

@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../state/app_state.dart';
 import '../models/gradebook_models.dart';
+import '../services/export_service.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/push_service.dart';
 import '../services/supabase_service.dart';
@@ -1455,8 +1459,10 @@ class _StudentViewState extends State<StudentView> {
           activity.date.contains('T') ? activity.date : '${activity.date}T23:59:59');
     }
     final now = DateTime.now();
-    final pastDue =
-        (untilDt != null && now.isAfter(untilDt)) || (dueDt != null && now.isAfter(dueDt));
+    // Due date only flags "late"; the optional `until` close date is the hard cutoff.
+    final pastDue = untilDt != null && now.isAfter(untilDt);
+    final isLateWindow = !pastDue && dueDt != null && now.isAfter(dueDt);
+    final replyController = TextEditingController();
     final openDt =
         activity.availableFrom != null ? DateTime.tryParse(activity.availableFrom!) : null;
     final notYetOpen = openDt != null && now.isBefore(openDt);
@@ -1579,11 +1585,22 @@ class _StudentViewState extends State<StudentView> {
                       ),
                       const Spacer(),
                       Text(
-                        turnedIn ? 'Turned in' : 'Not turned in',
+                        !turnedIn
+                            ? (isLateWindow ? 'Missing' : 'Not turned in')
+                            : (widget.state.isWorkTurnedInLate(
+                                    widget.state.scores.where((s) =>
+                                            s.studentId == studentId &&
+                                            s.activityId == activity.id)
+                                        .firstOrNull,
+                                    activity)
+                                ? 'Turned in late'
+                                : 'Turned in'),
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: turnedIn ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                          color: turnedIn
+                              ? const Color(0xFF15803D)
+                              : (isLateWindow ? const Color(0xFFDC2626) : const Color(0xFF64748B)),
                         ),
                       ),
                     ],
@@ -1601,28 +1618,63 @@ class _StudentViewState extends State<StudentView> {
                     )
                   else
                     for (final item in draft) attachmentTile(item),
-                  if (comments.isNotEmpty) ...[
-                    const Divider(height: 20),
-                    for (final c in comments)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.mode_comment_outlined,
-                                size: 14, color: Color(0xFFB45309)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                c.answerText,
-                                style: GoogleFonts.inter(
-                                    fontSize: 12.5, color: const Color(0xFF334155)),
-                              ),
+                  const Divider(height: 20),
+                  Text('Private comments',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF475569))),
+                  const SizedBox(height: 6),
+                  for (final c in comments)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                              c.authorRole == 'student'
+                                  ? Icons.person_outline
+                                  : Icons.mode_comment_outlined,
+                              size: 14,
+                              color: c.authorRole == 'student'
+                                  ? const Color(0xFF475569)
+                                  : const Color(0xFFB45309)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${c.authorRole == 'student' ? 'You' : 'Teacher'}: ${c.answerText}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12.5, color: const Color(0xFF334155)),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                  ],
+                    ),
+                  TextField(
+                    controller: replyController,
+                    decoration: InputDecoration(
+                      hintText: 'Add a private comment…',
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        tooltip: 'Send',
+                        icon: const Icon(Icons.send, size: 18),
+                        onPressed: () {
+                          final text = replyController.text.trim();
+                          if (text.isEmpty) return;
+                          widget.state.addSubmissionComment(studentId, activity.id, text,
+                              authorRoleOverride: 'student');
+                          setDlg(() {
+                            comments.add(QuizSubmissionAnswer(
+                              questionId: kCommentQuestionId,
+                              answerText: text,
+                              authorRole: 'student',
+                            ));
+                            replyController.clear();
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (!turnedIn) ...[
                     if (!activity.linkOnlySubmission) ...[
                       const SizedBox(height: 4),
@@ -1695,6 +1747,16 @@ class _StudentViewState extends State<StudentView> {
                       child: const Text('Unsubmit'),
                     ),
                   ],
+                  if (isLateWindow && !turnedIn) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Past due — work turned in now will be marked late.',
+                      style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          color: const Color(0xFFDC2626)),
+                    ),
+                  ],
                   if (notYetOpen && !pastDue) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -1708,7 +1770,7 @@ class _StudentViewState extends State<StudentView> {
                   if (pastDue) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Work cannot be turned in after the due date',
+                      'Submissions are closed for this activity',
                       style: GoogleFonts.inter(
                           fontSize: 11.5,
                           fontStyle: FontStyle.italic,
@@ -1810,7 +1872,10 @@ class _StudentViewState extends State<StudentView> {
           },
         );
       },
-    ).whenComplete(() => linkController.dispose());
+    ).whenComplete(() {
+      linkController.dispose();
+      replyController.dispose();
+    });
   }
 
   Future<void> _confirmStartQuiz(Activity activity) async {
@@ -1928,14 +1993,64 @@ class _StudentViewState extends State<StudentView> {
   }
 
   void _startQuizWizard(Activity activity) {
+    final studentId = widget.state.activeStudentId;
+    final draftKey = 'quiz_draft:$studentId:${activity.id}';
+
+    // Deterministic per-student shuffle so a reload shows the same order.
+    var questions = List<QuizQuestion>.from(activity.questions);
+    if (activity.shuffleQuestions) {
+      final seed = '$studentId|${activity.id}'.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0x7fffffff);
+      final rng = Random(seed);
+      questions.shuffle(rng);
+      questions = [
+        for (final q in questions)
+          (q.type == 'multiple_choice' || q.type == 'multiple_select')
+              ? q.copyWith(options: List.of(q.options)..shuffle(rng))
+              : q,
+      ];
+    }
+
     // Map to hold student responses. Key: question.id, Value: student's response string
-    final Map<String, String> responses = {};
-    for (var q in activity.questions) {
-      responses[q.id] = '';
+    final Map<String, String> responses = {for (final q in questions) q.id: ''};
+    var startedAt = DateTime.now();
+    final rawDraft = ExportService.readLocalValue(draftKey);
+    if (rawDraft != null && rawDraft.isNotEmpty) {
+      try {
+        final d = jsonDecode(rawDraft) as Map<String, dynamic>;
+        startedAt = DateTime.tryParse(d['startedAt'] as String? ?? '') ?? startedAt;
+        (d['responses'] as Map<String, dynamic>? ?? const {}).forEach((k, v) {
+          if (responses.containsKey(k)) responses[k] = v.toString();
+        });
+      } catch (_) {}
+    }
+
+    DateTime? deadline;
+    if (activity.timeLimitMinutes != null && activity.timeLimitMinutes! > 0) {
+      deadline = startedAt.add(Duration(minutes: activity.timeLimitMinutes!));
+    }
+    final untilDt = activity.until != null ? DateTime.tryParse(activity.until!) : null;
+    if (untilDt != null && (deadline == null || untilDt.isBefore(deadline))) {
+      deadline = untilDt;
     }
 
     int currentQuestionIndex = 0;
     String validationMessage = '';
+    Future<void> Function()? submitNow;
+    void Function()? refreshWizard;
+    var submitting = false;
+
+    // Ticks every second: auto-saves the draft locally and auto-submits at the deadline.
+    final ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      ExportService.writeLocalValue(
+        draftKey,
+        jsonEncode({'startedAt': startedAt.toIso8601String(), 'responses': responses}),
+      );
+      if (deadline != null && !DateTime.now().isBefore(deadline)) {
+        submitNow?.call();
+      } else {
+        refreshWizard?.call();
+      }
+    });
 
     showDialog(
       context: context,
@@ -1943,10 +2058,16 @@ class _StudentViewState extends State<StudentView> {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (wizardCtx, setWizardState) {
-            final questions = activity.questions;
+            refreshWizard = () {
+              if (wizardCtx.mounted) setWizardState(() {});
+            };
             final totalQuestions = questions.length;
             final currentQuestion = questions[currentQuestionIndex];
             final progress = (currentQuestionIndex + 1) / totalQuestions;
+            final remaining = deadline?.difference(DateTime.now());
+            final timerLabel = remaining == null
+                ? 'Interactive Quiz Session'
+                : 'Time left ${remaining.isNegative ? '0:00' : '${remaining.inMinutes}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}'}';
 
             Widget buildQuestionInput() {
               switch (currentQuestion.type) {
@@ -2358,33 +2479,28 @@ class _StudentViewState extends State<StudentView> {
                   return;
                 }
 
-                // Autograde objective questions via QuizQuestion.gradeAnswer
-                double calculatedScore = 0.0;
-                final List<QuizSubmissionAnswer> answers = [];
+                submitNow?.call();
+              }
+            }
 
-                for (var q in questions) {
-                  final studentAns = responses[q.id]?.trim() ?? '';
-                  final graded = q.gradeAnswer(studentAns);
-                  calculatedScore += graded.score;
-                  answers.add(QuizSubmissionAnswer(
-                    questionId: q.id,
-                    answerText: studentAns,
-                    score: graded.score,
-                    isGraded: graded.isGraded,
-                  ));
+            submitNow = () async {
+                if (submitting) return;
+                submitting = true;
+                final GradeRecord rec;
+                try {
+                  rec = await widget.state.submitStudentQuiz(studentId, activity.id, responses);
+                } catch (e) {
+                  submitting = false;
+                  if (wizardCtx.mounted) {
+                    setWizardState(() => validationMessage =
+                        'Submit failed: ${e.toString().replaceFirst('Exception: ', '')}');
+                  }
+                  return;
                 }
-
-                // Save to State & Supabase only when a real student is selected
-                // (in Super Admin test preview with 0 enrolled students, still show the score).
-                if (widget.state.activeStudentId.isNotEmpty) {
-                  widget.state.saveStudentScore(
-                    widget.state.activeStudentId,
-                    activity.id,
-                    calculatedScore,
-                    answers: answers,
-                    remarks: 'Submitted online',
-                  );
-                }
+                ticker.cancel();
+                ExportService.removeLocalValue(draftKey);
+                final calculatedScore = rec.rawScore;
+                if (!dialogContext.mounted) return;
 
                 Navigator.pop(dialogContext); // Close wizard
 
@@ -2461,8 +2577,7 @@ class _StudentViewState extends State<StudentView> {
                     );
                   },
                 );
-              }
-            }
+            };
 
             void handleBack() {
               if (currentQuestionIndex > 0) {
@@ -2507,8 +2622,14 @@ class _StudentViewState extends State<StudentView> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Interactive Quiz Session',
-                                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                                      timerLabel,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: remaining == null ? FontWeight.normal : FontWeight.w700,
+                                        color: remaining != null && remaining.inMinutes < 2
+                                            ? const Color(0xFFDC2626)
+                                            : const Color(0xFF64748B),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -2521,7 +2642,7 @@ class _StudentViewState extends State<StudentView> {
                                     builder: (confirmContext) => AlertDialog(
                                       title: const Text('Exit Quiz?'),
                                       content: const Text(
-                                          'Are you sure you want to exit? Your answers for this attempt will not be saved.'),
+                                          'Your answers are saved on this device. Reopen the quiz to continue — the timer keeps running.'),
                                       actions: [
                                         TextButton(
                                           onPressed: () => Navigator.pop(confirmContext),
@@ -2533,7 +2654,7 @@ class _StudentViewState extends State<StudentView> {
                                             Navigator.pop(dialogContext);  // close quiz wizard
                                           },
                                           style: TextButton.styleFrom(foregroundColor: Colors.red),
-                                          child: const Text('Exit & Discard'),
+                                          child: const Text('Exit'),
                                         ),
                                       ],
                                     ),
@@ -2699,7 +2820,7 @@ class _StudentViewState extends State<StudentView> {
           },
         );
       },
-    );
+    ).whenComplete(ticker.cancel);
   }
 
   Widget _buildJoinSectionCard(BuildContext context, {bool isFirstEnroll = false}) {

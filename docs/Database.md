@@ -29,6 +29,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `019_add_lesson_period_and_sort_order.sql` — `lessons.period` and `lessons.sort_order` for PRELIM/MIDTERM/FINALS week grouping and drag reorder
   - `020_student_login_tracking.sql` — `students.last_login_at`, `students.total_login_seconds`, and `record_student_session_seconds` RPC for login tracking
   - `021_course_syllabi.sql` — `course_syllabi` versioned JSONB snapshots keyed by `subject_code` with staff-only write RLS
+  - `022_rollout_security_and_grading.sql` — `attendance_sessions.is_lab`, `sections.join_locked`, drops dead `discussion_replies`, and the RPCs `claim_student_profile`, `get_student_activities`, `submit_student_quiz`, `submit_student_work`, `append_submission_comment`; students lose direct `activities` SELECT and `grade_records` writes (answer keys are stripped until a quiz's `until` passes)
   - `apply_pending_008_009.sql`
   - `apply_pending_rls_policies.sql`
 

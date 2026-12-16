@@ -11,6 +11,7 @@ Part of [[Home]].
 - **State:** `lib/state/app_state.dart` — central app state connecting [[Views]] and [[Services]]
 - **Models:** `lib/models/gradebook_models.dart` (submission payloads ride in `grade_records.answers` under pseudo-ids `__attachment__`, `__turned_in__`, `__comment__`), `lib/models/syllabus_model.dart` (versioned GRC CCS Course Syllabus model)
 - **Services:** `lib/services/` — see [[Services]]
+- **Trust boundary:** students never write grades or read activity rows directly. `get_student_activities`, `submit_student_quiz`, `submit_student_work`, `append_submission_comment`, and `claim_student_profile` are `SECURITY DEFINER` RPCs; answer keys are stripped until a quiz's `until` passes — see [[Database]]
 - **Push:** `web/sw.js` + `web/manifest.json` make the app installable; a new activity/lesson/announcement POSTs to the `send-push` Edge Function, which holds the VAPID private key and pushes to `push_subscriptions`. The same function reminds a section 24 h before a published activity's deadline — `pg_cron` calls it hourly with the service-role key from Vault
 - **UI:** `lib/views/` and `lib/widgets/` — see [[Views]]
 
@@ -35,3 +36,4 @@ Part of [[Home]].
 - `syllabus_view_test.dart` — CourseSyllabus JSON round-trip and SyllabusView version history tracking
 - `activity_edit_and_schedule_test.dart` — Section-locked activity editing and scheduled post auto-visibility
 - `student_alphabetical_roster_test.dart` — `LAST NAME, FIRST NAME` formatting and A–Z student roster sorting
+- `rollout_workflow_test.dart` — Official roster import, per-sheet grade status overrides, submit/approve sheet locking, absence warnings, and late turn-in detection

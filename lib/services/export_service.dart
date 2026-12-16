@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'package:excel/excel.dart';
+
 import 'export_platform_stub.dart'
     if (dart.library.js_interop) 'export_platform_web.dart' as platform;
 
@@ -51,6 +54,59 @@ class ExportService {
   }) {
     return platform.downloadTextFile(fileName, content, mimeType);
   }
+
+  /// Builds a multi-sheet `.xlsx` workbook matching `GRADESHEET TEMPLATE.xlsx` tabs.
+  /// Numeric cells are typed as numbers so Excel formulas can reference them directly.
+  static Uint8List? buildExcelWorkbookBytes(Map<String, List<List<String>>> sheets) {
+    if (sheets.isEmpty) return null;
+    final excel = Excel.createExcel();
+    final defaultSheet = excel.getDefaultSheet();
+    for (final entry in sheets.entries) {
+      final sheet = excel[entry.key];
+      for (final row in entry.value) {
+        sheet.appendRow(row.map<CellValue?>((cell) {
+          final trimmed = cell.trim();
+          final asInt = int.tryParse(trimmed);
+          // Keep 5-digit Sched IDs and hyphenated Student IDs as text.
+          if (asInt != null && trimmed.length < 5 && !trimmed.startsWith('0')) {
+            return IntCellValue(asInt);
+          }
+          final asDouble = double.tryParse(trimmed);
+          if (asDouble != null && trimmed.contains('.')) {
+            return DoubleCellValue(asDouble);
+          }
+          return TextCellValue(cell);
+        }).toList());
+      }
+    }
+    if (defaultSheet != null && !sheets.containsKey(defaultSheet)) {
+      excel.delete(defaultSheet);
+    }
+    final encoded = excel.encode();
+    return encoded == null ? null : Uint8List.fromList(encoded);
+  }
+
+  /// Exports [sheets] as a downloadable `.xlsx` workbook in the browser.
+  static bool exportExcelWorkbook({
+    required String fileName,
+    required Map<String, List<List<String>>> sheets,
+  }) {
+    final bytes = buildExcelWorkbookBytes(sheets);
+    if (bytes == null) return false;
+    final name = fileName.endsWith('.xlsx') ? fileName : '$fileName.xlsx';
+    return platform.downloadBinaryFile(
+      name,
+      bytes,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+  }
+
+  static String? readLocalValue(String key) => platform.readLocalStorage(key);
+
+  static void writeLocalValue(String key, String value) =>
+      platform.writeLocalStorage(key, value);
+
+  static void removeLocalValue(String key) => platform.removeLocalStorage(key);
 
   /// Quotes a CSV field when it contains a delimiter, quote or newline.
   static String escapeCsv(String value) {

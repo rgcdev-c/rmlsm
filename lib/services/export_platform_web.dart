@@ -6,6 +6,7 @@
 // print the Flutter canvas, which rasterises poorly.
 
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -31,6 +32,47 @@ bool downloadTextFile(String fileName, String content, String mimeType) {
   } catch (_) {
     return false;
   }
+}
+
+bool downloadBinaryFile(String fileName, Uint8List bytes, String mimeType) {
+  try {
+    final parts = <JSAny>[bytes.toJS];
+    final blob = web.Blob(parts.toJS, web.BlobPropertyBag(type: mimeType));
+    final url = web.URL.createObjectURL(blob);
+
+    final anchor = web.document.createElement('a') as web.HTMLAnchorElement
+      ..href = url
+      ..download = fileName
+      ..style.display = 'none';
+
+    web.document.body?.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    web.URL.revokeObjectURL(url);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+String? readLocalStorage(String key) {
+  try {
+    return web.window.localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+
+void writeLocalStorage(String key, String value) {
+  try {
+    web.window.localStorage.setItem(key, value);
+  } catch (_) {}
+}
+
+void removeLocalStorage(String key) {
+  try {
+    web.window.localStorage.removeItem(key);
+  } catch (_) {}
 }
 
 /// Prints [bodyHtml] via a hidden same-page iframe so the browser never opens a new tab.
