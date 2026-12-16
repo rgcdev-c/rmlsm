@@ -90,6 +90,10 @@ class FacultyMonitorView extends StatelessWidget {
                 const SizedBox(height: 16),
                 _changeNotificationsCard(),
               ],
+              if (state.isProgramHead || state.isSuperAdmin) ...[
+                const SizedBox(height: 16),
+                _submissionTracker(),
+              ],
               const SizedBox(height: 20),
               if (teachers.isEmpty)
                 Container(
@@ -120,8 +124,108 @@ class FacultyMonitorView extends StatelessWidget {
     );
   }
 
-  void _showAddTeacherDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
+  /// Program Head tracker: every section's LEC/LAB sheet status for both periods,
+  /// with the approve/reopen action for whatever has been submitted.
+  Widget _submissionTracker() {
+    final rows = <Widget>[];
+    for (final sec in state.sections) {
+      final course = state.allCourses.where((c) => c.id == sec.courseId);
+      if (course.isEmpty) continue;
+      final hasLab = course.first.schedule.contains('LAB:');
+      for (final isLab in hasLab ? const [false, true] : const [false]) {
+        for (final period in const [GradingPeriod.midterm, GradingPeriod.finalPeriod]) {
+          final approval = state.sheetApprovalFor(sec.id, period, isLab: isLab);
+          if (approval.submittedBy.isEmpty && approval.status == 'draft') continue;
+          final (String label, Color bg, Color fg) = switch (approval.status) {
+            'approved' => ('Approved & Locked', const Color(0xFFECFDF5), const Color(0xFF065F46)),
+            'submitted' => ('Submitted', const Color(0xFFEFF6FF), const Color(0xFF1E40AF)),
+            'reopen_requested' => ('Reopen requested', const Color(0xFFFFFBEB), const Color(0xFF92400E)),
+            _ => ('Draft', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+          };
+          rows.add(Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${sec.name} · ${isLab ? 'LAB' : 'LEC'} · '
+                  '${period == GradingPeriod.midterm ? 'Midterm' : 'Final Term'}',
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration:
+                      BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+                  child: Text(label,
+                      style: GoogleFonts.inter(
+                          fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+                ),
+                Text(
+                  approval.approvedBy.isNotEmpty
+                      ? 'by ${approval.approvedBy}'
+                      : approval.submittedBy,
+                  style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
+                ),
+                if (approval.status == 'submitted' || approval.status == 'reopen_requested')
+                  OutlinedButton(
+                    onPressed: () => state.approveGradeSheet(sec.id, period, isLab: isLab),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      foregroundColor: const Color(0xFF065F46),
+                      side: const BorderSide(color: Color(0xFFA7F3D0)),
+                    ),
+                    child: const Text('Approve & Lock',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                if (approval.isApproved)
+                  OutlinedButton(
+                    onPressed: () => state.reopenGradeSheet(sec.id, period, isLab: isLab),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    child: const Text('Reopen',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
+          ));
+        }
+      }
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Grade Sheet Submissions',
+              style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+          const SizedBox(height: 4),
+          Text('Draft → Submitted → Approved & Locked across every section.',
+              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+          const Divider(height: 20),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  void _showAddTeacherDialog(BuildContext context) {    final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     String selectedRole = 'teacher';
     String? error;
