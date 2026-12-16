@@ -754,8 +754,14 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             child: _sectionDropdown(context, student, sections),
           ),
           SizedBox(
-            width: 52,
-            child: Center(child: _deleteStudentButton(context, student)),
+            width: 92,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _resetEmailButton(context, student),
+                _deleteStudentButton(context, student),
+              ],
+            ),
           ),
         ],
       ),
@@ -805,6 +811,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                   ],
                 ),
               ),
+              _resetEmailButton(context, student),
               _deleteStudentButton(context, student),
             ],
           ),
@@ -903,6 +910,21 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  /// Frees a mis-claimed Student ID so the correct Google account can link it.
+  Widget _resetEmailButton(BuildContext context, Student student) {
+    if (student.email.trim().isEmpty) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: 'Reset linked email (wrong Google account)',
+      icon: const Icon(Icons.link_off, color: Color(0xFFB45309), size: 20),
+      onPressed: () => _confirmDelete(
+        context,
+        title: 'Unlink ${student.email}?',
+        message: 'Student ${student.studentId} becomes claimable again by the correct Google account.',
+        onConfirm: () => widget.state.resetStudentEmailBinding(student.studentId),
       ),
     );
   }
