@@ -76,6 +76,108 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     return hasLab ? widget.state.studentsForSheet(isLab: _isLabSheet) : widget.state.students;
   }
 
+  /// Attendance is injected as `att_<section>_<period>` activities; the LAB sheet
+  /// gets its own `att_lab_...` rows so the two 5% columns never mix.
+  static bool _attendanceInSheet(String activityId, bool useLab) =>
+      activityId.startsWith('att_') && activityId.startsWith('att_lab_') == useLab;
+
+  bool get _useLab => widget.state.activeCourse.schedule.contains('LAB:') && _isLabSheet;
+
+  GradeSheetApproval _approvalFor(GradingPeriod period) => widget.state
+      .sheetApprovalFor(widget.state.activeSectionId, period, isLab: _useLab);
+
+  /// Draft → Submitted → Approved & Locked strip with the matching action.
+  Widget _approvalBar(GradingPeriod period) {
+    final state = widget.state;
+    final approval = _approvalFor(period);
+    final canApprove = state.isProgramHead || state.isSuperAdmin;
+    final (String label, Color bg, Color fg) = switch (approval.status) {
+      'approved' => ('Approved & Locked', const Color(0xFFECFDF5), const Color(0xFF065F46)),
+      'submitted' => ('Submitted for review', const Color(0xFFEFF6FF), const Color(0xFF1E40AF)),
+      'reopen_requested' => ('Reopen requested', const Color(0xFFFFFBEB), const Color(0xFF92400E)),
+      _ => ('Draft — editable', const Color(0xFFF1F5F9), const Color(0xFF475569)),
+    };
+    final who = approval.approvedBy.isNotEmpty
+        ? 'Approved by ${approval.approvedBy}'
+        : approval.submittedBy.isNotEmpty
+            ? 'Submitted by ${approval.submittedBy}'
+            : 'Not yet submitted to the Program Head';
+
+    Widget? action;
+    void addAction(String text, VoidCallback onPressed, {bool filled = false}) {
+      action = filled
+          ? ElevatedButton(
+              onPressed: onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF9E0B0F),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              child: Text(text, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            )
+          : OutlinedButton(
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF475569),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              child: Text(text, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            );
+    }
+
+    if (canApprove) {
+      if (approval.status == 'submitted' || approval.status == 'reopen_requested') {
+        addAction(
+            'Approve & Lock',
+            () => state.approveGradeSheet(state.activeSectionId, period, isLab: _useLab),
+            filled: true);
+      } else if (approval.isApproved) {
+        addAction('Reopen Sheet',
+            () => state.reopenGradeSheet(state.activeSectionId, period, isLab: _useLab));
+      }
+    } else if (!state.isReadOnlyMonitor) {
+      if (approval.status == 'draft' || approval.status == 'reopen_requested') {
+        addAction(
+            'Submit to Program Head',
+            () => state.submitGradeSheet(state.activeSectionId, period, isLab: _useLab),
+            filled: true);
+      } else if (approval.isApproved) {
+        addAction(
+            'Request Reopen',
+            () => state.requestReopenGradeSheet(state.activeSectionId, period,
+                isLab: _useLab, note: 'Requested from the Grade Sheet'));
+      }
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF8FAFC),
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+            child: Text(label,
+                style: GoogleFonts.inter(
+                    fontSize: 10.5, fontWeight: FontWeight.w700, color: fg)),
+          ),
+          Text(who,
+              style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B))),
+          if (action != null) action!,
+        ],
+      ),
+    );
+  }
+
   // One pair of horizontal controllers per sheet keeps the frozen header row
   // aligned with the horizontally scrolling body.
   final Map<GradingPeriod, ScrollController> _headerCtrls = {};
@@ -160,7 +262,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
 
     final sheetActivities = hasLab
         ? state.activities
-            .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
+            .where((a) => _attendanceInSheet(a.id, useLab) || a.isLabActivity == useLab)
             .toList()
         : state.activities;
 
@@ -273,7 +375,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
     );
     final sheetActivities = hasLab
         ? state.activities
-            .where((a) => a.id.startsWith('att_') || a.isLabActivity == useLab)
+            .where((a) => _attendanceInSheet(a.id, useLab) || a.isLabActivity == useLab)
             .toList()
         : state.activities;
 
@@ -692,6 +794,7 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
+          _approvalBar(period),
           // Sticky header row: frozen identity columns + horizontally synced rest.
           Row(
             children: [
@@ -839,6 +942,45 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
               ),
             ),
           ),
+          if (student != null &&
+              widget.state.hasAbsenceWarning(student.studentId,
+                  sectionId: widget.state.activeSectionId, isLab: _useLab))
+            Tooltip(
+              message:
+                  'Absence warning: ${widget.state.studentAbsenceCount(student.studentId, sectionId: widget.state.activeSectionId, isLab: _useLab)} unexcused absences',
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Icon(Icons.warning_amber_rounded, size: 14, color: Color(0xFFB45309)),
+              ),
+            ),
+          if (student != null && !widget.state.isReadOnlyMonitor)
+            PopupMenuButton<String>(
+              tooltip: 'GRC grade status (INC / UD / OD / FDA)',
+              onSelected: (v) => widget.state.setStudentGradeOverride(
+                widget.state.activeSectionId,
+                student.studentId,
+                v == 'NUMERIC' ? null : v,
+                isLab: _useLab,
+              ),
+              itemBuilder: (_) => [
+                for (final c in ['NUMERIC', ...kSpecialGradeStatuses])
+                  PopupMenuItem(value: c, child: Text(c, style: GoogleFonts.inter(fontSize: 12))),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  widget.state.studentGradeOverride(widget.state.activeSectionId,
+                          student.studentId,
+                          isLab: _useLab) ??
+                      '—',
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF9E0B0F),
+                  ),
+                ),
+              ),
+            ),
           if (student != null && widget.state.currentRole != 'student')
             Tooltip(
               message: 'Remove from section',
@@ -964,7 +1106,12 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
 
     VoidCallback? onTap;
     String? tooltip;
-    if (col.kind == _ColKind.categoryWeighted && col.category != null) {
+    final colPeriod = col.activity?.period ?? col.category?.period;
+    final locked = colPeriod != null &&
+        widget.state.isSheetLocked(widget.state.activeSectionId, colPeriod, isLab: _useLab);
+    if (locked) {
+      tooltip = 'Grade sheet is locked — reopen it before editing';
+    } else if (col.kind == _ColKind.categoryWeighted && col.category != null) {
       onTap = () => _showWeightEditDialog(col.category!);
       tooltip = 'Tap to edit the ${col.category!.name} weight';
     } else if (col.kind == _ColKind.score && col.activity != null) {
@@ -1017,10 +1164,8 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
       ),
     );
 
-    if (onTap != null) {
-      content = InkWell(onTap: onTap, child: content);
-      if (tooltip != null) content = Tooltip(message: tooltip, child: content);
-    }
+    if (onTap != null) content = InkWell(onTap: onTap, child: content);
+    if (tooltip != null) content = Tooltip(message: tooltip, child: content);
     return content;
   }
 
@@ -1781,6 +1926,11 @@ class _GradebookViewState extends State<GradebookView> with SingleTickerProvider
 
   void _showScoreEditDialog(Student student, Activity activity, double currentScore) {
     if (widget.state.isReadOnlyMonitor) return;
+    if (widget.state.isSheetLocked(widget.state.activeSectionId, activity.period,
+        isLab: _useLab)) {
+      _toast('This grade sheet is locked. Reopen it before editing scores.', error: true);
+      return;
+    }
     final controller = TextEditingController(text: _num(currentScore));
     showDialog(
       context: context,

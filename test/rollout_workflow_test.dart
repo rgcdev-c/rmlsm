@@ -62,6 +62,59 @@ void main() {
     expect(state.hasAbsenceWarning('2024-0001'), isTrue);
   });
 
+  test('a submitted sheet blocks score edits until reopened', () {
+    final state = _state()..setRole('teacher');
+    state.addActivity(Activity(
+      id: 'act-1',
+      title: 'Quiz 1',
+      categoryName: 'Quizzes',
+      hps: 100,
+      date: '2026-05-10',
+      period: GradingPeriod.midterm,
+      sectionId: 'sec-1',
+    ));
+    state.saveStudentScore('2024-0001', 'act-1', 50);
+    state.submitGradeSheet('sec-1', GradingPeriod.midterm, isLab: false);
+
+    state.saveStudentScore('2024-0001', 'act-1', 100);
+
+    expect(
+      state.scores.firstWhere((s) => s.studentId == '2024-0001' && s.activityId == 'act-1').rawScore,
+      50,
+    );
+  });
+
+  test('LEC and LAB attendance build independent gradebook columns', () async {
+    final state = AppStateController()..setRole('program_head');
+    await state.addCourse(
+      id: 'c1',
+      subject: 'ADVMOB: Advanced Mobile Computing',
+      sectionList: 'IT301',
+      semester: '2nd Semester',
+      schoolYear: '2026-2027',
+      schedule: 'LEC: F 1:00 PM - 2:00 PM\nLAB: M 9:00 AM - 10:30 AM',
+      inviteCode: '43167',
+    );
+    state.setRole('teacher');
+
+    AttendanceSession session(String id, String date, {bool isLab = false}) =>
+        AttendanceSession(
+          id: id,
+          title: id,
+          date: date,
+          period: GradingPeriod.midterm,
+          isLab: isLab,
+          records: const {'2024-0001': AttendanceStatus.present},
+        );
+
+    state.saveAttendanceSession(session('lec-1', '2026-05-10'));
+    state.saveAttendanceSession(session('lab-1', '2026-05-11', isLab: true));
+
+    final ids = state.activities.map((a) => a.id).toList();
+    expect(ids.where((id) => id.startsWith('att_lab_')), hasLength(1));
+    expect(ids.where((id) => id.startsWith('att_') && !id.startsWith('att_lab_')), hasLength(1));
+  });
+
   test('work turned in after the due date is flagged late, earlier is not', () {
     final state = _state();
     final activity = Activity(

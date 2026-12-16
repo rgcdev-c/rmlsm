@@ -2567,6 +2567,8 @@ class AppStateController extends ChangeNotifier {
 
   void saveStudentScore(String studentId, String activityId, double rawScore, {List<QuizSubmissionAnswer> answers = const [], String remarks = ''}) {
     final act = _activities.firstWhere((a) => a.id == activityId, orElse: () => Activity(id: activityId, title: 'Activity', categoryName: 'General', hps: 100, date: '', period: GradingPeriod.midterm, sectionId: ''));
+    // Submitted/approved sheets are locked: edits wait for a Program Head reopen.
+    if (isSheetLocked(act.sectionId, act.period, isLab: act.isLabActivity)) return;
     final stud = _students.firstWhere((s) => s.studentId == studentId, orElse: () => Student(studentId: studentId, name: studentId));
 
     // Capture the prior value before it is replaced, so the audit trail can show

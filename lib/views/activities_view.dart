@@ -53,6 +53,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   bool _linkOnlySubmission = false;
   bool _discussionGraded = true; // Graded discussion toggle
   List<QuizQuestion> _quizQuestions = []; // Quiz questions builder state
+  int? _timeLimitMinutes; // Optional per-attempt quiz timer
+  bool _shuffleQuestions = false; // Per-student deterministic shuffle
   int _createStep = 0; // 0: Details & Lesson, 1: Schedule & Options, 2: Questions
   String? _linkedLessonId;
   bool _isLabActivity = false;
@@ -221,6 +223,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
               : 'Prelim';
 
       _quizQuestions = List.from(activity.questions);
+      _timeLimitMinutes = activity.timeLimitMinutes;
+      _shuffleQuestions = activity.shuffleQuestions;
       _syncGradebook = activity.isLinkedToGradebook;
       _studentSubmissions = activity.allowOnlineSubmission;
       _linkOnlySubmission = activity.linkOnlySubmission;
@@ -575,6 +579,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     _selectedCategory = _defaultCategoryFor('Quiz');
                     _selectedPeriod = 'Midterm';
                     _quizQuestions = [];
+                    _timeLimitMinutes = null;
+                    _shuffleQuestions = false;
                     _syncGradebook = true;
                     _studentSubmissions = true;
                     _linkOnlySubmission = false;
@@ -1975,9 +1981,51 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                         ],
                       ),
+                    if (_selectedType == 'Quiz') ...[
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 150,
+                            child: TextFormField(
+                              // Recreate the field when the edited quiz changes.
+                              key: ValueKey(_editingActivityBase?.id ?? 'new-quiz'),
+                              initialValue: _timeLimitMinutes?.toString(),
+                              keyboardType: TextInputType.number,
+                              style: GoogleFonts.inter(fontSize: 13),
+                              decoration: const InputDecoration(
+                                labelText: 'Time limit (min)',
+                                hintText: 'Untimed',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              onChanged: (v) {
+                                final n = int.tryParse(v.trim());
+                                setState(() =>
+                                    _timeLimitMinutes = (n != null && n > 0) ? n : null);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Checkbox(
+                            value: _shuffleQuestions,
+                            activeColor: const Color(0xFF9E0B0F),
+                            onChanged: (val) => setState(() => _shuffleQuestions = val ?? false),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Shuffle questions & choices per student',
+                              style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF475569)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     const SizedBox(height: 16),
-                    _buildInputLabel('Post Schedule & Visibility'),
-                    const SizedBox(height: 8),
+                    _buildInputLabel('Post Schedule & Visibility'),                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -2211,6 +2259,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                       : _syncGradebook,
                                   isPublished: isPublished,
                                   activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
+                                  timeLimitMinutes: _selectedType == 'Quiz' ? _timeLimitMinutes : null,
+                                  shuffleQuestions: _selectedType == 'Quiz' && _shuffleQuestions,
                                 );
                                 await widget.state.updateActivity(updatedAct);
                                 if (_selectedActivity?.id == updatedAct.id) {
@@ -2263,6 +2313,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                           : _syncGradebook,
                                       isPublished: isPublished,
                                       activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
+                                      timeLimitMinutes: _selectedType == 'Quiz' ? _timeLimitMinutes : null,
+                                      shuffleQuestions: _selectedType == 'Quiz' && _shuffleQuestions,
                                     );
                                     await widget.state.addActivity(newAct, targetSectionId: targetSecId);
                                     postedIds.add(actId);

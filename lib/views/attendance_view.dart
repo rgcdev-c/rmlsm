@@ -25,6 +25,11 @@ class _AttendanceViewState extends State<AttendanceView> {
   /// Which class-record sheet the session being edited counts toward.
   GradingPeriod _sessionPeriod = GradingPeriod.midterm;
 
+  /// LEC or LAB Sched ID sheet. LAB is only offered when the course has LAB meetings.
+  bool _showLab = false;
+  bool get _hasLabCourse => widget.state.activeCourse.schedule.contains('LAB:');
+  bool get _useLab => _hasLabCourse && _showLab;
+
   // Linkage setup parameters
   bool _gradingLinkageEnabled = true;
   double _lateWeight = 0.8;
@@ -47,8 +52,10 @@ class _AttendanceViewState extends State<AttendanceView> {
 
   /// The AT column's HPS for a period is simply the number of sessions held,
   /// exactly as in GRADESHEET TEMPLATE.xlsx.
-  int _sessionCount(GradingPeriod period) =>
-      widget.state.attendanceSessionCountFor(period);
+  int _sessionCount(GradingPeriod period) => widget.state.attendanceSessionCountFor(
+        period,
+        isLab: _hasLabCourse ? _useLab : null,
+      );
 
   void _openCreateSession() {
     setState(() {
@@ -62,14 +69,20 @@ class _AttendanceViewState extends State<AttendanceView> {
 
       // Default all student states to present
       _sessionRegister.clear();
-      for (var s in widget.state.students) {
+      for (var s in _sheetStudents) {
         _sessionRegister[s.studentId] = AttendanceStatus.present;
       }
     });
   }
 
+  /// Roster of the sheet being encoded — LEC and LAB Sched IDs can carry different students.
+  List<Student> get _sheetStudents => _hasLabCourse
+      ? widget.state.studentsForSheet(isLab: _useLab)
+      : widget.state.students;
+
   void _openEditSession(AttendanceSession session) {
     setState(() {
+      _showLab = session.isLab;
       _selectedSessionId = session.id;
       _viewMode = 'session';
       _sessionTitleController.text = session.title;
@@ -84,13 +97,13 @@ class _AttendanceViewState extends State<AttendanceView> {
   }
 
   // Attendance rate calculator helper
-  double _computeStudentRate(String studentId) {
-    if (widget.state.attendanceSessions.isEmpty) return 100.0;
+  double _computeStudentRate(String studentId, List<AttendanceSession> sessions) {
+    if (sessions.isEmpty) return 100.0;
 
     double earned = 0.0;
     double possible = 0.0;
 
-    for (var session in widget.state.attendanceSessions) {
+    for (var session in sessions) {
       final status = session.records[studentId];
       if (status == null) continue;
 
@@ -143,13 +156,14 @@ class _AttendanceViewState extends State<AttendanceView> {
   // VIEW 1: HISTORICAL REGISTER (LEDGER GRID)
   // ==========================================
   Widget _buildLedgerView() {
-    final sessions = widget.state.attendanceSessions;
-    final students = widget.state.students;
+    final sessions = widget.state
+        .attendanceSessionsForSheet(isLab: _hasLabCourse ? _useLab : null);
+    final students = _sheetStudents;
 
     // Calculate dynamic Class Average Rate
     double classSum = 0.0;
     for (var s in students) {
-      classSum += _computeStudentRate(s.studentId);
+      classSum += _computeStudentRate(s.studentId, sessions);
     }
     final double classAvg = students.isNotEmpty ? classSum / students.length : 100.0;
 
@@ -192,6 +206,28 @@ class _AttendanceViewState extends State<AttendanceView> {
                   spacing: 10,
                   runSpacing: 8,
                   children: [
+                    if (_hasLabCourse)
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final lab in const [false, true])
+                            ChoiceChip(
+                              label: Text(lab ? 'LAB Sheet' : 'LEC Sheet'),
+                              selected: _useLab == lab,
+                              onSelected: (_) => setState(() => _showLab = lab),
+                              selectedColor: const Color(0xFF9E0B0F),
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFE2E8F0)),
+                              labelStyle: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _useLab == lab
+                                    ? Colors.white
+                                    : const Color(0xFF475569),
+                              ),
+                            ),
+                        ],
+                      ),
                     OutlinedButton.icon(
                       onPressed: () => setState(() => _viewMode = 'linkage'),
                       icon: const Icon(Icons.settings, size: 16),
@@ -227,7 +263,7 @@ class _AttendanceViewState extends State<AttendanceView> {
               bool isWide = constraints.maxWidth > 750;
               final totalSessionsCard = _buildMetricCard(
                 'Total Sessions Checked',
-                '${sessions.length} Lectures',
+                '${sessions.length} ${_useLab ? 'Labs' : 'Lectures'}',
                 'Reserved spreadsheet columns',
                 const Color(0xFF9E0B0F),
                 Icons.calendar_month,
@@ -367,7 +403,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                         ),
                     ],
                     rows: students.map((stud) {
-                      final double rate = _computeStudentRate(stud.studentId);
+                      final double rate = _computeStudentRate(stud.studentId, sessions);
                       final Color rateColor = rate >= 90.0
                           ? const Color(0xFF059669)
                           : rate >= 75.0
@@ -516,7 +552,7 @@ class _AttendanceViewState extends State<AttendanceView> {
   // VIEW 2: SESSION ENCODER & BULK MARKERS
   // ==========================================
   Widget _buildSessionEncoderView() {
-    final students = widget.state.students;
+    final students = _sheetStudents;
 
     // Running aggregate counters
     int presentCount = 0;
@@ -802,6 +838,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                             title: _sessionTitleController.text,
                             date: dateText,
                             period: _sessionPeriod,
+                            isLab: _useLab,
                             records: Map<String, AttendanceStatus>.from(_sessionRegister),
                           );
 
@@ -897,7 +934,7 @@ class _AttendanceViewState extends State<AttendanceView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
+            _hasLabCourse ? '${label.toUpperCase()} · ${_useLab ? 'LAB' : 'LEC'}' : label.toUpperCase(),
             style: GoogleFonts.inter(
               fontSize: 9.5,
               fontWeight: FontWeight.bold,

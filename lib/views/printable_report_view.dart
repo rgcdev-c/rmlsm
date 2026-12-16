@@ -9,10 +9,38 @@ import '../services/export_service.dart';
 ///
 /// Every field on the sheet comes from the course record — nothing here is
 /// hardcoded, so the printed document matches whichever course is open.
-class PrintableReportView extends StatelessWidget {
+class PrintableReportView extends StatefulWidget {
   final AppStateController state;
 
   const PrintableReportView({Key? key, required this.state}) : super(key: key);
+
+  @override
+  State<PrintableReportView> createState() => _PrintableReportViewState();
+}
+
+class _PrintableReportViewState extends State<PrintableReportView> {
+  bool _isLab = false;
+
+  AppStateController get state => widget.state;
+
+  bool get _hasLab => state.activeCourse.schedule.contains('LAB:');
+  bool get _useLab => _hasLab && _isLab;
+
+  /// Students and grading template of the sheet being printed. LEC and LAB Sched
+  /// IDs are independent official sheets, so neither inherits the other's rows.
+  List<Student> get _sheetStudents =>
+      _hasLab ? state.studentsForSheet(isLab: _useLab) : state.students;
+
+  List<GradingCategory> get _sheetCategories =>
+      state.templateForSubject(state.activeCourse.subject, isLab: _useLab);
+
+  List<Activity> get _sheetActivities => !_hasLab
+      ? state.activities
+      : state.activities
+          .where((a) =>
+              (a.id.startsWith('att_') && a.id.startsWith('att_lab_') == _useLab) ||
+              a.isLabActivity == _useLab)
+          .toList();
 
   static const _headers = [
     'NO',
@@ -60,6 +88,30 @@ class PrintableReportView extends StatelessWidget {
                             letterSpacing: -0.5,
                           ),
                         ),
+                        if (_hasLab) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final lab in const [false, true])
+                                ChoiceChip(
+                                  label: Text(lab ? 'LAB Sheet' : 'LEC Sheet'),
+                                  selected: _useLab == lab,
+                                  onSelected: (_) => setState(() => _isLab = lab),
+                                  selectedColor: const Color(0xFF9E0B0F),
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                  labelStyle: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _useLab == lab
+                                        ? Colors.white
+                                        : const Color(0xFF475569),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -193,6 +245,16 @@ class PrintableReportView extends StatelessWidget {
                               _label('Instructor:'),
                               _value(state.currentTeacher.name),
                             ]),
+                            TableRow(children: [
+                              _label('Sched ID:'),
+                              _value(_useLab
+                                  ? section.labInviteCode
+                                  : section.inviteCode),
+                              _label('Sheet:'),
+                              _value(_hasLab
+                                  ? (_useLab ? 'LAB Sheet' : 'LEC Sheet')
+                                  : 'Combined'),
+                            ]),
                           ],
                         ),
                         const SizedBox(height: 32),
@@ -238,7 +300,10 @@ class PrintableReportView extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             _signature(state.currentTeacher.name, 'Subject Instructor'),
-                            _signature('', 'Department Head'),
+                            _signature(
+                                state.departmentHeadNameFor(
+                                    sectionId: state.activeSectionId, isLab: _useLab),
+                                'Department Head'),
                           ],
                         ),
                       ],
@@ -259,21 +324,21 @@ class PrintableReportView extends StatelessWidget {
     final rows = <List<String>>[];
     var index = 1;
 
-    for (final stud in state.students) {
+    for (final stud in _sheetStudents) {
       final midterm = GradeCalculationService.calculateTerm(
         studentId: stud.studentId,
         sectionId: state.activeSectionId,
         period: GradingPeriod.midterm,
-        categories: state.categories,
-        activities: state.activities,
+        categories: _sheetCategories,
+        activities: _sheetActivities,
         scores: state.scores,
       );
       final finalTerm = GradeCalculationService.calculateTerm(
         studentId: stud.studentId,
         sectionId: state.activeSectionId,
         period: GradingPeriod.finalPeriod,
-        categories: state.categories,
-        activities: state.activities,
+        categories: _sheetCategories,
+        activities: _sheetActivities,
         scores: state.scores,
       );
       final grandFinal = GradeCalculationService.calculateGrandFinalGrade(
@@ -282,6 +347,9 @@ class PrintableReportView extends StatelessWidget {
       );
       final equiv =
           GradeCalculationService.getEquivalentGrade(grandFinal, state.equivalentRules);
+      // INC / UD / OD / FDA override the computed numeric grade on this sheet.
+      final override =
+          state.studentGradeOverride(state.activeSectionId, stud.studentId, isLab: _useLab);
 
       final complete = midterm.isComplete && finalTerm.isComplete;
 
@@ -291,9 +359,9 @@ class PrintableReportView extends StatelessWidget {
         stud.name,
         '${midterm.percentage.toStringAsFixed(2)}%',
         '${finalTerm.percentage.toStringAsFixed(2)}%',
-        '${grandFinal.toStringAsFixed(2)}%${complete ? '' : '*'}',
-        equiv.numeric.toStringAsFixed(2),
-        equiv.remarks,
+        override ?? '${grandFinal.toStringAsFixed(2)}%${complete ? '' : '*'}',
+        override ?? equiv.numeric.toStringAsFixed(2),
+        override != null ? specialGradeRemarks(override) : equiv.remarks,
       ]);
       index++;
     }
@@ -346,6 +414,10 @@ class PrintableReportView extends StatelessWidget {
           '<td class="label">School Year:</td><td class="value">${e(course.schoolYear)}</td></tr>'
           '<tr><td class="label">Schedule:</td><td class="value">${e(course.schedule)}</td>'
           '<td class="label">Instructor:</td><td class="value">${e(state.currentTeacher.name)}</td></tr>'
+          '<tr><td class="label">Sched ID:</td>'
+          '<td class="value">${e(_useLab ? state.activeSection.labInviteCode : state.activeSection.inviteCode)}</td>'
+          '<td class="label">Sheet:</td><td class="value">'
+          '${_hasLab ? (_useLab ? 'LAB Sheet' : 'LEC Sheet') : 'Combined'}</td></tr>'
           '</table>')
       ..write(ExportService.buildHtmlTable(headers: _headers, rows: rows, centerFrom: 3))
       ..write('<div class="sigs">'
@@ -353,7 +425,7 @@ class PrintableReportView extends StatelessWidget {
           '<div class="name">${e(state.currentTeacher.name)}</div>'
           '<div class="role">Subject Instructor</div></div>'
           '<div class="sig"><div class="rule"></div>'
-          '<div class="name">&nbsp;</div>'
+          '<div class="name">${e(state.departmentHeadNameFor(sectionId: state.activeSectionId, isLab: _useLab))}</div>'
           '<div class="role">Department Head</div></div>'
           '</div>')
       ..write('<p class="footnote">Grades marked * are computed from the work graded so far.</p>');
