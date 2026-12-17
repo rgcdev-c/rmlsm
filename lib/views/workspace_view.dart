@@ -686,7 +686,13 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             .length;
         final roster = widget.state.students.length;
 
-        return Container(
+        return InkWell(
+          onTap: () {
+            widget.state.pendingActivityId = act.id;
+            widget.onNavigate('activities');
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -769,6 +775,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                 ],
               ),
             ],
+          ),
           ),
         );
       },

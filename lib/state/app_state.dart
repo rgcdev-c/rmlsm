@@ -24,6 +24,9 @@ const String kSuperAdminEmail = 'romarkcacho@grc.edu.ph';
 class AppStateController extends ChangeNotifier {
   // Global View Navigation State
   String _currentRoute = 'dashboard';
+
+  /// One-shot hint: Class Page rows set this so ActivitiesView opens that activity.
+  String? pendingActivityId;
   String _currentRole = 'teacher';
   String _activePersona = 'teacher'; // 'super_admin' | 'program_head' | 'teacher' | 'student'
   String _authenticatedEmail = '';

@@ -77,6 +77,14 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   @override
   void initState() {
     super.initState();
+    final pendingId = widget.state.pendingActivityId;
+    if (pendingId != null) {
+      widget.state.pendingActivityId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final idx = widget.state.activities.indexWhere((a) => a.id == pendingId);
+        if (idx != -1 && mounted) _openActivityDetail(widget.state.activities[idx]);
+      });
+    }
     _assignments = [
       ActivityAssignmentOverride(
         targetSectionIds: ['everyone'],
