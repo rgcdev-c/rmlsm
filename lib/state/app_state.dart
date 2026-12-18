@@ -3784,6 +3784,19 @@ class AppStateController extends ChangeNotifier {
     }
   }
 
+  Future<void> updateAnnouncement(Announcement announcement) async {
+    final idx = _announcements.indexWhere((a) => a.id == announcement.id);
+    if (idx == -1) return;
+    _announcements[idx] = announcement;
+    await SupabaseService.instance.upsertAnnouncement(announcement);
+    addAuditItem(
+      'ANNOUNCEMENT UPDATED',
+      'Updated announcement "${announcement.title}".',
+      _currentRole == 'teacher' ? _currentTeacher.name : 'System',
+    );
+    notifyListeners();
+  }
+
   // --------------------------------------------------- VERSIONED SYLLABUS ---
 
   final Map<String, List<SyllabusVersion>> _syllabusVersionsByCode = {};

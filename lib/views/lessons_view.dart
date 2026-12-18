@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +5,7 @@ import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
 import '../services/supabase_service.dart';
 import '../utils/date_format.dart';
+import '../widgets/linkified_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -1284,7 +1284,7 @@ class _LessonsViewState extends State<LessonsView> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  _LinkifiedText(
+                  LinkifiedText(
                     text: lesson.description.isNotEmpty
                         ? lesson.description
                         : 'No description provided for this lesson module.',
@@ -1436,90 +1436,3 @@ class _LessonsViewState extends State<LessonsView> {
   }
 }
 
-
-class _LinkifiedText extends StatefulWidget {
-  final String text;
-  final ValueChanged<String> onOpenUrl;
-
-  const _LinkifiedText({required this.text, required this.onOpenUrl});
-
-  @override
-  State<_LinkifiedText> createState() => _LinkifiedTextState();
-}
-
-class _LinkifiedTextState extends State<_LinkifiedText> {
-  static final _urlRegex = RegExp(r'https?://[^\s<>"]+');
-  final List<TapGestureRecognizer> _recognizers = [];
-
-  void _disposeRecognizers() {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
-    _recognizers.clear();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LinkifiedText oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
-      _disposeRecognizers();
-    }
-  }
-
-  @override
-  void dispose() {
-    _disposeRecognizers();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _disposeRecognizers();
-    final baseStyle = GoogleFonts.inter(
-      fontSize: 13.5,
-      color: const Color(0xFF475569),
-      height: 1.5,
-    );
-    final linkStyle = GoogleFonts.inter(
-      fontSize: 13.5,
-      fontWeight: FontWeight.w500,
-      color: const Color(0xFF9E0B0F),
-      decoration: TextDecoration.underline,
-      decorationColor: const Color(0xFF9E0B0F),
-      height: 1.5,
-    );
-
-    final spans = <InlineSpan>[];
-    int cursor = 0;
-    for (final match in _urlRegex.allMatches(widget.text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: widget.text.substring(cursor, match.start)));
-      }
-      var url = match.group(0)!;
-      var trailing = '';
-      while (url.isNotEmpty && '.,;:!?)'.contains(url[url.length - 1])) {
-        trailing = url[url.length - 1] + trailing;
-        url = url.substring(0, url.length - 1);
-      }
-      final recognizer = TapGestureRecognizer()..onTap = () => widget.onOpenUrl(url);
-      _recognizers.add(recognizer);
-      spans.add(
-        TextSpan(
-          text: url,
-          style: linkStyle,
-          mouseCursor: SystemMouseCursors.click,
-          recognizer: recognizer,
-        ),
-      );
-      if (trailing.isNotEmpty) {
-        spans.add(TextSpan(text: trailing));
-      }
-      cursor = match.end;
-    }
-    if (cursor < widget.text.length) {
-      spans.add(TextSpan(text: widget.text.substring(cursor)));
-    }
-
-    return Text.rich(TextSpan(style: baseStyle, children: spans));
-  }
-}

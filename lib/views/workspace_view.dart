@@ -7,6 +7,7 @@ import '../models/gradebook_models.dart';
 import '../services/grade_calculation_service.dart';
 import '../services/supabase_service.dart';
 import '../utils/date_format.dart';
+import '../widgets/linkified_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -254,6 +255,128 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     );
   }
 
+  /// Wraps the selected text in [marker] so it renders highlighted.
+  void _wrapSelection(TextEditingController controller, String marker) {
+    final sel = controller.selection;
+    if (!sel.isValid || sel.isCollapsed) return;
+    final text = controller.text;
+    controller.value = TextEditingValue(
+      text: '${text.substring(0, sel.start)}$marker'
+          '${text.substring(sel.start, sel.end)}$marker${text.substring(sel.end)}',
+      selection: TextSelection.collapsed(offset: sel.end + marker.length * 2),
+    );
+  }
+
+  Future<void> _openAnnouncementUrl(String raw) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri.tryParse(raw.trim());
+    var opened = false;
+    try {
+      opened = uri != null &&
+          uri.hasScheme &&
+          await canLaunchUrl(uri) &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not open: $raw')));
+    }
+  }
+
+  Future<void> _showEditAnnouncementDialog(Announcement ann) async {
+    final titleCtrl = TextEditingController(text: ann.title);
+    final contentCtrl = TextEditingController(text: ann.content);
+    var category = ann.category;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDlg) => AlertDialog(
+          title: Text('Edit Announcement',
+              style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                      controller: titleCtrl,
+                      decoration: const InputDecoration(labelText: 'Title')),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: contentCtrl,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                        labelText: 'Content',
+                        helperText: 'Wrap text in ==double equals== to highlight it.'),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => setDlg(() => _wrapSelection(contentCtrl, '==')),
+                      icon: const Icon(Icons.format_color_fill, size: 16),
+                      label: const Text('Highlight selection'),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in _annCategories)
+                        ChoiceChip(
+                          label: Text(c),
+                          selected: category == c,
+                          showCheckmark: false,
+                          selectedColor: const Color(0xFFFEF2F2),
+                          side: BorderSide(
+                              color: category == c
+                                  ? const Color(0xFF9E0B0F)
+                                  : const Color(0xFFE2E8F0)),
+                          labelStyle: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: category == c
+                                ? const Color(0xFF9E0B0F)
+                                : const Color(0xFF475569),
+                          ),
+                          onSelected: (_) => setDlg(() => category = c),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(dialogCtx, true),
+                child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    final title = titleCtrl.text.trim();
+    final content = contentCtrl.text.trim();
+    titleCtrl.dispose();
+    contentCtrl.dispose();
+    if (save != true || title.isEmpty || content.isEmpty) return;
+    await widget.state.updateAnnouncement(Announcement(
+      id: ann.id,
+      title: title,
+      content: content,
+      createdAt: ann.createdAt,
+      category: category,
+      sectionId: ann.sectionId,
+      courseId: ann.courseId,
+    ));
+    if (!mounted) return;
+    setState(() {});
+  }
+
   Widget _buildAnnouncementForm() {
     final subjectSections = widget.state.activeSubjectSections;
     if (!_annInitialized) {
@@ -333,7 +456,16 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             controller: _annContentCtrl,
             maxLines: 4,
             decoration: const InputDecoration(
-                hintText: 'Write instructions, reminders, or updates for this section...'),
+                hintText: 'Write instructions, reminders, or updates for this section...',
+                helperText: 'Wrap text in ==double equals== to highlight it.'),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _wrapSelection(_annContentCtrl, '==')),
+              icon: const Icon(Icons.format_color_fill, size: 16),
+              label: const Text('Highlight selection'),
+            ),
           ),
           if (subjectSections.length > 1) ...[
             const SizedBox(height: 8),
@@ -1152,6 +1284,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                     ann.title,
                     ann.content,
                     catColor,
+                    onEdit: isTeacher ? () => _showEditAnnouncementDialog(ann) : null,
                     onDelete: isTeacher
                         ? () async {
                             await widget.state.deleteAnnouncement(ann.id);
@@ -1210,7 +1343,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
 
   Widget _buildAnnouncementItem(String badge, String time, String title, String body,
       Color badgeColor,
-      {VoidCallback? onDelete}) {
+      {VoidCallback? onDelete, VoidCallback? onEdit}) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -1248,6 +1381,14 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   Text(time,
                       style: GoogleFonts.jetBrainsMono(
                           fontSize: 11, color: const Color(0xFF94A3B8))),
+                  if (onEdit != null) ...[
+                    const SizedBox(width: 10),
+                    InkWell(
+                      onTap: onEdit,
+                      child: const Icon(Icons.edit_outlined,
+                          size: 16, color: Color(0xFF94A3B8)),
+                    ),
+                  ],
                   if (onDelete != null) ...[
                     const SizedBox(width: 10),
                     InkWell(
@@ -1270,8 +1411,9 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            body,
+          LinkifiedText(
+            text: body,
+            onOpenUrl: _openAnnouncementUrl,
             style: GoogleFonts.inter(
               fontSize: 13.5,
               color: const Color(0xFF475569),

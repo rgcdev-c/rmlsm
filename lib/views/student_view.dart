@@ -13,6 +13,7 @@ import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/date_format.dart';
+import '../widgets/linkified_text.dart';
 
 class StudentView extends StatefulWidget {
   final Function(String) onNavigate;
@@ -773,7 +774,7 @@ class _StudentViewState extends State<StudentView> {
                   if (i > 0) const Divider(height: 1, color: Color(0xFFE2E8F0)),
                   _buildAnnouncementRow(
                     anns[i].title.isNotEmpty ? anns[i].title : anns[i].category,
-                    anns[i].createdAt,
+                    formatRawDateTime(anns[i].createdAt),
                     anns[i].content,
                   ),
                 ],
@@ -906,8 +907,9 @@ class _StudentViewState extends State<StudentView> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            content,
+          LinkifiedText(
+            text: content,
+            onOpenUrl: _openUrl,
             style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569), height: 1.4),
           ),
         ],
