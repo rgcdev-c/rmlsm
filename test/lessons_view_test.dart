@@ -122,4 +122,72 @@ void main() {
     expect(tester.getTopLeft(find.text('Week 2')).dy, lessThan(tester.getTopLeft(find.text('Week 1')).dy));
     expect(tester.takeException(), isNull);
   });
+
+  test('Lesson keeps legacy single link and multiple linked activity ids in sync', () {
+    const legacy = Lesson(
+      id: 'les-legacy',
+      title: 'Legacy',
+      description: '',
+      duration: 'Week 1',
+      resources: [],
+      relatedActivityId: 'q1',
+    );
+    expect(legacy.linkedActivityIds, ['q1']);
+
+    final multi = legacy.copyWith(relatedActivityIds: ['q1', 'q2']);
+    expect(multi.relatedActivityId, 'q1');
+    expect(multi.linkedActivityIds, ['q1', 'q2']);
+
+    final restored = Lesson.fromJson(multi.toJson());
+    expect(restored.linkedActivityIds, ['q1', 'q2']);
+
+    final cleared = multi.copyWith(relatedActivityId: '');
+    expect(cleared.linkedActivityIds, isEmpty);
+  });
+
+  testWidgets('lesson renders two assigned activities and weekly count', (tester) async {
+    final state = AppStateController();
+    await state.addSection(id: 'sec-1', name: 'IT301', courseId: 'c1', inviteCode: '11111');
+    state.setActiveSection('sec-1');
+
+    await state.addActivity(const Activity(
+      id: 'q1_sec-1',
+      title: 'Quiz: Material Widgets',
+      categoryName: 'Quizzes',
+      hps: 20,
+      date: '2026-12-19',
+      period: GradingPeriod.prelim,
+      sectionId: 'sec-1',
+      activityType: 'Quiz',
+    ));
+    await state.addActivity(const Activity(
+      id: 'q2_sec-1',
+      title: 'Quiz: Layouts & Navigation',
+      categoryName: 'Quizzes',
+      hps: 25,
+      date: '2026-12-20',
+      period: GradingPeriod.prelim,
+      sectionId: 'sec-1',
+      activityType: 'Quiz',
+    ));
+    await state.addLesson(const Lesson(
+      id: 'les-multi',
+      title: 'Lesson 1: Material widgets',
+      description: 'Two quizzes',
+      duration: 'Week 1',
+      resources: [],
+      period: GradingPeriod.prelim,
+      relatedActivityIds: ['q1_sec-1', 'q2_sec-1'],
+      sectionId: 'sec-1',
+      courseId: 'c1',
+    ));
+
+    await pumpLessons(tester, const Size(1440, 900), state: state);
+
+    expect(find.text('2 Activities'), findsOneWidget);
+    expect(find.text('Quiz: Material Widgets'), findsOneWidget);
+    expect(find.text('Quiz: Layouts & Navigation'), findsOneWidget);
+    expect(find.text('ASSIGNED QUIZ'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1783,9 +1783,9 @@ class AppStateController extends ChangeNotifier {
         id: '${lesson.id}_${nextVersion}_$ts',
         resources: List<String>.from(lesson.resources),
         isCompleted: false,
-        relatedActivityId: lesson.relatedActivityId.isNotEmpty
-            ? (activityIdMap[lesson.relatedActivityId] ?? lesson.relatedActivityId)
-            : '',
+        relatedActivityIds: lesson.linkedActivityIds
+            .map((id) => activityIdMap[id] ?? id)
+            .toList(),
         sectionId: sectionIdMap[lesson.sectionId] ?? fallbackNewSecId,
         courseId: newCourseId,
       );
@@ -3645,19 +3645,21 @@ class AppStateController extends ChangeNotifier {
         : subjectSections
             .where((sec) => selected.contains(sec.id))
             .map((sec) {
-              var relId = lesson.relatedActivityId;
-              if (relId.isNotEmpty &&
-                  lesson.sectionId.isNotEmpty &&
-                  relId.endsWith('_${lesson.sectionId}')) {
-                final candidate =
-                    '${relId.substring(0, relId.length - lesson.sectionId.length - 1)}_${sec.id}';
-                if (_activities.isEmpty || _activities.any((a) => a.id == candidate)) {
-                  relId = candidate;
+              final relIds = lesson.linkedActivityIds.map((relId) {
+                if (relId.isNotEmpty &&
+                    lesson.sectionId.isNotEmpty &&
+                    relId.endsWith('_${lesson.sectionId}')) {
+                  final candidate =
+                      '${relId.substring(0, relId.length - lesson.sectionId.length - 1)}_${sec.id}';
+                  if (_activities.isEmpty || _activities.any((a) => a.id == candidate)) {
+                    return candidate;
+                  }
                 }
-              }
+                return relId;
+              }).toList();
               return lesson.copyWith(
                 id: '${lesson.id}_${sec.id}',
-                relatedActivityId: relId,
+                relatedActivityIds: relIds,
                 sectionId: sec.id,
                 courseId: sec.courseId,
               );
@@ -3717,10 +3719,10 @@ class AppStateController extends ChangeNotifier {
       final updated = l.copyWith(period: target.period, sortOrder: target.sortOrder);
       _lessons[i] = updated;
       toPersist.add(updated);
-      if (l.relatedActivityId.isNotEmpty) {
-        final actIdx = _activities.indexWhere((a) => a.id == l.relatedActivityId);
+      for (final actId in l.linkedActivityIds) {
+        final actIdx = _activities.indexWhere((a) => a.id == actId);
         if (actIdx != -1 && _activities[actIdx].period != target.period) {
-          remappedActivities.add((l.relatedActivityId, target.period));
+          remappedActivities.add((actId, target.period));
         }
       }
     }

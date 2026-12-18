@@ -1647,14 +1647,15 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
     final TextEditingController durationController = TextEditingController(text: existingLesson?.duration ?? 'Week 1');
     
     List<String> attachedFiles = List.from(existingLesson?.resources ?? []);
-    // Default related activity selection
-    String? selectedActivityId = existingLesson?.relatedActivityId;
+    // Default related activity selection (supports multiple linked activities).
+    final Set<String> selectedActivityIds = (existingLesson?.linkedActivityIds ?? const <String>[])
+        .where((id) =>
+            !id.startsWith('att_') &&
+            widget.state.activities.any((a) => a.id == id))
+        .toSet();
+    final selectableActivities =
+        widget.state.activities.where((a) => !a.id.startsWith('att_')).toList();
     bool published = existingLesson?.isPublished ?? true;
-    if (selectedActivityId != null &&
-        (selectedActivityId.startsWith('att_') ||
-            !widget.state.activities.any((a) => a.id == selectedActivityId))) {
-      selectedActivityId = null;
-    }
     bool postToAllSections = false;
     final subjectSections = widget.state.activeSubjectSections;
     final selectedSectionIds = <String>{widget.state.activeSectionId};
@@ -1707,38 +1708,44 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: selectedActivityId,
-                              style: GoogleFonts.inter(fontSize: 14, color: Colors.black),
-                              decoration: InputDecoration(
-                                labelText: 'Related Activity',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              items: [
-                                const DropdownMenuItem<String>(
-                                  value: null,
-                                  child: Text('None'),
-                                ),
-                                ...widget.state.activities
-                                    .where((a) => !a.id.startsWith('att_'))
-                                    .map((a) {
-                                  return DropdownMenuItem<String>(
-                                    value: a.id,
-                                    child: Text(a.title),
-                                  );
-                                }),
-                              ],
-                              onChanged: (val) {
-                                setDialogState(() {
-                                  selectedActivityId = val;
-                                });
-                              },
-                            ),
-                          ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Related Activities (select one or more)',
+                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      if (selectableActivities.isEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('No classwork activities yet.',
+                              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
+                        )
+                      else
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final a in selectableActivities)
+                              FilterChip(
+                                label: Text(a.title, style: GoogleFonts.inter(fontSize: 12)),
+                                selected: selectedActivityIds.contains(a.id),
+                                onSelected: (on) => setDialogState(() {
+                                  if (on) {
+                                    selectedActivityIds.add(a.id);
+                                  } else {
+                                    selectedActivityIds.remove(a.id);
+                                  }
+                                }),
+                                selectedColor: const Color(0xFFFEF2F2),
+                                checkmarkColor: const Color(0xFF9E0B0F),
+                              ),
+                          ],
+                        ),
                       const SizedBox(height: 12),
                       Text(
                         'File Attachments',
@@ -1878,6 +1885,7 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
 
                     final links = attachedFiles;
 
+                    final linkedIds = selectedActivityIds.toList();
                     final newLesson = Lesson(
                       id: isEdit ? existingLesson.id : 'l-${DateTime.now().millisecondsSinceEpoch}',
                       title: title,
@@ -1887,7 +1895,8 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                       isCompleted: existingLesson?.isCompleted ?? false,
                       isPublished: published,
                       learningObjectives: '',
-                      relatedActivityId: selectedActivityId ?? '',
+                      relatedActivityId: linkedIds.isNotEmpty ? linkedIds.first : '',
+                      relatedActivityIds: linkedIds,
                       sectionId: widget.state.activeSectionId,
                       courseId: courseId,
                     );
@@ -1934,21 +1943,19 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
   }
 
   Widget _buildLessonCard(Lesson lesson, bool isTeacher) {
-    // Find related activity if any
-    final activity = lesson.relatedActivityId.isNotEmpty
-        ? widget.state.activities.firstWhere((a) => a.id == lesson.relatedActivityId, orElse: () => const Activity(id: '', title: '', categoryName: '', hps: 0, date: '', period: GradingPeriod.midterm, sectionId: ''))
-        : null;
+    final linkedIds = lesson.linkedActivityIds.toSet();
+    final linkedActivities = widget.state.activities
+        .where((a) => linkedIds.contains(a.id) && !a.id.startsWith('att_'))
+        .toList();
 
-    // Check if current student has scores for related activity
-    String activityScoreText = '';
-    if (!isTeacher && widget.state.currentStudent != null && activity != null && activity.id.isNotEmpty) {
+    String activityScoreText(Activity activity) {
+      if (isTeacher || widget.state.currentStudent == null) return '';
       final scoreMatch = widget.state.scores.firstWhere(
         (sc) => sc.studentId == widget.state.currentStudent!.studentId && sc.activityId == activity.id,
         orElse: () => const GradeRecord(studentId: '', activityId: '', rawScore: -1),
       );
-      if (scoreMatch.rawScore != -1) {
-        activityScoreText = ' | Score: ${scoreMatch.rawScore.toInt()}/${activity.hps.toInt()}';
-      }
+      if (scoreMatch.rawScore == -1) return '';
+      return ' | Score: ${scoreMatch.rawScore.toInt()}/${activity.hps.toInt()}';
     }
 
     return Container(
@@ -2116,41 +2123,45 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
                   const SizedBox(height: 16),
                 ],
 
-                // Related Assessment Quiz/Assignment badge
-                if (activity != null && activity.id.isNotEmpty) ...[
+                // Related Assessment Quiz/Assignment badges
+                if (linkedActivities.isNotEmpty) ...[
                   Text(
                     'Course Assessment Connection',
                     style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
                   ),
                   const SizedBox(height: 6),
-                  InkWell(
-                    onTap: () {
-                      _tabController.animateTo(2); // Swaps to Grades & Activities tab
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.assignment, size: 18, color: const Color(0xFF4F46E5)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${activity.title} (HPS: ${activity.hps.toInt()})'
-                              '${activityScoreText}',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
-                            ),
+                  for (final activity in linkedActivities)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: InkWell(
+                        onTap: () {
+                          _tabController.animateTo(2); // Swaps to Grades & Activities tab
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          const Icon(Icons.arrow_forward_ios, size: 12, color: Color(0xFF94A3B8)),
-                        ],
+                          child: Row(
+                            children: [
+                              const Icon(Icons.assignment, size: 18, color: Color(0xFF4F46E5)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${activity.title} (HPS: ${activity.hps.toInt()})'
+                                  '${activityScoreText(activity)}',
+                                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                                ),
+                              ),
+                              const Icon(Icons.arrow_forward_ios, size: 12, color: Color(0xFF94A3B8)),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                 ],
 
                 // Attachments or slide resources

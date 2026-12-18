@@ -39,7 +39,9 @@ class _LessonsViewState extends State<LessonsView> {
     final durationController = TextEditingController(text: lesson?.duration ?? 'Week 1');
     GradingPeriod selectedPeriod = lesson?.period ?? GradingPeriod.prelim;
     List<String> attachedFiles = List.from(lesson?.resources ?? []);
-    String selectedActivityId = lesson?.relatedActivityId ?? '';
+    final selectedActivityIds = lesson?.linkedActivityIds.toSet() ?? <String>{};
+    final selectableActivities =
+        widget.state.activities.where((a) => !a.id.startsWith('att_')).toList();
     bool published = lesson?.isPublished ?? true;
     bool postToAllSections = false;
     final subjectSections = widget.state.activeSubjectSections;
@@ -235,34 +237,40 @@ class _LessonsViewState extends State<LessonsView> {
                         dense: true,
                       ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: selectedActivityId.isEmpty ? null : selectedActivityId,
-                        style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F172A)),
-                        decoration: InputDecoration(
-                          labelText: 'Related Quiz / Assignment',
-                          labelStyle: GoogleFonts.inter(fontSize: 13),
-                          border: const OutlineInputBorder(),
-                        ),
-                        items: [
-                          const DropdownMenuItem<String>(
-                            value: null,
-                            child: Text('None / Unlinked'),
-                          ),
-                          ...widget.state.activities
-                              .where((a) => !a.id.startsWith('att_'))
-                              .map((act) {
-                            return DropdownMenuItem<String>(
-                              value: act.id,
-                              child: Text('${act.title} (${act.categoryName})'),
-                            );
-                          }).toList(),
-                        ],
-                        onChanged: (val) {
-                          setDialogState(() {
-                            selectedActivityId = val ?? '';
-                          });
-                        },
+                      Text(
+                        'Related Quiz / Assignment (select one or more)',
+                        style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF334155)),
                       ),
+                      const SizedBox(height: 8),
+                      if (selectableActivities.isEmpty)
+                        Text('No classwork activities yet.',
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: const Color(0xFF64748B)))
+                      else
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final act in selectableActivities)
+                              FilterChip(
+                                label: Text('${act.title} (${act.categoryName})',
+                                    style: GoogleFonts.inter(fontSize: 12)),
+                                selected: selectedActivityIds.contains(act.id),
+                                onSelected: (on) => setDialogState(() {
+                                  if (on) {
+                                    selectedActivityIds.add(act.id);
+                                  } else {
+                                    selectedActivityIds.remove(act.id);
+                                  }
+                                }),
+                                selectedColor: const Color(0xFFFEF2F2),
+                                checkmarkColor: const Color(0xFF9E0B0F),
+                              ),
+                          ],
+                        ),
                       if (!isEdit && multiSectionCount > 1) ...[
                         const SizedBox(height: 8),
                         CheckboxListTile(
@@ -315,6 +323,7 @@ class _LessonsViewState extends State<LessonsView> {
                         ? 0
                         : existingOrders.reduce((a, b) => a > b ? a : b) + 1;
 
+                    final linkedIds = selectedActivityIds.toList();
                     final newLesson = Lesson(
                       id: lesson?.id ?? 'les-${DateTime.now().millisecondsSinceEpoch}',
                       title: titleController.text.trim(),
@@ -326,7 +335,8 @@ class _LessonsViewState extends State<LessonsView> {
                       period: selectedPeriod,
                       sortOrder: lesson?.sortOrder ?? nextOrder,
                       learningObjectives: lesson?.learningObjectives ?? '',
-                      relatedActivityId: selectedActivityId,
+                      relatedActivityId: linkedIds.isNotEmpty ? linkedIds.first : '',
+                      relatedActivityIds: linkedIds,
                       sectionId: widget.state.activeSectionId,
                       courseId: _getCourseId(),
                     );
@@ -338,12 +348,14 @@ class _LessonsViewState extends State<LessonsView> {
                             allSections: postToAllSections,
                             sectionIds: selectedSectionIds,
                           );
-                    if (ok && selectedActivityId.isNotEmpty) {
-                      final linked = widget.state.activities
-                          .where((a) => a.id == selectedActivityId)
-                          .toList();
-                      if (linked.isNotEmpty && linked.first.period != selectedPeriod) {
-                        widget.state.remapActivity(selectedActivityId, period: selectedPeriod);
+                    if (ok) {
+                      for (final id in linkedIds) {
+                        final linked = widget.state.activities
+                            .where((a) => a.id == id)
+                            .toList();
+                        if (linked.isNotEmpty && linked.first.period != selectedPeriod) {
+                          widget.state.remapActivity(id, period: selectedPeriod);
+                        }
                       }
                     }
                     if (!context.mounted) return;
@@ -734,15 +746,15 @@ class _LessonsViewState extends State<LessonsView> {
         GradingPeriod.finalPeriod => 'FINALS',
       };
 
-  Activity? _linkedActivityFor(Lesson lesson, bool isTeacher) {
-    if (lesson.relatedActivityId.isEmpty) return null;
-    for (final act in widget.state.activities) {
-      if (act.id == lesson.relatedActivityId && !act.id.startsWith('att_')) {
-        if (!isTeacher && !act.isLive) return null;
-        return act;
-      }
-    }
-    return null;
+  List<Activity> _linkedActivitiesFor(Lesson lesson, bool isTeacher) {
+    final ids = lesson.linkedActivityIds.toSet();
+    if (ids.isEmpty) return const [];
+    return widget.state.activities
+        .where((act) =>
+            ids.contains(act.id) &&
+            !act.id.startsWith('att_') &&
+            (isTeacher || act.isLive))
+        .toList();
   }
 
   Widget _buildPeriodHeader(
@@ -901,8 +913,9 @@ class _LessonsViewState extends State<LessonsView> {
 
     final linkedActs = <String, Activity>{};
     for (final l in lessonsInGroup) {
-      final act = _linkedActivityFor(l, isTeacher);
-      if (act != null) linkedActs[act.id] = act;
+      for (final act in _linkedActivitiesFor(l, isTeacher)) {
+        linkedActs[act.id] = act;
+      }
     }
     final hasQuiz = linkedActs.values.any(
       (a) => a.questions.isNotEmpty || a.activityType.toLowerCase().contains('quiz'),
@@ -1218,11 +1231,124 @@ class _LessonsViewState extends State<LessonsView> {
     );
   }
 
+  Widget _buildLinkedActivityCard(Activity linkedActivity, bool isTeacher) {
+    final isQuiz = linkedActivity.questions.isNotEmpty ||
+        linkedActivity.activityType.toLowerCase().contains('quiz');
+    return         Padding(
+          padding: const EdgeInsets.fromLTRB(44, 12, 0, 0),
+          child: InkWell(
+            onTap: () => widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Icon(
+                          isQuiz ? Icons.quiz_outlined : Icons.assignment_outlined,
+                          size: 17,
+                          color: const Color(0xFF9E0B0F),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  isQuiz ? 'ASSIGNED QUIZ' : 'ASSIGNED ACTIVITY',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                    color: const Color(0xFF9E0B0F),
+                                  ),
+                                ),
+                                _statChip(
+                                  _periodTitle(linkedActivity.period),
+                                  Colors.white,
+                                  const Color(0xFF475569),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              linkedActivity.title,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${linkedActivity.categoryName} • ${linkedActivity.hps.toInt()} PTS'
+                              '${linkedActivity.date.isNotEmpty ? ' • Due ${formatRawDateTime(linkedActivity.date)}' : ''}',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                color: const Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
+                    icon: Icon(
+                      isTeacher ? Icons.open_in_new : Icons.arrow_forward,
+                      size: 14,
+                    ),
+                    label: Text(
+                      isTeacher
+                          ? 'Open Classwork'
+                          : (isQuiz ? 'Take Quiz' : 'View Task'),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF9E0B0F),
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFF9E0B0F)),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      minimumSize: const Size(0, 32),
+                      textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+  }
+
   Widget _buildLessonCard(Lesson lesson, bool isTeacher) {
-    final linkedActivity = _linkedActivityFor(lesson, isTeacher);
-    final isQuiz = linkedActivity != null &&
-        (linkedActivity.questions.isNotEmpty ||
-            linkedActivity.activityType.toLowerCase().contains('quiz'));
+    final linkedActivities = _linkedActivitiesFor(lesson, isTeacher);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1319,118 +1445,8 @@ class _LessonsViewState extends State<LessonsView> {
               ],
             ),
           ),
-        if (linkedActivity != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(44, 12, 0, 0),
-            child: InkWell(
-              onTap: () => widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFECACA)),
-                ),
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECACA)),
-                          ),
-                          child: Icon(
-                            isQuiz ? Icons.quiz_outlined : Icons.assignment_outlined,
-                            size: 17,
-                            color: const Color(0xFF9E0B0F),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    isQuiz ? 'ASSIGNED QUIZ' : 'ASSIGNED ACTIVITY',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.4,
-                                      color: const Color(0xFF9E0B0F),
-                                    ),
-                                  ),
-                                  _statChip(
-                                    _periodTitle(linkedActivity.period),
-                                    Colors.white,
-                                    const Color(0xFF475569),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                linkedActivity.title,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${linkedActivity.categoryName} • ${linkedActivity.hps.toInt()} PTS'
-                                '${linkedActivity.date.isNotEmpty ? ' • Due ${formatRawDateTime(linkedActivity.date)}' : ''}',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11.5,
-                                  color: const Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          widget.state.navigateTo(isTeacher ? 'activities' : 'student-view'),
-                      icon: Icon(
-                        isTeacher ? Icons.open_in_new : Icons.arrow_forward,
-                        size: 14,
-                      ),
-                      label: Text(
-                        isTeacher
-                            ? 'Open Classwork'
-                            : (isQuiz ? 'Take Quiz' : 'View Task'),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF9E0B0F),
-                        backgroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0xFF9E0B0F)),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        minimumSize: const Size(0, 32),
-                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        for (final linkedActivity in linkedActivities)
+          _buildLinkedActivityCard(linkedActivity, isTeacher),
       ],
     );
   }

@@ -24,6 +24,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `014_add_link_only_submission.sql` — `activities.link_only_submission` for Turn-in-only linked forms
   - `015_add_links_only_submission.sql` — `activities.links_only_submission` for link-only student submissions
   - `023_add_student_middle_initial.sql` — `students.middle_initial` for `LASTNAME, FIRSTNAME, M.` names
+  - `024_add_lesson_related_activity_ids.sql` — `lessons.related_activity_ids` for multiple linked activities
   - `015_push_subscriptions.sql` — `push_subscriptions` (Web Push endpoints) with per-user RLS
   - `016_activity_reminders.sql` — `activities.reminder_sent_at` + an hourly `pg_cron` job calling the `send-push` Edge Function (service-role key read from Vault)
   - `017_reset_activity_reminder.sql` — moving an activity's `date` clears `reminder_sent_at` so the new deadline reminds again

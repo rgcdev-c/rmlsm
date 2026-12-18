@@ -33,7 +33,7 @@ Part of [[Home]].
 - `schedule_picker_test.dart` — Saved "LEC/LAB: MW 9:00 AM - 10:30 AM" schedules reopen with their own days and times
 - `curriculum_view_test.dart` — Program Head master subject cards render at desktop/mobile widths
 - `workspace_view_test.dart` — Teacher Class Page header card, tabs, and announcement form render at desktop/mobile widths
-- `lessons_view_test.dart` — Lessons stat cards, status filters, and module groups render at desktop/mobile widths
+- `lessons_view_test.dart` — lesson rendering, multi-activity links, week drag-reorder across periods, and synced activity period
 - `syllabus_view_test.dart` — CourseSyllabus JSON round-trip and SyllabusView version history tracking
 - `activity_edit_and_schedule_test.dart` — Section-locked activity editing and scheduled post auto-visibility
 - `student_alphabetical_roster_test.dart` — `LAST NAME, FIRST NAME, M.` formatting (with legacy name repairs) and A–Z roster sorting

@@ -352,6 +352,7 @@ class Lesson {
   final int sortOrder;
   final String learningObjectives;
   final String relatedActivityId;
+  final List<String> relatedActivityIds;
   final String sectionId;
   final String courseId;
 
@@ -367,9 +368,17 @@ class Lesson {
     this.sortOrder = 0,
     this.learningObjectives = '',
     this.relatedActivityId = '',
+    this.relatedActivityIds = const [],
     this.sectionId = '',
     this.courseId = '',
   });
+
+  /// All activities linked to this lesson; falls back to the legacy single slot.
+  List<String> get linkedActivityIds {
+    final ids = relatedActivityIds.where((id) => id.isNotEmpty).toList();
+    if (ids.isNotEmpty) return ids;
+    return relatedActivityId.isEmpty ? const [] : [relatedActivityId];
+  }
 
   Lesson copyWith({
     String? id,
@@ -383,24 +392,35 @@ class Lesson {
     int? sortOrder,
     String? learningObjectives,
     String? relatedActivityId,
+    List<String>? relatedActivityIds,
     String? sectionId,
     String? courseId,
-  }) =>
-      Lesson(
-        id: id ?? this.id,
-        title: title ?? this.title,
-        description: description ?? this.description,
-        duration: duration ?? this.duration,
-        resources: resources ?? this.resources,
-        isCompleted: isCompleted ?? this.isCompleted,
-        isPublished: isPublished ?? this.isPublished,
-        period: period ?? this.period,
-        sortOrder: sortOrder ?? this.sortOrder,
-        learningObjectives: learningObjectives ?? this.learningObjectives,
-        relatedActivityId: relatedActivityId ?? this.relatedActivityId,
-        sectionId: sectionId ?? this.sectionId,
-        courseId: courseId ?? this.courseId,
-      );
+  }) {
+    final ids = relatedActivityIds ??
+        (relatedActivityId != null
+            ? (relatedActivityId.isEmpty ? const <String>[] : [relatedActivityId])
+            : this.relatedActivityIds);
+    final legacy = relatedActivityId ??
+        (relatedActivityIds != null
+            ? (relatedActivityIds.isNotEmpty ? relatedActivityIds.first : '')
+            : this.relatedActivityId);
+    return Lesson(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      duration: duration ?? this.duration,
+      resources: resources ?? this.resources,
+      isCompleted: isCompleted ?? this.isCompleted,
+      isPublished: isPublished ?? this.isPublished,
+      period: period ?? this.period,
+      sortOrder: sortOrder ?? this.sortOrder,
+      learningObjectives: learningObjectives ?? this.learningObjectives,
+      relatedActivityId: legacy,
+      relatedActivityIds: ids,
+      sectionId: sectionId ?? this.sectionId,
+      courseId: courseId ?? this.courseId,
+    );
+  }
 
   static GradingPeriod _parsePeriod(Object? raw) {
     final name = (raw ?? 'prelim').toString();
@@ -422,6 +442,7 @@ class Lesson {
         'sortOrder': sortOrder,
         'learningObjectives': learningObjectives,
         'relatedActivityId': relatedActivityId,
+        'relatedActivityIds': relatedActivityIds,
         'sectionId': sectionId,
         'courseId': courseId,
       };
@@ -437,7 +458,12 @@ class Lesson {
         period: _parsePeriod(json['period']),
         sortOrder: (json['sortOrder'] ?? json['sort_order'] ?? 0) as int,
         learningObjectives: json['learningObjectives'] as String? ?? '',
-        relatedActivityId: json['relatedActivityId'] as String? ?? '',
+        relatedActivityId:
+            (json['relatedActivityId'] ?? json['related_activity_id']) as String? ?? '',
+        relatedActivityIds: ((json['relatedActivityIds'] ?? json['related_activity_ids']) as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         sectionId: json['sectionId'] as String? ?? '',
         courseId: json['courseId'] as String? ?? '',
       );

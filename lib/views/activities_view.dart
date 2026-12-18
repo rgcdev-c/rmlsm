@@ -201,7 +201,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       _currentMode = 'create';
       _createStep = 0;
       _isLabActivity = activity.isLabActivity;
-      final linked = widget.state.lessons.where((l) => l.relatedActivityId == activity.id);
+      final linked = widget.state.lessons.where((l) => l.linkedActivityIds.contains(activity.id));
       _linkedLessonId = linked.isNotEmpty ? linked.first.id : null;
       _titleController.text = activity.title.contains(': ')
           ? activity.title.substring(activity.title.indexOf(': ') + 2)
@@ -2277,12 +2277,19 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   _selectedActivity = updatedAct;
                                 }
 
-                                // Sync linked lesson strictly within this section.
+                                // Sync linked lesson strictly within this section without dropping other linked activities.
                                 for (final lesson in widget.state.lessons) {
-                                  if (lesson.relatedActivityId == editing.id && lesson.id != _linkedLessonId) {
-                                    await widget.state.updateLesson(lesson.copyWith(relatedActivityId: ''));
-                                  } else if (lesson.id == _linkedLessonId && lesson.relatedActivityId != editing.id) {
-                                    await widget.state.updateLesson(lesson.copyWith(relatedActivityId: editing.id));
+                                  final ids = lesson.linkedActivityIds;
+                                  final has = ids.contains(editing.id);
+                                  final want = lesson.id == _linkedLessonId;
+                                  if (has && !want) {
+                                    await widget.state.updateLesson(lesson.copyWith(
+                                      relatedActivityIds: ids.where((id) => id != editing.id).toList(),
+                                    ));
+                                  } else if (!has && want) {
+                                    await widget.state.updateLesson(lesson.copyWith(
+                                      relatedActivityIds: [...ids, editing.id],
+                                    ));
                                   }
                                 }
                               } else {
@@ -2344,9 +2351,12 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                           (l.title == chosen.title && l.duration == chosen.duration);
                                     }).toList();
                                     for (final lesson in matchingLessons) {
+                                      final actId = '${baseId}_${lesson.sectionId}';
+                                      final ids = lesson.linkedActivityIds;
+                                      if (ids.contains(actId)) continue;
                                       await widget.state.updateLesson(
                                         lesson.copyWith(
-                                          relatedActivityId: '${baseId}_${lesson.sectionId}',
+                                          relatedActivityIds: [...ids, actId],
                                         ),
                                       );
                                     }

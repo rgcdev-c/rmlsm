@@ -1042,6 +1042,10 @@ class SupabaseService {
           sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
           learningObjectives: json['learning_objectives'] as String? ?? '',
           relatedActivityId: json['related_activity_id'] as String? ?? '',
+          relatedActivityIds: (json['related_activity_ids'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
           sectionId: json['section_id'] as String? ?? '',
           courseId: json['course_id'] as String? ?? '',
         );
@@ -1065,31 +1069,28 @@ class SupabaseService {
       'period': lesson.period.name,
       'sort_order': lesson.sortOrder,
       'learning_objectives': lesson.learningObjectives,
-      'related_activity_id': lesson.relatedActivityId.isEmpty ? null : lesson.relatedActivityId,
+      'related_activity_id': lesson.linkedActivityIds.isEmpty ? null : lesson.linkedActivityIds.first,
+      // shortcut: ids beyond the first live only in this array (no per-activity FK); move to a lesson_activities join table if referential integrity is needed.
+      'related_activity_ids': lesson.relatedActivityIds,
       'section_id': lesson.sectionId,
       'course_id': lesson.courseId,
     };
-    try {
-      await _client.from('lessons').upsert(payload);
-      return true;
-    } catch (e) {
-      final msg = e.toString();
-      if (msg.contains('is_published') || msg.contains('period') || msg.contains('sort_order')) {
-        try {
-          payload
-            ..remove('is_published')
-            ..remove('period')
-            ..remove('sort_order');
-          await _client.from('lessons').upsert(payload);
-          return true;
-        } catch (retryErr) {
-          debugPrint('Error upserting lesson fallback: $retryErr');
+    const optionalColumns = ['related_activity_ids', 'is_published', 'period', 'sort_order'];
+    for (var attempt = 0; attempt <= optionalColumns.length; attempt++) {
+      try {
+        await _client.from('lessons').upsert(payload);
+        return true;
+      } catch (e) {
+        final msg = e.toString();
+        final missing = optionalColumns.where((c) => msg.contains(c)).toList();
+        if (missing.isEmpty || attempt == optionalColumns.length) {
+          debugPrint('Error upserting lesson: $e');
           return false;
         }
+        payload.removeWhere((k, _) => missing.contains(k));
       }
-      debugPrint('Error upserting lesson: $e');
-      return false;
     }
+    return false;
   }
 
   Future<void> deleteLesson(String id) async {

@@ -296,6 +296,7 @@ CREATE TABLE IF NOT EXISTS lessons (
     learning_objectives TEXT DEFAULT '',
     discussion_prompt TEXT DEFAULT '',
     related_activity_id TEXT REFERENCES activities(id) ON DELETE SET NULL,
+    related_activity_ids TEXT[] DEFAULT '{}'::TEXT[],
     section_id TEXT REFERENCES sections(id) ON DELETE CASCADE,
     course_id TEXT REFERENCES courses(id) ON DELETE CASCADE
 );

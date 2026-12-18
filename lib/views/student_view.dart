@@ -1412,7 +1412,7 @@ class _StudentViewState extends State<StudentView> {
 
   Lesson? _linkedLessonFor(Activity activity) {
     for (final l in widget.state.lessons) {
-      if (l.relatedActivityId == activity.id) return l;
+      if (l.linkedActivityIds.contains(activity.id)) return l;
     }
     return null;
   }
