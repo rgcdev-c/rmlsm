@@ -62,6 +62,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
   DateTime? _scheduledPublishAt;
   bool _studentSubmissions = true;
   bool _linkOnlySubmission = false;
+  bool _linksOnlySubmission = false;
   List<QuizQuestion> _quizQuestions = []; // Quiz questions builder state
   int? _timeLimitMinutes; // Optional per-attempt quiz timer
   bool _shuffleQuestions = false; // Per-student deterministic shuffle
@@ -246,6 +247,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
       _syncGradebook = activity.isLinkedToGradebook;
       _studentSubmissions = activity.allowOnlineSubmission;
       _linkOnlySubmission = activity.linkOnlySubmission;
+      _linksOnlySubmission = activity.linksOnlySubmission;
       if (!activity.isPublished) {
         _publishMode = 'draft';
         _scheduledPublishAt = null;
@@ -601,6 +603,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                     _syncGradebook = true;
                     _studentSubmissions = true;
                     _linkOnlySubmission = false;
+                    _linksOnlySubmission = false;
                     _publishMode = 'now';
                     _scheduledPublishAt = null;
                     _assignments = [
@@ -1951,13 +1954,16 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                         ),
                       ],
                     ),
-                    if (_studentSubmissions)
+                    if (_studentSubmissions) ...[
                       Row(
                         children: [
                           Checkbox(
                             value: _linkOnlySubmission,
                             activeColor: const Color(0xFF9E0B0F),
-                            onChanged: (val) => setState(() => _linkOnlySubmission = val ?? false),
+                            onChanged: (val) => setState(() {
+                              _linkOnlySubmission = val ?? false;
+                              if (_linkOnlySubmission) _linksOnlySubmission = false;
+                            }),
                           ),
                           Expanded(
                             child: Text(
@@ -1967,6 +1973,25 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                         ],
                       ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _linksOnlySubmission,
+                            activeColor: const Color(0xFF9E0B0F),
+                            onChanged: (val) => setState(() {
+                              _linksOnlySubmission = val ?? false;
+                              if (_linksOnlySubmission) _linkOnlySubmission = false;
+                            }),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Links only — students paste a link instead of uploading files',
+                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF475569)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (_selectedType == 'Quiz') ...[
                       Row(
                         children: [
@@ -2240,6 +2265,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                   instructions: _instructionsController.text.trim(),
                                   allowOnlineSubmission: _studentSubmissions,
                                   linkOnlySubmission: _linkOnlySubmission,
+                                  linksOnlySubmission: _linksOnlySubmission,
                                   isLinkedToGradebook: _syncGradebook,
                                   isPublished: isPublished,
                                   activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,
@@ -2292,6 +2318,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                       instructions: _instructionsController.text.trim(),
                                       allowOnlineSubmission: _studentSubmissions,
                                       linkOnlySubmission: _linkOnlySubmission,
+                                      linksOnlySubmission: _linksOnlySubmission,
                                       isLinkedToGradebook: _syncGradebook,
                                       isPublished: isPublished,
                                       activityType: _isLabActivity ? 'LAB: $_selectedType' : _selectedType,

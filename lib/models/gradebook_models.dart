@@ -690,6 +690,9 @@ class Activity {
   /// No file/link attachments are collected.
   final bool linkOnlySubmission;
 
+  /// Links only: students paste a link instead of uploading files.
+  final bool linksOnlySubmission;
+
   /// Draft activities are hidden from students and excluded from grade computation.
   final bool isPublished;
 
@@ -715,6 +718,7 @@ class Activity {
     this.instructions = '',
     this.allowOnlineSubmission = false,
     this.linkOnlySubmission = false,
+    this.linksOnlySubmission = false,
     this.isPublished = true,
     this.activityType = '',
   });
@@ -756,6 +760,7 @@ class Activity {
     String? instructions,
     bool? allowOnlineSubmission,
     bool? linkOnlySubmission,
+    bool? linksOnlySubmission,
     bool? isPublished,
     String? activityType,
   }) {
@@ -777,6 +782,7 @@ class Activity {
       instructions: instructions ?? this.instructions,
       allowOnlineSubmission: allowOnlineSubmission ?? this.allowOnlineSubmission,
       linkOnlySubmission: linkOnlySubmission ?? this.linkOnlySubmission,
+      linksOnlySubmission: linksOnlySubmission ?? this.linksOnlySubmission,
       isPublished: isPublished ?? this.isPublished,
       activityType: activityType ?? this.activityType,
     );
@@ -808,6 +814,7 @@ class Activity {
         'instructions': instructions,
         'allowOnlineSubmission': allowOnlineSubmission,
         'linkOnlySubmission': linkOnlySubmission,
+        'linksOnlySubmission': linksOnlySubmission,
         'isPublished': isPublished,
         'activityType': activityType,
         'questions': {
@@ -866,6 +873,8 @@ class Activity {
           (json['allowOnlineSubmission'] ?? json['allow_online_submission']) as bool? ?? false,
       linkOnlySubmission:
           (json['linkOnlySubmission'] ?? json['link_only_submission']) as bool? ?? false,
+      linksOnlySubmission:
+          (json['linksOnlySubmission'] ?? json['links_only_submission']) as bool? ?? false,
       isPublished: (json['isPublished'] ?? json['is_published']) as bool? ?? true,
       activityType: (json['activityType'] ?? json['activity_type'] ?? '') as String,
     );

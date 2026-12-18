@@ -651,6 +651,7 @@ class SupabaseService {
         'instructions': activity.instructions,
         'allow_online_submission': activity.allowOnlineSubmission,
         'link_only_submission': activity.linkOnlySubmission,
+        'links_only_submission': activity.linksOnlySubmission,
         'is_published': activity.isPublished,
         'activity_type': activity.activityType,
         'questions': actJson['questions'],

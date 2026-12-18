@@ -85,6 +85,7 @@ CREATE TABLE activities (
     instructions TEXT DEFAULT '',
     allow_online_submission BOOLEAN DEFAULT FALSE,
     link_only_submission BOOLEAN DEFAULT FALSE,
+    links_only_submission BOOLEAN DEFAULT FALSE,
     -- Draft activities are hidden from students and excluded from computation.
     is_published BOOLEAN DEFAULT TRUE,
     activity_type TEXT DEFAULT '',

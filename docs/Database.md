@@ -22,6 +22,7 @@ Part of [[Home]]. Accessed via [[Services]] (`supabase_service.dart`).
   - `012_enable_realtime_publication.sql` — enables `supabase_realtime` publication on live LMS tables for teacher/program-head sync
   - `013_add_course_meeting_link.sql` — `courses.meeting_link` for the teacher-pasted online class link
   - `014_add_link_only_submission.sql` — `activities.link_only_submission` for Turn-in-only linked forms
+  - `015_add_links_only_submission.sql` — `activities.links_only_submission` for link-only student submissions
   - `015_push_subscriptions.sql` — `push_subscriptions` (Web Push endpoints) with per-user RLS
   - `016_activity_reminders.sql` — `activities.reminder_sent_at` + an hourly `pg_cron` job calling the `send-push` Edge Function (service-role key read from Vault)
   - `017_reset_activity_reminder.sql` — moving an activity's `date` clears `reminder_sent_at` so the new deadline reminds again

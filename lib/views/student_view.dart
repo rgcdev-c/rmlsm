@@ -1627,7 +1627,9 @@ class _StudentViewState extends State<StudentView> {
                     )
                   else if (draft.isEmpty)
                     Text(
-                      'Attach files or links, then turn them in.',
+                      activity.linksOnlySubmission
+                          ? 'Paste a link, then turn it in.'
+                          : 'Attach files or links, then turn them in.',
                       style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
                     )
                   else
@@ -1692,13 +1694,15 @@ class _StudentViewState extends State<StudentView> {
                   if (!turnedIn) ...[
                     if (!activity.linkOnlySubmission) ...[
                       const SizedBox(height: 4),
-                      OutlinedButton.icon(
-                        onPressed: (uploading || pastDue || notYetOpen) ? null : addFile,
-                        icon: const Icon(Icons.upload_file, size: 18),
-                        label: Text(uploading ? 'Uploading…' : 'Add file'),
-                        style: outlineStyle,
-                      ),
-                      const SizedBox(height: 8),
+                      if (!activity.linksOnlySubmission) ...[
+                        OutlinedButton.icon(
+                          onPressed: (uploading || pastDue || notYetOpen) ? null : addFile,
+                          icon: const Icon(Icons.upload_file, size: 18),
+                          label: Text(uploading ? 'Uploading…' : 'Add file'),
+                          style: outlineStyle,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       OutlinedButton.icon(
                         onPressed: (pastDue || notYetOpen)
                             ? null

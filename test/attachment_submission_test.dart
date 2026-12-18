@@ -7,6 +7,26 @@ void main() {
   GradeRecord recordFor(AppStateController state, String studentId, String activityId) =>
       state.scores.singleWhere((s) => s.studentId == studentId && s.activityId == activityId);
 
+  test('links-only flag survives Activity JSON with snake_case DB columns', () {
+    final act = Activity(
+      id: 'a1',
+      title: 'a1',
+      categoryName: 'Assignments',
+      hps: 100,
+      date: '2026-12-20',
+      period: GradingPeriod.midterm,
+      sectionId: 'sec1',
+      allowOnlineSubmission: true,
+      linksOnlySubmission: true,
+    );
+    final row = Map<String, dynamic>.from(act.toJson())
+      ..remove('linksOnlySubmission')
+      ..['links_only_submission'] = true;
+    final parsed = Activity.fromJson(row);
+    expect(parsed.linksOnlySubmission, isTrue);
+    expect(parsed.copyWith(title: 'b').linksOnlySubmission, isTrue);
+  });
+
   test('turn in stores attachments and survives score-only grading', () {
     final state = AppStateController();
     state.submitWork('stu1', 'act1', [
