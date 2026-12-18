@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/gradebook_models.dart';
 import '../state/app_state.dart';
 import '../services/supabase_service.dart';
 
@@ -34,6 +35,7 @@ class _LoginViewState extends State<LoginView> {
   final _studentIdController = TextEditingController();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
+  final _middleInitialController = TextEditingController();
   final _schedIdController = TextEditingController();
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -81,15 +83,15 @@ class _LoginViewState extends State<LoginView> {
             : ('$given $family').trim().isNotEmpty
                 ? ('$given $family').trim()
                 : email.split('@').first;
-        final parts = resolvedName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-        _firstNameController.text = given.isNotEmpty
-            ? given
-            : (parts.length > 1
-                ? parts.sublist(0, parts.length - 1).join(' ')
-                : (parts.isNotEmpty ? parts.first : email.split('@').first));
-        _lastNameController.text = family.isNotEmpty
-            ? family
-            : (parts.length > 1 ? parts.last : '');
+        final parts = Student.normalizeNameParts(
+          firstName: given,
+          lastName: family,
+          fallbackName: resolvedName,
+        );
+        _firstNameController.text =
+            parts.first.isNotEmpty ? parts.first : email.split('@').first;
+        _lastNameController.text = parts.last;
+        _middleInitialController.text = parts.middle;
         setState(() {
           _showProfileForm = true;
           _userEmail = email;
@@ -164,11 +166,13 @@ class _LoginViewState extends State<LoginView> {
           ? _firstNameController.text.trim()
           : _userEmail.split('@').first;
       final lastName = _lastNameController.text.trim();
+      final middleInitial = _middleInitialController.text.trim();
 
       await widget.state.registerStudentProfile(
         studentId: studentId,
         firstName: firstName,
         lastName: lastName,
+        middleInitial: middleInitial,
         sectionId: '',
         email: _userEmail,
         completeSignIn: schedCode.isEmpty,
@@ -226,6 +230,7 @@ class _LoginViewState extends State<LoginView> {
     _studentIdController.dispose();
     _firstNameController.dispose();
     _lastNameController.dispose();
+    _middleInitialController.dispose();
     _schedIdController.dispose();
     super.dispose();
   }
@@ -677,6 +682,23 @@ class _LoginViewState extends State<LoginView> {
                       style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
                       decoration: _inputDecoration(hintText: 'First name'),
                       validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 84,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel('M.I.'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _middleInitialController,
+                      textCapitalization: TextCapitalization.characters,
+                      style: GoogleFonts.inter(fontSize: 13.5, color: _onSurface),
+                      decoration: _inputDecoration(hintText: 'A.'),
                     ),
                   ],
                 ),

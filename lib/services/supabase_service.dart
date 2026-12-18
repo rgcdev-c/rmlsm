@@ -536,17 +536,30 @@ class SupabaseService {
 
   Future<void> upsertStudent(Student student) async {
     if (!_initialized) throw StateError('Supabase is not initialized');
+    final payload = <String, dynamic>{
+      'student_id': student.studentId,
+      'name': student.name,
+      'email': student.email,
+      'invite_code_used': student.inviteCodeUsed,
+      'section_id': student.sectionId.isEmpty ? null : student.sectionId,
+      'first_name': student.firstName,
+      'last_name': student.lastName,
+      'middle_initial': student.middleInitial,
+    };
     try {
-      await _client.from('students').upsert({
-        'student_id': student.studentId,
-        'name': student.name,
-        'email': student.email,
-        'invite_code_used': student.inviteCodeUsed,
-        'section_id': student.sectionId.isEmpty ? null : student.sectionId,
-        'first_name': student.firstName,
-        'last_name': student.lastName,
-      });
+      await _client.from('students').upsert(payload);
     } catch (e) {
+      // shortcut: rows save without middle_initial until migration 023 is applied; drop this fallback once it is.
+      if (e.toString().contains('middle_initial')) {
+        payload.remove('middle_initial');
+        try {
+          await _client.from('students').upsert(payload);
+          return;
+        } catch (retryErr) {
+          debugPrint('Error upserting student fallback: $retryErr');
+          rethrow;
+        }
+      }
       debugPrint('Error upserting student: $e');
       rethrow;
     }
@@ -637,26 +650,38 @@ class SupabaseService {
 
   Future<void> upsertActivity(Activity activity) async {
     if (!_initialized) return;
+    final actJson = activity.toJson();
+    final payload = <String, dynamic>{
+      'id': activity.id,
+      'title': activity.title,
+      'category_name': activity.categoryName,
+      'hps': activity.hps,
+      'date': activity.date,
+      'period': activity.period.name,
+      'section_id': activity.sectionId,
+      'is_linked_to_gradebook': activity.isLinkedToGradebook,
+      'instructions': activity.instructions,
+      'allow_online_submission': activity.allowOnlineSubmission,
+      'link_only_submission': activity.linkOnlySubmission,
+      'links_only_submission': activity.linksOnlySubmission,
+      'is_published': activity.isPublished,
+      'activity_type': activity.activityType,
+      'questions': actJson['questions'],
+    };
     try {
-      final actJson = activity.toJson();
-      await _client.from('activities').upsert({
-        'id': activity.id,
-        'title': activity.title,
-        'category_name': activity.categoryName,
-        'hps': activity.hps,
-        'date': activity.date,
-        'period': activity.period.name,
-        'section_id': activity.sectionId,
-        'is_linked_to_gradebook': activity.isLinkedToGradebook,
-        'instructions': activity.instructions,
-        'allow_online_submission': activity.allowOnlineSubmission,
-        'link_only_submission': activity.linkOnlySubmission,
-        'links_only_submission': activity.linksOnlySubmission,
-        'is_published': activity.isPublished,
-        'activity_type': activity.activityType,
-        'questions': actJson['questions'],
-      });
+      await _client.from('activities').upsert(payload);
     } catch (e) {
+      // shortcut: posts still save without the links-only flag until migration 015 is applied; remove once it is.
+      if (e.toString().contains('links_only_submission')) {
+        payload.remove('links_only_submission');
+        try {
+          await _client.from('activities').upsert(payload);
+          return;
+        } catch (retryErr) {
+          debugPrint('Error upserting activity fallback: $retryErr');
+          return;
+        }
+      }
       debugPrint('Error upserting activity: $e');
     }
   }

@@ -58,7 +58,8 @@ CREATE TABLE students (
     invite_code_used TEXT,
     section_id TEXT REFERENCES sections(id) ON DELETE CASCADE,
     first_name TEXT DEFAULT '',
-    last_name TEXT DEFAULT ''
+    last_name TEXT DEFAULT '',
+    middle_initial TEXT DEFAULT ''
 );
 
 -- 5. Create Grading Categories Table

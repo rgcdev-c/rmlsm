@@ -255,6 +255,7 @@ class AppStateController extends ChangeNotifier {
     required String studentId,
     required String firstName,
     required String lastName,
+    String middleInitial = '',
     required String sectionId,
     required String email,
     bool completeSignIn = true,
@@ -273,12 +274,21 @@ class AppStateController extends ChangeNotifier {
       );
     }
 
-    final cleanFirst = firstName.trim().isNotEmpty ? firstName.trim() : (existing?.firstName ?? '');
-    final cleanLast = lastName.trim().isNotEmpty ? lastName.trim() : (existing?.lastName ?? '');
+    final parts = Student.normalizeNameParts(
+      firstName: firstName.trim().isNotEmpty ? firstName : (existing?.firstName ?? ''),
+      lastName: lastName.trim().isNotEmpty ? lastName : (existing?.lastName ?? ''),
+      middleInitial: middleInitial.trim().isNotEmpty
+          ? middleInitial
+          : (existing?.middleInitial ?? ''),
+      fallbackName: existing?.name ?? '',
+    );
+    final cleanFirst = parts.first;
+    final cleanLast = parts.last;
+    final cleanMiddle = parts.middle;
     final formattedName = Student.formatRosterName(
       firstName: cleanFirst,
       lastName: cleanLast,
-      fallbackName: existing?.name ?? '',
+      middleInitial: cleanMiddle,
     );
     final resolvedSectionId = sectionId.isNotEmpty ? sectionId : (existing?.sectionId ?? '');
     var newStudent = Student(
@@ -286,6 +296,7 @@ class AppStateController extends ChangeNotifier {
       name: formattedName,
       firstName: cleanFirst,
       lastName: cleanLast,
+      middleInitial: cleanMiddle,
       email: cleanEmail,
       sectionId: resolvedSectionId,
       inviteCodeUsed: existing?.inviteCodeUsed ?? '',
@@ -303,6 +314,12 @@ class AppStateController extends ChangeNotifier {
           formattedName: formattedName,
           sectionId: resolvedSectionId,
         );
+        final claimedMiddle =
+            cleanMiddle.isNotEmpty ? cleanMiddle : newStudent.middleInitial;
+        newStudent = newStudent.copyWith(middleInitial: claimedMiddle);
+        if (claimedMiddle.isNotEmpty) {
+          await db.upsertStudent(newStudent);
+        }
       } catch (e) {
         final msg = e.toString();
         if (msg.contains('already linked to another Google account')) {
@@ -1075,6 +1092,7 @@ class AppStateController extends ChangeNotifier {
           sectionId: '',
           firstName: s.firstName,
           lastName: s.lastName,
+          middleInitial: s.middleInitial,
         );
         _students[sIdx] = updated;
         await SupabaseService.instance.upsertStudent(updated);
@@ -1256,6 +1274,7 @@ class AppStateController extends ChangeNotifier {
         name: targetStudent.name,
         firstName: targetStudent.firstName,
         lastName: targetStudent.lastName,
+        middleInitial: targetStudent.middleInitial,
         email: targetStudent.email,
         inviteCodeUsed: code,
         sectionId: section.id,
@@ -1952,6 +1971,7 @@ class AppStateController extends ChangeNotifier {
         sectionId: newSectionId,
         firstName: old.firstName,
         lastName: old.lastName,
+        middleInitial: old.middleInitial,
       );
       _students[idx] = updated;
       if (db.isConfigured) {
@@ -3496,6 +3516,7 @@ class AppStateController extends ChangeNotifier {
             sectionId: section.id,
             firstName: _currentStudent?.firstName ?? '',
             lastName: _currentStudent?.lastName ?? '',
+            middleInitial: _currentStudent?.middleInitial ?? '',
           );
 
           final sIdx = _students.indexWhere((s) => s.studentId == studentId);
@@ -3545,6 +3566,7 @@ class AppStateController extends ChangeNotifier {
             sectionId: courseSection.id,
             firstName: _currentStudent?.firstName ?? '',
             lastName: _currentStudent?.lastName ?? '',
+            middleInitial: _currentStudent?.middleInitial ?? '',
           );
           _students.add(newStudent);
           SupabaseService.instance.upsertStudent(newStudent);
@@ -4207,13 +4229,23 @@ class AppStateController extends ChangeNotifier {
 
       String lastName = '';
       String firstName = '';
+      String middleInitial = '';
+      final looksLikeInitial = RegExp(r'^[A-Za-z]\.?$');
       if (cols.length >= 3) {
         lastName = cols[1].trim();
         firstName = cols[2].trim();
+        if (cols.length >= 4 && looksLikeInitial.hasMatch(cols[3].trim())) {
+          middleInitial = cols[3].trim();
+        }
       } else if (cols[1].contains(',')) {
         final parts = cols[1].split(',');
         lastName = parts.first.trim();
-        firstName = parts.sublist(1).join(',').trim();
+        if (parts.length >= 3 && looksLikeInitial.hasMatch(parts[2].trim())) {
+          firstName = parts[1].trim();
+          middleInitial = parts[2].trim();
+        } else {
+          firstName = parts.sublist(1).join(',').trim();
+        }
       } else {
         final words = cols[1].split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
         if (words.length >= 2) {
@@ -4224,9 +4256,11 @@ class AppStateController extends ChangeNotifier {
         }
       }
 
+      middleInitial = Student.normalizeInitial(middleInitial);
       final formatted = Student.formatRosterName(
         firstName: firstName,
         lastName: lastName,
+        middleInitial: middleInitial,
         fallbackName: cols[1],
       );
       if (formatted.isEmpty) {
@@ -4242,6 +4276,7 @@ class AppStateController extends ChangeNotifier {
           name: formatted,
           firstName: firstName,
           lastName: lastName,
+          middleInitial: middleInitial,
           email: '',
           sectionId: sectionId,
         );
@@ -4256,6 +4291,7 @@ class AppStateController extends ChangeNotifier {
           name: formatted,
           firstName: firstName.isNotEmpty ? firstName : cur.firstName,
           lastName: lastName.isNotEmpty ? lastName : cur.lastName,
+          middleInitial: middleInitial.isNotEmpty ? middleInitial : cur.middleInitial,
           sectionId: cur.sectionId.isNotEmpty ? cur.sectionId : sectionId,
         );
         _students[existingIdx] = merged;

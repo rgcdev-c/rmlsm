@@ -27,6 +27,49 @@ void main() {
     expect(already.name, 'SANTOS, MARIA');
   });
 
+  test('student names include the middle initial and repair legacy swapped rows', () {
+    final withInitial = Student.fromJson({
+      'student_id': '2026-0010',
+      'first_name': 'RONELLE JANE',
+      'last_name': 'AGUNDIS',
+      'middle_initial': 'A',
+    });
+    expect(withInitial.name, 'AGUNDIS, RONELLE JANE, A.');
+
+    // Google "LAST, FIRST" + MI parked in the last-name field.
+    final parkedInitial = Student.fromJson({
+      'student_id': '2026-0011',
+      'first_name': 'AGUNDIS, RONELLE JANE',
+      'last_name': 'A.',
+    });
+    expect(parkedInitial.name, 'AGUNDIS, RONELLE JANE, A.');
+    expect(parkedInitial.lastName, 'AGUNDIS');
+    expect(parkedInitial.middleInitial, 'A');
+
+    // First/last swapped with a trailing comma: first "ANZURES,", last "ACE JAN".
+    final swapped = Student.fromJson({
+      'student_id': '2026-0012',
+      'first_name': 'ANZURES,',
+      'last_name': 'ACE JAN',
+    });
+    expect(swapped.name, 'ANZURES, ACE JAN');
+
+    // Trailing middle initial on the given name.
+    final initialInFirst = Student.fromJson({
+      'student_id': '2026-0013',
+      'first_name': 'ADRIAN A.',
+      'last_name': 'TATEL',
+    });
+    expect(initialInFirst.name, 'TATEL, ADRIAN, A.');
+
+    // Legacy raw name with MI first.
+    final raw = Student.fromJson({
+      'student_id': '2026-0014',
+      'name': 'A., AGUNDIS, RONELLE JANE',
+    });
+    expect(raw.name, 'AGUNDIS, RONELLE JANE, A.');
+  });
+
   test('student rosters sort alphabetically A-Z by LAST NAME, FIRST NAME across getters', () async {
     final state = AppStateController();
     await state.addSection(id: 'sec-1', name: 'IT305', courseId: 'c1', inviteCode: '50305');

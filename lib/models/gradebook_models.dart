@@ -10,6 +10,7 @@ class Student {
   final String sectionId;
   final String firstName;
   final String lastName;
+  final String middleInitial;
   final DateTime? lastLoginAt;
   final int totalLoginSeconds;
 
@@ -21,6 +22,7 @@ class Student {
     this.sectionId = '',
     this.firstName = '',
     this.lastName = '',
+    this.middleInitial = '',
     this.lastLoginAt,
     this.totalLoginSeconds = 0,
   });
@@ -32,6 +34,7 @@ class Student {
     String? sectionId,
     String? firstName,
     String? lastName,
+    String? middleInitial,
     DateTime? lastLoginAt,
     int? totalLoginSeconds,
   }) =>
@@ -43,6 +46,7 @@ class Student {
         sectionId: sectionId ?? this.sectionId,
         firstName: firstName ?? this.firstName,
         lastName: lastName ?? this.lastName,
+        middleInitial: middleInitial ?? this.middleInitial,
         lastLoginAt: lastLoginAt ?? this.lastLoginAt,
         totalLoginSeconds: totalLoginSeconds ?? this.totalLoginSeconds,
       );
@@ -55,45 +59,142 @@ class Student {
         'sectionId': sectionId,
         'firstName': firstName,
         'lastName': lastName,
+        'middleInitial': middleInitial,
         if (lastLoginAt != null) 'lastLoginAt': lastLoginAt!.toIso8601String(),
         'totalLoginSeconds': totalLoginSeconds,
       };
 
-  /// Formats a student's display/roster name as `LAST NAME, FIRST NAME`
-  /// (matching the institutional GRC grade sheet), handling legacy `"First Last"` rows too.
+  /// First letter of a middle name/initial in uppercase (no period), or ''.
+  static String normalizeInitial(String raw) {
+    final m = RegExp(r'[A-Za-z]').firstMatch(raw.trim());
+    return m == null ? '' : m.group(0)!.toUpperCase();
+  }
+
+  static bool _looksLikeInitial(String s) =>
+      RegExp(r'^[A-Za-z]\.?$').hasMatch(s.trim());
+
+  /// Repairs legacy Google/roster names that landed swapped or out of order,
+  /// e.g. first `AGUNDIS, RONELLE JANE` + last `A.`, or first `ANZURES,` + last `ACE JAN`.
+  static ({String first, String last, String middle}) normalizeNameParts({
+    String firstName = '',
+    String lastName = '',
+    String middleInitial = '',
+    String fallbackName = '',
+  }) {
+    var first = firstName.trim();
+    var last = lastName.trim();
+    var middle = normalizeInitial(middleInitial);
+
+    if (first.contains(',')) {
+      final parts = first.split(',');
+      final head = parts.first.trim();
+      final tail = parts.sublist(1).join(',').trim();
+      if (last.isNotEmpty && _looksLikeInitial(last)) {
+        // "LAST, FIRST" in first with the initial parked in last.
+        if (head.isNotEmpty && tail.isNotEmpty) {
+          middle = normalizeInitial(last);
+          last = head;
+          first = tail;
+        }
+      } else if (last.isNotEmpty) {
+        // first holds "LAST," while last holds the given name.
+        if (head.isNotEmpty) {
+          if (middle.isEmpty && tail.isNotEmpty) middle = normalizeInitial(tail);
+          final given = last;
+          last = head;
+          first = given;
+        }
+      } else {
+        last = head;
+        first = tail;
+      }
+    } else if (last.contains(',') && _looksLikeInitial(first)) {
+      final parts = last.split(',');
+      final head = parts.first.trim();
+      final tail = parts.sublist(1).join(',').trim();
+      if (head.isNotEmpty && tail.isNotEmpty) {
+        middle = normalizeInitial(first);
+        last = head;
+        first = tail;
+      }
+    }
+
+    if (first.isEmpty && last.isEmpty) {
+      final raw = fallbackName.trim();
+      if (raw.toLowerCase().startsWith('joined student ')) {
+        first = raw;
+      } else if (raw.contains(',')) {
+        final parts = raw.split(',').map((p) => p.trim()).toList();
+        if (parts.length >= 3 && _looksLikeInitial(parts.first) && parts[1].isNotEmpty) {
+          // "A., AGUNDIS, RONELLE JANE"
+          if (middle.isEmpty) middle = normalizeInitial(parts.first);
+          last = parts[1];
+          first = parts.sublist(2).join(', ').trim();
+        } else if (parts.length >= 3 && parts.last.isEmpty && parts[1].isNotEmpty) {
+          // "ACE JAN, ANZURES,"
+          last = parts[1];
+          first = parts.first;
+        } else if (parts.length >= 2 && parts.first.isNotEmpty) {
+          last = parts.first;
+          if (parts.length >= 3 && _looksLikeInitial(parts[2]) && middle.isEmpty) {
+            // "AGUNDIS, RONELLE JANE, A."
+            first = parts[1];
+            middle = normalizeInitial(parts[2]);
+          } else {
+            first = parts.sublist(1).join(',').trim();
+          }
+        } else {
+          first = raw;
+        }
+      } else {
+        final words = raw.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+        if (words.length >= 2) {
+          last = words.last;
+          first = words.sublist(0, words.length - 1).join(' ');
+        } else {
+          first = raw;
+        }
+      }
+    }
+
+    // Pull a trailing middle initial out of the first name: "ADRIAN A." -> "ADRIAN" + A.
+    if (middle.isEmpty && first.isNotEmpty) {
+      final words = first.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      if (words.length >= 2 && _looksLikeInitial(words.last)) {
+        middle = normalizeInitial(words.removeLast());
+        first = words.join(' ');
+      }
+    }
+
+    return (first: first, last: last, middle: middle);
+  }
+
+  static String _formatParts({required String first, required String last, required String middle}) {
+    final f = first.trim().toUpperCase();
+    final l = last.trim().toUpperCase();
+    final mi = normalizeInitial(middle);
+    final suffix = mi.isEmpty ? '' : ', $mi.';
+    if (l.isNotEmpty && f.isNotEmpty) return '$l, $f$suffix';
+    if (l.isNotEmpty) return '$l$suffix';
+    if (f.isNotEmpty) return '$f$suffix';
+    return mi.isEmpty ? '' : '$mi.';
+  }
+
+  /// Formats a student's display/roster name as `LAST NAME, FIRST NAME, M.`
+  /// (matching the institutional GRC grade sheet), handling legacy messy rows too.
   static String formatRosterName({
     String firstName = '',
     String lastName = '',
+    String middleInitial = '',
     String fallbackName = '',
   }) {
-    final first = firstName.trim();
-    final last = lastName.trim();
-    if (last.isNotEmpty && first.isNotEmpty) {
-      return '${last.toUpperCase()}, ${first.toUpperCase()}';
-    }
-    if (last.isNotEmpty) return last.toUpperCase();
-
-    final raw = fallbackName.trim();
-    if (raw.isEmpty) return first.toUpperCase();
-    if (raw.contains(',')) {
-      final parts = raw.split(',');
-      final l = parts.first.trim();
-      final f = parts.sublist(1).join(',').trim();
-      return f.isEmpty ? l.toUpperCase() : '${l.toUpperCase()}, ${f.toUpperCase()}';
-    }
-    if (first.isNotEmpty && raw.toLowerCase() == first.toLowerCase()) {
-      return first.toUpperCase();
-    }
-    if (raw.toLowerCase().startsWith('joined student ')) {
-      return raw.toUpperCase();
-    }
-    final words = raw.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.length >= 2) {
-      final l = words.last.toUpperCase();
-      final f = words.sublist(0, words.length - 1).join(' ').toUpperCase();
-      return '$l, $f';
-    }
-    return raw.toUpperCase();
+    final p = normalizeNameParts(
+      firstName: firstName,
+      lastName: lastName,
+      middleInitial: middleInitial,
+      fallbackName: fallbackName,
+    );
+    return _formatParts(first: p.first, last: p.last, middle: p.middle);
   }
 
   /// Alphabetical comparator on `LAST NAME, FIRST NAME`, tie-breaking by `studentId`.
@@ -111,19 +212,23 @@ class Student {
     final rawSeconds = json['total_login_seconds'] ?? json['totalLoginSeconds'];
     final firstName = (json['first_name'] ?? json['firstName'] ?? '') as String;
     final lastName = (json['last_name'] ?? json['lastName'] ?? '') as String;
+    final rawMiddle = (json['middle_initial'] ?? json['middleInitial'] ?? '') as String;
     final rawName = (json['name'] ?? '') as String;
+    final parts = normalizeNameParts(
+      firstName: firstName,
+      lastName: lastName,
+      middleInitial: rawMiddle,
+      fallbackName: rawName,
+    );
     return Student(
       studentId: (json['student_id'] ?? json['studentId'] ?? '') as String,
-      name: formatRosterName(
-        firstName: firstName,
-        lastName: lastName,
-        fallbackName: rawName,
-      ),
+      name: _formatParts(first: parts.first, last: parts.last, middle: parts.middle),
       email: (json['email'] ?? '') as String,
       inviteCodeUsed: (json['invite_code_used'] ?? json['inviteCodeUsed'] ?? '') as String,
       sectionId: (json['section_id'] ?? json['sectionId'] ?? '') as String,
-      firstName: firstName,
-      lastName: lastName,
+      firstName: parts.first,
+      lastName: parts.last,
+      middleInitial: parts.middle,
       lastLoginAt: parsedLogin,
       totalLoginSeconds: rawSeconds is num ? rawSeconds.toInt() : 0,
     );
