@@ -94,20 +94,35 @@ export async function onRequestPost({ request, env }) {
       }),
     });
 
-    // 3. Match students in this section by email (case-insensitive).
+    // 3. Match students in this section by email first, then normalized name
+    // (handles "First Last" vs "LAST, FIRST" when LMS students have no email).
+    const normName = (n) =>
+      String(n || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length > 1)
+        .sort()
+        .join(' ');
+
     const students = await sbFetch(
-      `students?select=student_id,email&section_id=eq.${encodeURIComponent(sectionId)}`
+      `students?select=student_id,email,name&section_id=eq.${encodeURIComponent(sectionId)}`
     );
     const byEmail = new Map();
+    const byName = new Map();
     for (const s of students || []) {
       if (s.email) byEmail.set(s.email.trim().toLowerCase(), s.student_id);
+      if (s.name) {
+        const key = normName(s.name);
+        if (key) byName.set(key, s.student_id);
+      }
     }
 
     const records = [];
     let skipped = 0;
     for (const item of scores) {
       const email = String(item.email || '').trim().toLowerCase();
-      const studentId = byEmail.get(email);
+      const studentId = byEmail.get(email) || byName.get(normName(item.name));
       if (!studentId) {
         skipped++;
         continue;
