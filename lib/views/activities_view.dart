@@ -624,6 +624,26 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final course = widget.state.activeCourse;
+                  final uri = Uri.https('grcexam.page.gd', '/professor/add_exam', {
+                    if (course.subject.isNotEmpty) 'subject': course.subject,
+                    if (course.section.isNotEmpty) 'section': course.section,
+                    'category': 'quiz',
+                  });
+                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: const Text('Quiz / Exam in GRCExam'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                  foregroundColor: const Color(0xFF9E0B0F),
+                  side: const BorderSide(color: Color(0xFF9E0B0F)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
                     ],
                 ),
               ],
