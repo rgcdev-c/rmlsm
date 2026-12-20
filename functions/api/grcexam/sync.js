@@ -94,8 +94,9 @@ export async function onRequestPost({ request, env }) {
       }),
     });
 
-    // 3. Match students in this section by email first, then normalized name
-    // (handles "First Last" vs "LAST, FIRST" when LMS students have no email).
+    // 3. Match students by email first, then normalized name. Prefer students
+    // whose section_id matches, but also check all students (in rm-lms, students
+    // enrolled in multiple courses can have a different primary section_id).
     const normName = (n) =>
       String(n || '')
         .toLowerCase()
@@ -105,12 +106,14 @@ export async function onRequestPost({ request, env }) {
         .sort()
         .join(' ');
 
-    const students = await sbFetch(
-      `students?select=student_id,email,name&section_id=eq.${encodeURIComponent(sectionId)}`
-    );
+    const students = await sbFetch('students?select=student_id,email,name,section_id');
     const byEmail = new Map();
     const byName = new Map();
-    for (const s of students || []) {
+    // Load non-matching sections first so section-matching rows win on overwrite.
+    const sorted = (students || []).sort((a, b) =>
+      (a.section_id === sectionId ? 1 : 0) - (b.section_id === sectionId ? 1 : 0)
+    );
+    for (const s of sorted) {
       if (s.email) byEmail.set(s.email.trim().toLowerCase(), s.student_id);
       if (s.name) {
         const key = normName(s.name);
