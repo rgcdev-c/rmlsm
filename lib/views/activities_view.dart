@@ -719,10 +719,10 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                       ),
                     ],
                   ),
-                  child: Row(
-                    children: [
-                      // Badge & Icon
-                      Container(
+                  child: Builder(
+                    builder: (context) {
+                      final isMobile = MediaQuery.sizeOf(context).width < 640;
+                      final iconBox = Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: typeColor.withOpacity(0.08),
@@ -733,15 +733,15 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           color: typeColor,
                           size: 22,
                         ),
-                      ),
-                      const SizedBox(width: 18),
-
-                      // Activity Info
-                      Expanded(
+                      );
+                      final infoColumn = Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
                               children: [
                                 Text(
                                   activity.title,
@@ -751,7 +751,6 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     color: const Color(0xFF0F172A),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
@@ -767,8 +766,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                     ),
                                   ),
                                 ),
-                                if (activity.isScheduled) ...[
-                                  const SizedBox(width: 8),
+                                if (activity.isScheduled)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
@@ -783,9 +781,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                         color: const Color(0xFF1E40AF),
                                       ),
                                     ),
-                                  ),
-                                ] else if (!activity.isPublished) ...[
-                                  const SizedBox(width: 8),
+                                  )
+                                else if (!activity.isPublished)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
@@ -801,17 +798,17 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                                       ),
                                     ),
                                   ),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Row(
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 2,
                               children: [
                                 Text(
                                   'Category: ${activity.categoryName}',
                                   style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
                                 ),
-                                const SizedBox(width: 12),
                                 Text(
                                   '•  Due: ${formatRawDateTime(activity.date)}',
                                   style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
@@ -820,11 +817,9 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                             ),
                           ],
                         ),
-                      ),
-
-                      // HPS Display
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      );
+                      final hpsColumn = Column(
+                        crossAxisAlignment: isMobile ? CrossAxisAlignment.start : CrossAxisAlignment.end,
                         children: [
                           Text(
                             '${activity.hps.toInt()} PTS',
@@ -836,6 +831,7 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           ),
                           const SizedBox(height: 4),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
                                 width: 8,
@@ -853,11 +849,8 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                             ],
                           ),
                         ],
-                      ),
-                      const SizedBox(width: 28),
-
-                      // Actions
-                      ElevatedButton.icon(
+                      );
+                      final actionButton = ElevatedButton.icon(
                         onPressed: () => _openActivityDetail(activity),
                         icon: Icon(
                           widget.state.isReadOnlyMonitor ? Icons.visibility_outlined : Icons.edit_calendar,
@@ -871,8 +864,43 @@ class _ActivitiesViewState extends State<ActivitiesView> {
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
-                      ),
-                    ],
+                      );
+
+                      if (isMobile) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                iconBox,
+                                const SizedBox(width: 14),
+                                infoColumn,
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                hpsColumn,
+                                actionButton,
+                              ],
+                            ),
+                          ],
+                        );
+                      }
+
+                      return Row(
+                        children: [
+                          iconBox,
+                          const SizedBox(width: 18),
+                          infoColumn,
+                          hpsColumn,
+                          const SizedBox(width: 28),
+                          actionButton,
+                        ],
+                      );
+                    },
                   ),
                 );
               },
