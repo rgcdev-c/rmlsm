@@ -532,53 +532,11 @@ class _WorkspaceViewState extends State<WorkspaceView> with SingleTickerProvider
           : const Section(id: '', name: '301', courseId: 'math201', inviteCode: 'MATH-201-301'),
     );
 
-    // Compute a safe activeId that's guaranteed to be in the items list
-    final safeActiveId = sections.any((s) => s.id == activeId)
-        ? activeId
-        : (sections.isNotEmpty ? sections.first.id : '');
-
-    String labelFor(Section sec) {
-      final n = widget.state.studentCountForSection(sec.id);
-      return '${sec.name} (${n == 1 ? '1 student' : '$n students'})';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isStudent || sections.isEmpty)
-            Text(
-              labelFor(activeSection),
-              style: GoogleFonts.jetBrainsMono(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
-            )
-          else
-            DropdownButton<String>(
-              value: safeActiveId,
-              underline: const SizedBox(),
-              icon: const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFF475569)),
-              style: GoogleFonts.jetBrainsMono(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
-              items: sections
-                  .map((sec) =>
-                      DropdownMenuItem<String>(value: sec.id, child: Text(labelFor(sec))))
-                  .toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() {
-                    widget.state.setActiveSection(val);
-                  });
-                }
-              },
-            ),
-        ],
-      ),
+    final n = widget.state.studentCountForSection(activeSection.id);
+    return Text(
+      '${activeSection.name} (${n == 1 ? '1 student' : '$n students'})',
+      style: GoogleFonts.jetBrainsMono(
+          fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
     );
   }
   @override
